@@ -1,6 +1,6 @@
 /* js/api.js — Lapisan Supabase: autentikasi, baca data, unggah, kelola pengguna */
-import { BOOT } from './state.js?v=202611280703';
-import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202611280703';
+import { BOOT } from './state.js?v=202611300711';
+import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202611300711';
 
 export var SBC = null; // klien supabase
 export var SB = {};
@@ -321,6 +321,7 @@ SB.simpanUsulan = function(id, versiId, judul, alasan, baris){ return rpc('simpa
 SB.ajukanUsulan = function(id){ return rpc('ajukan_usulan', { p_id: id }); };
 SB.hapusUsulan = function(id){ return rpc('hapus_usulan', { p_id: id }); };
 SB.prosesUsulan = function(id, aksi, catatan){ return rpc('proses_usulan', { p_id: id, p_aksi: aksi, p_catatan: catatan || '' }); };
+SB.bukaKembaliUsulan = function(id, catatan){ return rpc('buka_kembali_usulan', { p_id: id, p_catatan: catatan || '' }); };
 SB.catatNoRevisi = function(id, no, catatan){ return rpc('catat_no_revisi', { p_id: id, p_no: no, p_catatan: catatan || '' }); };
 SB.selesaikanUsulan = function(id, catatan){ return rpc('selesaikan_usulan', { p_id: id, p_catatan: catatan || '' }); };
 /* ---------- tahap 8: Status Histori, label revisi DIPA, Bagan Akun Standar, pagu unit per versi ---------- */

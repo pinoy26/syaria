@@ -2,14 +2,14 @@
    Daftar usulan, editor (pemeriksaan langsung di browser), detail + tindakan per peran,
    Matriks Usulan Revisi (PDF/Excel) dan pencocokan dengan RKK baru setelah diinput ke SAKTI.
    Aturan yang sama diperiksa ulang di database saat disimpan/diajukan/disetujui. */
-import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202611280703';
-import { S, DB, ALL, BOOT, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan } from '../state.js?v=202611280703';
-import { card, openModal, closeModal } from '../ui-components.js?v=202611280703';
-import { SB } from '../api.js?v=202611280703';
-import { refresh, keepScroll, daftarSub } from '../nav.js?v=202611280703';
-import { kunciItem } from './anggaran.js?v=202611280703';
-import { muatPdfLib } from './laporan.js?v=202611280703';
-import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202611280703';
+import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202611300711';
+import { S, DB, ALL, BOOT, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan } from '../state.js?v=202611300711';
+import { card, openModal, closeModal } from '../ui-components.js?v=202611300711';
+import { SB } from '../api.js?v=202611300711';
+import { refresh, keepScroll, daftarSub } from '../nav.js?v=202611300711';
+import { kunciItem } from './anggaran.js?v=202611300711';
+import { muatPdfLib } from './laporan.js?v=202611300711';
+import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202611300711';
 
 /* dipakai di dua menu: Monev Anggaran → Usulan Revisi (pengusul) dan Admin → Kelola Usulan Revisi (Admin perencanaan) */
 export var HAL_USULAN = ['anggaran-usulan', 'kelola-usulan'];
@@ -255,6 +255,7 @@ function renderDetail(){
   if (punya('sakti') && (u.status === 'disetujui' || u.status === 'diinput_sakti'))
     aksi += '<div class="form"><label class="f" for="usNo">No. Revisi SAKTI<input type="text" id="usNo" value="' + esc(u.no_revisi) + '" placeholder="mis. 2026.307740.015"></label></div>' +
       '<div class="tools" style="margin-top:8px"><button class="btn primary" type="button" data-us-norev>' + (u.status === 'disetujui' ? 'Catat: sudah diinput ke SAKTI' : 'Perbarui No. Revisi') + '</button></div>';
+  if (punya('setujui') && u.status === 'diinput_sakti') aksi += kotakTolakDjpb();
   if (u.status === 'diinput_sakti') aksi += cocokRKK(d);
   var matriks = '<div class="tools"><button class="btn" type="button" data-us-matriks="pdf">Unduh Matriks (PDF)</button><button class="btn" type="button" data-us-matriks="xlsx">Unduh Matriks (Excel)</button></div>';
   return '<div class="page-sec grid">' +
@@ -381,6 +382,14 @@ function bind(){
       SB.prosesUsulan(U.id, aksi, cat).then(function(r){ muatUlang('Status usulan: ' + ((ST[r.status] || [0, r.status])[1]) + '.', 'Usulan diproses'); }).catch(function(e){ el.disabled = false; toast(errMsg(e), 'err', 'Gagal memproses'); });
     });
   });
+  on('[data-us-tolak-djpb]', function(el){
+    var cat = $('usTolak') ? $('usTolak').value : '';
+    if (cat.trim().length < 3){ toast('Tuliskan alasan penolakan dari Kanwil DJPb.', 'err', 'Alasan wajib diisi'); if ($('usTolak')) $('usTolak').focus(); return; }
+    tanya({ judul: 'Buka kembali usulan #' + U.id + '?', pesan: 'Usulan kembali berstatus Dikembalikan karena ditolak Kanwil DJPb. Lembar kerja dapat diedit lagi, lalu dikirim dan divalidasi ulang.', ya: 'Buka kembali' }).then(function(ya){
+      if (!ya) return; el.disabled = true;
+      SB.bukaKembaliUsulan(U.id, cat).then(function(){ muatUlang('Usulan dibuka kembali untuk diperbaiki.', 'Dikembalikan'); }).catch(function(e){ el.disabled = false; toast(errMsg(e), 'err', 'Gagal membuka kembali'); });
+    });
+  });
   on('[data-us-norev]', function(el){ el.disabled = true; SB.catatNoRevisi(U.id, $('usNo').value, '').then(function(){ muatUlang('No. Revisi SAKTI dicatat.', 'Diinput ke SAKTI'); }).catch(function(e){ el.disabled = false; toast(errMsg(e), 'err', 'Gagal mencatat'); }); });
   on('[data-us-selesai]', function(el){ el.disabled = true; SB.selesaikanUsulan(U.id, 'Dicocokkan dengan RKK terbaru').then(function(){ muatUlang('Usulan selesai.', 'Usulan selesai'); }).catch(function(e){ el.disabled = false; toast(errMsg(e), 'err', 'Gagal'); }); });
   on('[data-us-matriks]', function(el){ unduhMatriks(el.getAttribute('data-us-matriks')); });
@@ -418,6 +427,13 @@ function kotakBatalSetuju(){
     '<label class="f" for="usCatatan">Catatan perbaikan (wajib)<textarea id="usCatatan" rows="3" maxlength="2000" placeholder="mis. Volume akun 524111 pada sub 052.BA disesuaikan dengan SAKTI."></textarea></label>' +
     '<div class="tools" style="margin-top:8px"><button class="btn danger" type="button" data-us-proses="kembalikan" data-batal-setuju>Batalkan persetujuan &amp; kembalikan</button></div></details>';
 }
+/* usulan yang sudah diinput ke SAKTI tetapi ditolak Kanwil DJPb: buka kembali untuk diperbaiki */
+function kotakTolakDjpb(){
+  return '<details class="us-batal-setuju" style="margin-top:12px"><summary>Ditolak Kanwil DJPb?</summary>' +
+    '<p class="note">Usulan kembali berstatus <b>Dikembalikan</b>: lembar kerja (termasuk struktur anggaran) dapat diedit lagi, lalu dikirim ulang, disetujui, dan diinput ke SAKTI. Isian usulan dan riwayat tetap tersimpan.</p>' +
+    '<label class="f" for="usTolak">Alasan penolakan (wajib)<textarea id="usTolak" rows="3" maxlength="2000" placeholder="mis. Ditolak Kanwil DJPb: struktur sub komponen 052 perlu disesuaikan."></textarea></label>' +
+    '<div class="tools" style="margin-top:8px"><button class="btn danger" type="button" data-us-tolak-djpb>Buka kembali untuk diperbaiki</button></div></details>';
+}
 function kotakProses(){
   return '<label class="f" for="usCatatan">Catatan untuk pengusul (wajib bila dikembalikan)<textarea id="usCatatan" rows="3" maxlength="2000" placeholder="mis. Lengkapi rincian volume pada akun 521211; lampirkan TOR kegiatan."></textarea></label>' +
     '<div class="tools" style="margin-top:8px">' + (punya('setujui') ? '<button class="btn primary" type="button" data-us-proses="setujui">Validasi &amp; Setujui</button>' : '') + '<button class="btn" type="button" data-us-proses="kembalikan">Kembalikan untuk diperbaiki</button></div>';
@@ -446,7 +462,7 @@ function renderPengajuanForm(){
     '<div><span class="note">Baris perubahan</span><b>' + d.baris.length + '</b></div>' +
     (u.diajukan_pada ? '<div><span class="note">Dikirim</span><b>' + esc(String(u.diajukan_pada).slice(0, 16).replace('T', ' ')) + '</b></div>' : '') +
     (u.no_revisi ? '<div><span class="note">No. Revisi SAKTI</span><b>' + esc(u.no_revisi) + '</b></div>' : '') + '</div>';
-  var catatanKembali = u.status === 'dikembalikan' && kembali ? '<div class="status-box s-err"><div><b>Dikembalikan Admin perencanaan untuk diperbaiki</b> · ' + esc(String(kembali.waktu).slice(0, 16).replace('T', ' ')) + '<br>' + esc(kembali.catatan || '') + '</div></div>' : '';
+  var catatanKembali = u.status === 'dikembalikan' && kembali ? '<div class="status-box s-err"><div><b>' + (String(kembali.catatan || '').indexOf('Ditolak Kanwil DJPb') === 0 ? 'Dibuka kembali untuk diperbaiki' : 'Dikembalikan Admin perencanaan untuk diperbaiki') + '</b> · ' + esc(String(kembali.waktu).slice(0, 16).replace('T', ' ')) + '<br>' + esc(kembali.catatan || '') + '</div></div>' : '';
   var perU = infoPeriode(u.tahun, u.kategori, u.unit), tutupU = !bebasPeriode() && u.status === 'draf' && perU && !perU.buka;
   var kurang = U.kurang[u.id];
   var kotakKurang = kurang && kurang.length && draf ? '<div class="status-box s-err" id="pjKurang"><div><b>Belum dapat dikirim — lengkapi dulu:</b><ul class="us-list">' + kurang.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div></div>' : '';
@@ -480,6 +496,7 @@ function renderPengajuanForm(){
       (u.status === 'disetujui' && punya('setujui') ? kotakBatalSetuju() : '');
   else if (punya('setujui') && u.status === 'disetujui') aksi = kotakBatalSetuju();
   else if (u.status === 'diajukan') aksi = '<p class="note">Usulan sedang diperiksa Admin perencanaan.</p>';
+  if (punya('setujui') && u.status === 'diinput_sakti') aksi += kotakTolakDjpb();
   if (u.status === 'diinput_sakti') aksi += cocokRKK(d);
   return '<div class="page-sec grid">' + kartu1 + kartu2 + kartu3 +
     '<div class="two eq">' + card('us-aksi', 'Tindakan', aksi ? '' : 'Tidak ada tindakan untuk Anda pada status ini.', aksi, '') + card('us-riwayat', 'Riwayat', '', logHtml(d), '') + '</div></div>' + ikat();
