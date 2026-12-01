@@ -2,14 +2,14 @@
    Daftar usulan, editor (pemeriksaan langsung di browser), detail + tindakan per peran,
    Matriks Usulan Revisi (PDF/Excel) dan pencocokan dengan RKK baru setelah diinput ke SAKTI.
    Aturan yang sama diperiksa ulang di database saat disimpan/diajukan/disetujui. */
-import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202611300711';
-import { S, DB, ALL, BOOT, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan } from '../state.js?v=202611300711';
-import { card, openModal, closeModal } from '../ui-components.js?v=202611300711';
-import { SB } from '../api.js?v=202611300711';
-import { refresh, keepScroll, daftarSub } from '../nav.js?v=202611300711';
-import { kunciItem } from './anggaran.js?v=202611300711';
-import { muatPdfLib } from './laporan.js?v=202611300711';
-import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202611300711';
+import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612012116';
+import { S, DB, ALL, BOOT, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan } from '../state.js?v=202612012116';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612012116';
+import { SB } from '../api.js?v=202612012116';
+import { refresh, keepScroll, daftarSub } from '../nav.js?v=202612012116';
+import { kunciItem } from './anggaran.js?v=202612012116';
+import { muatPdfLib } from './laporan.js?v=202612012116';
+import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202612012116';
 
 /* dipakai di dua menu: Monev Anggaran → Usulan Revisi (pengusul) dan Admin → Kelola Usulan Revisi (Admin perencanaan) */
 export var HAL_USULAN = ['anggaran-usulan', 'kelola-usulan'];
@@ -726,8 +726,10 @@ function muatHistori(){
   }).then(function(){ HS.memuat = false; if (S.page === 'anggaran-usulan') refresh(); })
     .catch(function(e){ HS.memuat = false; HS.err = errMsg(e); if (S.page === 'anggaran-usulan') refresh(); });
 }
+/* masih berjalan: status aktif, atau sudah diinput ke SAKTI dari DIPA terakhir (RKK hasil revisinya belum diunggah) */
+function masihBerjalan(u){ return AKTIF.indexOf(u.status) >= 0 || (u.status === 'diinput_sakti' && !!HS.v && u.versi_id === HS.v.id); }
 function usulanAktif(tahun, un){
-  return (U.list || []).filter(function(u){ return u.tahun === tahun && kunciUnit(u.kategori, u.unit) === un.k && AKTIF.indexOf(u.status) >= 0; })[0] || null;
+  return (U.list || []).filter(function(u){ return u.tahun === tahun && kunciUnit(u.kategori, u.unit) === un.k && masihBerjalan(u); })[0] || null;
 }
 function renderHistori(){
   var judulKartu = 'Memilih Status Histori';
@@ -742,7 +744,7 @@ function renderHistori(){
   var dipa = labelVersi(v) + ' — ' + tgl(v.posisi), noBaru = (v.revisi_ke || 0) + 1;
   var per = infoPeriode(v.tahun, un.kat, un.unit), tutup = !bebasPeriode() && per && !per.buka;
   var satkerAktif = un.k !== '|' && !aktif ? usulanAktif(v.tahun, { k: '|' }) : null;
-  var lainAktif = un.k === '|' && !aktif ? (U.list || []).filter(function(u){ return u.tahun === v.tahun && AKTIF.indexOf(u.status) >= 0; }) : [];
+  var lainAktif = un.k === '|' && !aktif ? (U.list || []).filter(function(u){ return u.tahun === v.tahun && masihBerjalan(u); }) : [];
   var tujuan = aktif ? aktif.judul + ' (' + (ST[aktif.status] || [0, aktif.status])[1] + ')' : 'Usulan Revisi ke ' + noBaru;
   var info = '<dl class="us-hist-info"><dt>Revisi Terakhir</dt><dd>' + esc(aktif ? aktif.judul + ' · ' + (ST[aktif.status] || [0, aktif.status])[1] : dipa) + '</dd>' +
     '<dt>DIPA Terakhir</dt><dd>' + esc(dipa) + ' · TA ' + v.tahun + '</dd><dt>Pagu unit</dt><dd>Rp ' + rp(un.pagu) + '</dd></dl>';
@@ -761,7 +763,9 @@ function renderHistori(){
   else if (aktif.status === 'draf' || aktif.status === 'dikembalikan') ket = '<div class="status-box s-ok"><div><b>' + esc(aktif.judul) + '</b> sedang disusun (' + (ST[aktif.status] || [0, aktif.status])[1] + '). Ubah rincian anggarannya di menu <b>Belanja Redesain</b>, lalu ajukan lewat tab <b>Pengajuan Revisi</b>. Riwayatnya tampil di menu Monitoring Submit &amp; Approve.' +
     '<div class="tools" style="margin-top:10px"><button class="btn primary" type="button" data-us-redesain="' + aktif.id + '">Edit di Belanja Redesain</button><button class="btn" type="button" data-us-buka="' + aktif.id + '">Buka usulan</button>' +
     (aktif.dibuat_email === sess().email || isSuperAdmin() ? '<button class="btn danger" type="button" data-us-batal="' + aktif.id + '" data-judul="' + esc(aktif.judul) + '">Batalkan usulan</button>' : '') + '</div></div></div>';
-  else ket = '<div class="status-box us-telaah"><div><b>' + esc(aktif.judul) + '</b> sedang diproses Admin perencanaan (' + (ST[aktif.status] || [0, aktif.status])[1] + '). Usulan baru dapat dibentuk setelah No. Revisi SAKTI dicatat.' +
+  else if (aktif.status === 'diinput_sakti') ket = '<div class="status-box us-telaah"><div><b>' + esc(aktif.judul) + '</b> sudah diinput ke SAKTI' + (aktif.no_revisi ? ' (No. Revisi ' + esc(aktif.no_revisi) + ')' : '') + '. Usulan revisi berikutnya dibentuk dari DIPA hasil revisi itu: unggah <b>RKK DIPA – Revisi ke ' + noBaru + '</b> di Kelola Data lebih dulu.' +
+    '<div class="tools" style="margin-top:10px"><button class="btn" type="button" data-us-buka="' + aktif.id + '">Lihat usulan</button></div></div></div>';
+  else ket = '<div class="status-box us-telaah"><div><b>' + esc(aktif.judul) + '</b> sedang diproses Admin perencanaan (' + (ST[aktif.status] || [0, aktif.status])[1] + '). Usulan baru dapat dibentuk setelah usulan itu diinput ke SAKTI dan RKK hasil revisinya diunggah.' +
     '<div class="tools" style="margin-top:10px"><button class="btn" type="button" data-us-buka="' + aktif.id + '">Lihat usulan</button></div></div></div>';
   return '<div class="page-sec grid">' + card('us-hist', judulKartu, 'Bentuk usulan revisi dari DIPA terakhir, seperti menu Memilih Status History di SAKTI.', info + kotakPeriode(per, un.nama) + form + ket, '') + '</div>' + ikat();
 }
