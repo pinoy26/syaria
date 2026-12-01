@@ -1493,3 +1493,31 @@ button.btn.rd-perlu-simpan::before{content:'●';color:#f2b632;margin-right:2px;
 .tb-jejak span[aria-current]{ color:#fff; font-weight:700; }
 .tb-jejak i{ font-style:normal; opacity:.6; }
 @media (max-width:900px){ .tb-jejak{ display:none; } }
+
+/* ===== Monev Anggaran → Pencocokan DIPA (DIPA LANTERA vs DIPA SAKTI; hanya temuan yang berbeda) ===== */
+.cc-pilih{ grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); }
+.cc-basis{ margin:4px 0 14px; }
+.cc-ringkas{ display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-bottom:16px; }
+.cc-kotak{ display:flex; flex-direction:column; gap:3px; padding:12px 14px; border-radius:12px; border:1px solid var(--line); background:var(--glass-strong); }
+.cc-kotak b{ font-size:18px; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-.01em; }
+.cc-kotak small{ font-size:11.5px; color:var(--muted); }
+.cc-kotak.neg b{ color:var(--crit-ink); } .cc-kotak.pos b{ color:var(--good-ink); }
+.cc-seg{ margin:0 0 12px; flex-wrap:wrap; }
+.cc-tbl{ max-height:70vh; overflow:auto; }
+.cc-tbl table{ font-size:12.5px; min-width:1180px; }
+.cc-tbl thead th{ position:sticky; top:0; z-index:2; background:var(--glass-strong); }
+.cc-tbl thead tr:nth-child(2) th{ top:30px; }
+.cc-tbl th.cc-th-l{ background:rgba(40,94,166,.12); text-align:center; }
+.cc-tbl th.cc-th-s{ background:rgba(242,179,61,.2); text-align:center; }
+.cc-tbl td{ vertical-align:top; }
+.cc-lok b{ display:block; } .cc-lok small{ display:block; color:var(--muted); font-size:11px; }
+.cc-lok .cc-subn{ max-width:220px; white-space:normal; }
+.cc-ur{ min-width:240px; }
+.cc-u-l, .cc-u-s{ display:block; } .cc-u-l{ color:#1f5f8b; } .cc-u-s{ color:#a15c00; margin-top:3px; }
+.cc-tbl td.cc-sorot{ background:rgba(245,158,11,.2); font-weight:700; }
+.cc-tbl td.cc-kosong{ text-align:center; color:var(--muted); font-style:italic; background:rgba(127,127,127,.06); }
+.cc-tbl tr.cc-lantera td:first-child{ box-shadow:inset 3px 0 0 #c0392b; }
+.cc-tbl tr.cc-sakti td:first-child{ box-shadow:inset 3px 0 0 #285ea6; }
+.cc-tbl tr.cc-beda td:first-child{ box-shadow:inset 3px 0 0 #e9a21b; }
+.cc-apa{ display:block; margin-top:3px; font-size:11px; color:var(--muted); }
+.cc-ket{ margin-top:12px; }

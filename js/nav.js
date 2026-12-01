@@ -1,20 +1,21 @@
 /* js/nav.js — navigasi: menu horizontal di header (desktop), bottom tab bar & sheet "Lainnya" (mobile), refresh halaman */
-import { $, esc, toast } from './utils.js?v=202612012116';
-import { S, BOOT, DB, EMPTY_F, sess, isAdmin, isSuperAdmin, punyaSalah, NAMA_PERAN, scopeLabel, persist, activeFilterCount, unitCaption } from './state.js?v=202612012116';
-import { bindTips, bindTreeSearch, hideTip, clearPageState, openLevel, openAll, openModal, closeModal } from './ui-components.js?v=202612012116';
-import { THEME_BTN } from './theme.js?v=202612012116';
-import { renderFilters } from './filters.js?v=202612012116';
-import { pdfCard, printCard, printAll } from './export.js?v=202612012116';
-import { renderRingkasan, loadTrend } from './pages/ringkasan.js?v=202612012116';
-import { renderUnit, renderUnitRincian, unitModalHtml, renderSumber, renderJenis, renderDipa } from './pages/analisis.js?v=202612012116';
-import { renderRiwayat, loadCompare } from './pages/riwayat.js?v=202612012116';
-import { renderPerhatian } from './pages/perhatian.js?v=202612012116';
-import { renderKelola, renderKelolaUser } from './pages/kelola.js?v=202612012116';
-import { renderLaporan } from './pages/laporan.js?v=202612012116';
-import { renderAnggaran, renderAnggaranUnit, renderAnggaranRKK, renderAnggaranRevisi, HAL_ANGGARAN } from './pages/anggaran.js?v=202612012116';
-import { renderUsulan, renderKelolaUsulan, renderMonitor } from './pages/usulan.js?v=202612012116';
-import { renderKelolaBerita } from './pages/berita.js?v=202612012116';
-import { IC_BERITA, isiPanelBerita, hitungMenuUsulan, bacaBaruDitutup } from './berita.js?v=202612012116';
+import { $, esc, toast } from './utils.js?v=202612012158';
+import { S, BOOT, DB, EMPTY_F, sess, isAdmin, isSuperAdmin, punyaSalah, NAMA_PERAN, scopeLabel, persist, activeFilterCount, unitCaption } from './state.js?v=202612012158';
+import { bindTips, bindTreeSearch, hideTip, clearPageState, openLevel, openAll, openModal, closeModal } from './ui-components.js?v=202612012158';
+import { THEME_BTN } from './theme.js?v=202612012158';
+import { renderFilters } from './filters.js?v=202612012158';
+import { pdfCard, printCard, printAll } from './export.js?v=202612012158';
+import { renderRingkasan, loadTrend } from './pages/ringkasan.js?v=202612012158';
+import { renderUnit, renderUnitRincian, unitModalHtml, renderSumber, renderJenis, renderDipa } from './pages/analisis.js?v=202612012158';
+import { renderRiwayat, loadCompare } from './pages/riwayat.js?v=202612012158';
+import { renderPerhatian } from './pages/perhatian.js?v=202612012158';
+import { renderKelola, renderKelolaUser } from './pages/kelola.js?v=202612012158';
+import { renderLaporan } from './pages/laporan.js?v=202612012158';
+import { renderAnggaran, renderAnggaranUnit, renderAnggaranRKK, renderAnggaranRevisi, HAL_ANGGARAN } from './pages/anggaran.js?v=202612012158';
+import { renderUsulan, renderKelolaUsulan, renderMonitor } from './pages/usulan.js?v=202612012158';
+import { renderCocok } from './pages/cocok.js?v=202612012158';
+import { renderKelolaBerita } from './pages/berita.js?v=202612012158';
+import { IC_BERITA, isiPanelBerita, hitungMenuUsulan, bacaBaruDitutup } from './berita.js?v=202612012158';
 
 /* ================= navigasi ================= */
 export var PAGES=[
@@ -24,6 +25,7 @@ export var PAGES=[
   {id:'anggaran-usulan',t:'Usulan Revisi',g:'Monev Anggaran',ic:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',r:renderUsulan,noData:true},
   {id:'anggaran-monitor',t:'Monitoring Submit & Approve',g:'Monev Anggaran',ic:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',r:renderMonitor,noData:true},
   {id:'anggaran-unit',t:'Anggaran per Unit',g:'Monev Anggaran',ic:'<path d="M3 21h18M5 21V9l7-4 7 4v12"/><path d="M9 13h6M9 17h6"/>',r:renderAnggaranUnit,noData:true,notUnit:true},
+  {id:'anggaran-cocok',t:'Pencocokan DIPA',g:'Monev Anggaran',ic:'<path d="M4 7h7M4 12h7M4 17h7"/><path d="M14 9l2.5 2.5L21 7"/><path d="M14 17l6-6"/>',r:renderCocok,noData:true,notUnit:true},
   {id:'anggaran-revisi',t:'Riwayat Revisi Anggaran',g:'Monev Anggaran',ic:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 8v4l3 2"/>',r:renderAnggaranRevisi,noData:true,notUnit:true},
   {id:'unit',t:'Unit Kerja',g:'Monev Realisasi',notUnit:true,ic:'<path d="M3 21h18M5 21V8l7-4 7 4v13M9 21v-5h6v5"/>',r:renderUnit},
   {id:'unit-rincian',t:'Rincian Unit Kerja',g:'Monev Realisasi',ic:'<path d="M4 5h16v14H4zM4 10h16M10 10v9"/>',r:renderUnitRincian},
@@ -194,6 +196,8 @@ export function refresh(){
     S.open['t-unit/'+parts[0]]=true; S.open['t-unit/'+parts[0]+'/'+parts[1]]=true;
     refresh(); window.scrollTo(0,0);
   }; });
+  /* tautan ke halaman lain dari dalam halaman (turun satu tingkat; Back kembali ke halaman asal) */
+  [].forEach.call(pg.querySelectorAll('[data-ke-hal]'),function(b){ b.onclick=function(){ S.page=b.getAttribute('data-ke-hal'); S.open={}; refresh(); window.scrollTo(0,0); }; });
   /* batang panah Fakultas/Rektorat di Unit Kerja: gulir ke kelompoknya */
   [].forEach.call(pg.querySelectorAll('[data-uk-ke]'),function(b){ b.onclick=function(){ var t=document.getElementById(b.getAttribute('data-uk-ke')); if(t) t.scrollIntoView({behavior:'smooth',block:'start'}); }; });
   [].forEach.call(pg.querySelectorAll('[data-print]'),function(b){ b.onclick=function(){ printCard(b.getAttribute('data-print')); }; });

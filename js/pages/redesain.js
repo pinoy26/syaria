@@ -7,13 +7,13 @@
    → Akun → Header 1 (">") → Header 2 (">>") → Detail. Pilih baris, lalu pakai tombol di bilah alat:
    Rekam Header 1 / Rekam Header 2 / Rekam Detail / Ubah / Hapus. Perubahan disimpan ke database lewat
    simpan_salinan (struktur & item terblokir dijaga di server; aturan revisi diperiksa saat diajukan). */
-import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612012116';
-import { S, sess, isSuperAdmin, punya, KODE_KL, KODE_IND } from '../state.js?v=202612012116';
-import { card, openModal, closeModal } from '../ui-components.js?v=202612012116';
-import { SB } from '../api.js?v=202612012116';
-import { refresh, daftarSub } from '../nav.js?v=202612012116';
-import { bandingRKK } from './anggaran.js?v=202612012116';
-import { lupakanUsulan } from './usulan.js?v=202612012116';
+import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612012158';
+import { S, sess, isSuperAdmin, punya, KODE_KL, KODE_IND } from '../state.js?v=202612012158';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612012158';
+import { SB } from '../api.js?v=202612012158';
+import { refresh, daftarSub } from '../nav.js?v=202612012158';
+import { bandingRKK } from './anggaran.js?v=202612012158';
+import { lupakanUsulan } from './usulan.js?v=202612012158';
 
 var BISA_EDIT = ['draf', 'dikembalikan'], AKTIF = ['draf', 'diajukan', 'dikembalikan', 'disetujui'];
 var R = { lihat: null, cekKey: {}, daftar: null, mode: null, u: null, rows: null, basis: null, bl: {}, rk: {}, bas: [], vs: null, dv: null, sel: null, kotor: false, memuat: false, err: null, simpan: false };
@@ -102,23 +102,13 @@ function muatProyeksi(u, vs){
   });
 }
 /* RKK resmi yang lebih baru dari basis proyeksi (tahun sama) untuk pencocokan */
-function kotakCocok(pagu){
+/* pencocokan dengan RKK SAKTI dipindah ke Monev Anggaran → Pencocokan DIPA; di sini cukup petunjuk & tautan */
+function kotakCocok(){
   var v = rkkPembanding(), pu = R.u.proyeksi;
-  if (!v) return '<div class="status-box us-telaah rd-cocok-box">Belum ada RKK SAKTI yang lebih baru dari ' + esc(labelVersi(R.u.versi)) + '. Setelah revisi ditetapkan di SAKTI, unggah RKK DIPA – Revisi ke ' + (pu.revisi_ke || '?') +
-    ' di <b>Kelola Data</b>, lalu kembali ke sini untuk <b>Pencocokan</b>.</div>';
-  var pilih = '<label class="rd-ubahsaja" for="rdCocok"><input type="checkbox" id="rdCocok"' + (R.cocokOn ? ' checked' : '') + '> Pencocokan dengan RKK ' + esc(labelVersi(v) + ' · ' + tgl(v.posisi)) + '</label>';
-  var kc = R.cocokOn ? R.cocok : null;
-  if (!kc) return '<div class="rd-alat noprint rd-cocok-bar">' + pilih + (R.cocokOn ? '<span class="note">Mencocokkan…</span>' : '<span class="note">Bandingkan proyeksi ini dengan RKK hasil input SAKTI, baris per baris.</span>') + '</div>';
-  var beda = 0, tidak = 0; kc.st.forEach(function(x){ if (x.st === 'beda') beda++; else tidak++; });
-  var cocok = R.rows.length - beda - tidak, semua = !beda && !tidak && !kc.hanya.length;
-  return '<div class="rd-alat noprint rd-cocok-bar">' + pilih +
-      '<label class="rd-ubahsaja" for="rdHanyaBeda"><input type="checkbox" id="rdHanyaBeda"' + (R.hanyaBeda ? ' checked' : '') + (semua ? ' disabled' : '') + '> Hanya yang tidak cocok</label></div>' +
-    '<div class="status-box ' + (semua ? 's-ok' : 'us-telaah') + ' rd-cocok-box"><div>' + (semua ? '<b>Semua detail cocok</b> dengan RKK SAKTI. ' : '<b>Hasil pencocokan:</b> ') +
-      rp(cocok) + ' cocok · <span class="rd-cc beda">' + beda + ' jumlah berbeda</span> · <span class="rd-cc tidak">' + tidak + ' tidak ada di RKK</span> · <span class="rd-cc hanya">' + kc.hanya.length + ' hanya ada di RKK</span>' +
-      (kc.totalRkk !== pagu ? ' · pagu berbeda Rp ' + rp(Math.abs(kc.totalRkk - pagu)) : '') +
-      (kc.hanya.length ? '<details class="rd-hanya"><summary>Lihat ' + kc.hanya.length + ' detail yang hanya ada di RKK SAKTI</summary><div class="tbl"><table><thead><tr><th>RO · Sub komponen</th><th>Akun</th><th>Uraian</th><th class="n">Jumlah</th></tr></thead><tbody>' +
-        kc.hanya.map(function(r){ return '<tr><td class="code">' + esc(r.ro + ' · ' + String(r.sub || '').split('.').pop()) + ' ' + esc(r.sub_n || '') + '</td><td class="code">' + esc(r.akun) + '</td><td>' + esc(r.uraian) + '</td><td class="n">' + rp(r.jumlah) + '</td></tr>'; }).join('') +
-        '</tbody></table></div></details>' : '') + '</div></div>';
+  return '<div class="status-box us-telaah rd-cocok-box"><div>' + (v
+    ? 'RKK SAKTI ' + esc(labelVersi(v) + ' · ' + tgl(v.posisi)) + ' sudah diunggah. Bandingkan dengan proyeksi ini di <b>Monev Anggaran → Pencocokan DIPA</b>.'
+    : 'Setelah revisi ditetapkan di SAKTI, unggah RKK DIPA – Revisi ke ' + (pu.revisi_ke || '?') + ' di <b>Kelola Data</b>, lalu cocokkan di <b>Monev Anggaran → Pencocokan DIPA</b>.') +
+    ' <button type="button" class="btn" data-ke-hal="anggaran-cocok" style="margin-left:6px">Buka Pencocokan DIPA</button></div></div>';
 }
 function rkkPembanding(){
   var p = R.u && R.u.proyeksi, b = R.u && R.u.versi; if (!p || !b || !R.vs) return null;
