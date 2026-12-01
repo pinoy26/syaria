@@ -1544,3 +1544,38 @@ button.btn.rd-perlu-simpan::before{content:'●';color:#f2b632;margin-right:2px;
 .cc-lok b.code{ font-size:12.5px; }
 .cc-rinci{ font-size:12px; } .cc-apa{ font-size:11.5px; }
 .cc-tbl .pill{ white-space:nowrap; }
+
+/* Pencocokan DIPA: kepala biru ringkas (pilihan, basis, ringkasan) & judul kolom biru lebih pendek */
+#cc .card-h{ margin-bottom:8px; }
+.cc-kepala{ display:grid; gap:7px; margin:0 0 10px; padding:9px 12px; border-radius:12px; color:#fff;
+  background:linear-gradient(135deg,var(--rd-head1,#194276),var(--rd-head2,#285ea6)); box-shadow:0 6px 16px -12px rgba(10,20,42,.6); }
+.cc-kepala .cc-pilih{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:4px 12px; margin:0; }
+.cc-kepala .cc-pilih .f{ gap:2px; font-size:10.5px; color:rgba(255,255,255,.82); letter-spacing:.04em; }
+.cc-kepala .cc-pilih select{ padding:4px 28px 4px 10px; font-size:12.5px; min-height:0; height:30px; }
+.cc-kepala .cc-basis{ margin:0; font-size:11.5px; color:rgba(255,255,255,.8); }
+.cc-kepala .cc-basis b{ color:#fff; }
+.cc-kepala .cc-ringkas{ grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:6px; margin:0; }
+.cc-kepala .cc-kotak{ flex-direction:row; flex-wrap:wrap; align-items:baseline; gap:2px 8px; padding:5px 10px; border:0; border-radius:8px; background:rgba(255,255,255,.12); }
+.cc-kepala .cc-kotak .note{ color:rgba(255,255,255,.78); font-size:11px; width:100%; }
+.cc-kepala .cc-kotak b{ font-size:14.5px; color:#fff; }
+.cc-kepala .cc-kotak small{ color:rgba(255,255,255,.7); font-size:11px; }
+.cc-kepala .cc-kotak.pos b{ color:#9ff0b4; } .cc-kepala .cc-kotak.neg b{ color:#ffc2b8; }
+.cc-kepala .status-box{ margin:2px 0 0; }
+.cc-seg{ margin:0 0 8px; }
+/* judul kolom tabel: biru, lebih pendek */
+.cc-tbl thead th{ height:26px; padding:0 8px; font-size:10.5px; color:#fff; border-bottom:1px solid rgba(255,255,255,.18);
+  background:linear-gradient(180deg,var(--rd-head2,#285ea6),var(--rd-head1,#194276)); text-shadow:0 1px 0 rgba(0,0,0,.18); }
+.cc-tbl thead tr:nth-child(2) th{ top:26px; }
+.cc-tbl thead th[rowspan]{ height:52px; }
+.cc-tbl th.cc-th-l{ background:linear-gradient(180deg,#3d7fd6,#285ea6); }
+.cc-tbl th.cc-th-s{ background:linear-gradient(180deg,#c98d17,#a8740f); }
+.cc-tbl thead th small{ color:rgba(255,255,255,.8); }
+/* kepala Pencocokan DIPA lebih padat: kotak ringkasan satu baris, jarak diperkecil */
+#cc .card-h{ margin-bottom:6px; } #cc .card-h h2{ font-size:15px; }
+.cc-kepala{ gap:5px; padding:7px 12px; }
+.cc-kepala .cc-pilih .f{ flex-direction:row; align-items:center; gap:8px; }
+.cc-kepala .cc-pilih .f select{ flex:1; min-width:0; height:28px; }
+.cc-kepala .cc-kotak{ flex-wrap:nowrap; align-items:center; padding:3px 10px; white-space:nowrap; overflow:hidden; }
+.cc-kepala .cc-kotak .note{ width:auto; }
+.cc-kepala .cc-kotak b{ font-size:13.5px; }
+.cc-kepala .cc-kotak small{ overflow:hidden; text-overflow:ellipsis; }
