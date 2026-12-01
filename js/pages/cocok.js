@@ -4,12 +4,12 @@
    lebih baru dari basis usulan). Hanya temuan yang BERBEDA yang ditampilkan. Halaman ini hanya membaca: tidak ada data
    yang diubah — DIPA resmi berikutnya tetap RKK dari SAKTI. Detail dikenali dari kelompok (program, KRO, RO, sub komponen,
    akun), header, dan uraian; rincian dalam kurung [..], huruf besar/kecil, dan spasi ganda diabaikan. */
-import { esc, rp, tgl, labelVersi, errMsg } from '../utils.js?v=202612012158';
-import { S } from '../state.js?v=202612012158';
-import { card } from '../ui-components.js?v=202612012158';
-import { SB } from '../api.js?v=202612012158';
-import { refresh, daftarSub } from '../nav.js?v=202612012158';
-import { bandingRKK } from './anggaran.js?v=202612012158';
+import { esc, rp, tgl, labelVersi, errMsg } from '../utils.js?v=202612012221';
+import { S } from '../state.js?v=202612012221';
+import { card } from '../ui-components.js?v=202612012221';
+import { SB } from '../api.js?v=202612012221';
+import { refresh, daftarSub } from '../nav.js?v=202612012221';
+import { bandingRKK } from './anggaran.js?v=202612012221';
 
 var C = { daftar: null, vs: null, memuat: false, err: null, u: null, v: null, saring: 'semua', data: null, memuatB: false, errB: null };
 /* riwayat browser: pilihan usulan / RKK / saringan setara (tidak menambah tingkat) */
@@ -22,6 +22,7 @@ var ST_USULAN = ['disetujui', 'diinput_sakti', 'selesai'];
 var NAMA_ST = { disetujui: 'Disetujui', diinput_sakti: 'Diinput SAKTI', selesai: 'Selesai' };
 var JENIS = {
   beda:   ['Berbeda', 'st-warn', 'Detail ada di kedua DIPA, tetapi volume / satuan / harga / jumlahnya berbeda'],
+  tulis:  ['Berbeda penulisan', 'st-good', 'Detail yang sama (RO, sub komponen, dan jumlah rupiah sama) tetapi akun / header / uraian / satuan ditulis berbeda di SAKTI'],
   lantera:['Hanya di LANTERA', 'st-crit', 'Detail ada di DIPA LANTERA (hasil usulan) tetapi tidak ditemukan di RKK SAKTI — dihapus di SAKTI atau uraiannya diketik berbeda'],
   sakti:  ['Hanya di SAKTI', 'st-info', 'Detail ada di RKK SAKTI tetapi tidak ada di DIPA LANTERA — ditambahkan di SAKTI atau uraiannya diketik berbeda']
 };
@@ -55,6 +56,28 @@ function muatBanding(u, v){
       }
       temuan.push({ j: j, a: a, b: b, r: b || a, beda: beda, selisih: (b ? b.jumlah : 0) - (a ? a.jumlah : 0) });
     });
+    /* pasangkan "Hanya di LANTERA" dengan "Hanya di SAKTI" di RO & sub komponen yang sama dengan jumlah rupiah sama:
+       detail yang sama tetapi ditulis berbeda (header, uraian, satuan, akun) → satu temuan "Berbeda penulisan".
+       Prioritas pasangan: akun sama & uraian mirip, lalu akun sama, lalu sisanya. */
+    var sub = function(r){ return [r.prog, r.kro, r.ro, r.sub].join('|'); };
+    var nU = function(s){ return String(s || '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); };
+    var kiri = temuan.filter(function(t){ return t.j === 'lantera'; }), kanan = temuan.filter(function(t){ return t.j === 'sakti'; }), pakai = [];
+    [function(a, b){ return a.akun === b.akun && (nU(a.uraian) === nU(b.uraian) || nU(b.uraian).indexOf(nU(a.uraian)) === 0 || nU(a.uraian).indexOf(nU(b.uraian)) === 0); },
+     function(a, b){ return a.akun === b.akun; }, function(){ return true; }].forEach(function(cocokkan){
+      kiri.forEach(function(L){
+        if (L.pasang) return;
+        var S2 = kanan.filter(function(K){ return !K.pasang && sub(K.b) === sub(L.a) && K.b.jumlah === L.a.jumlah && cocokkan(L.a, K.b); })[0];
+        if (!S2) return;
+        L.pasang = S2.pasang = true;
+        var a = L.a, b = S2.b, beda = [];
+        [['akun', 'akun'], ['judul', 'Header 1'], ['judul2', 'Header 2'], ['uraian', 'uraian'], ['satuan', 'satuan'], ['volume', 'volume'], ['harga', 'harga']].forEach(function(f){
+          var x = a[f[0]], y = b[f[0]];
+          if (f[0] === 'uraian' || f[0] === 'judul' || f[0] === 'judul2' ? String(x || '').replace(/\s+/g, ' ').trim() !== String(y || '').replace(/\s+/g, ' ').trim() : String(x == null ? '' : x) !== String(y == null ? '' : y)) beda.push(f[0]);
+        });
+        pakai.push({ j: 'tulis', a: a, b: b, r: b, beda: beda, selisih: 0 });
+      });
+    });
+    temuan = temuan.filter(function(t){ return !t.pasang; }).concat(pakai);
     var kunci = function(t){ var r = t.r; return [r.prog, r.kro, r.ro, r.komp, r.sub, r.akun, r.judul || '', r.judul2 || '', r.uraian].join('|'); };
     temuan.sort(function(x, y){ return kunci(x) < kunci(y) ? -1 : kunci(x) > kunci(y) ? 1 : 0; });
     C.data = { key: key, nP: proyeksi.length, nR: r[2].length, totP: h.totalLama, totR: h.totalBaru, temuan: temuan };
@@ -82,9 +105,9 @@ export function renderCocok(){
   if (C.errB) return '<div class="page-sec grid">' + card('cc', judul, sub, pilih + info + '<p class="note">Pencocokan gagal: ' + esc(C.errB) + '</p>') + '</div>' + ikat();
   if (!C.data || C.data.key !== u.id + '|' + v.id){ muatBanding(u, v); return '<div class="page-sec grid">' + card('cc', judul, sub, pilih + info + '<div class="loading">Mencocokkan DIPA LANTERA dengan RKK SAKTI…</div>') + '</div>' + ikat(); }
 
-  var d = C.data, n = { beda: 0, lantera: 0, sakti: 0 };
+  var d = C.data, n = { beda: 0, tulis: 0, lantera: 0, sakti: 0 };
   d.temuan.forEach(function(t){ n[t.j]++; });
-  var cocok = d.nP - n.beda - n.lantera, selisih = d.totR - d.totP, semua = !d.temuan.length;
+  var cocok = d.nP - n.beda - n.tulis - n.lantera, selisih = d.totR - d.totP, semua = !d.temuan.length;
   var kotak = function(lbl, nilai, kls, ket){ return '<div class="cc-kotak' + (kls ? ' ' + kls : '') + '"><span class="note">' + lbl + '</span><b>' + nilai + '</b>' + (ket ? '<small>' + ket + '</small>' : '') + '</div>'; };
   var ringkas = '<div class="cc-ringkas">' +
     kotak('Pagu DIPA LANTERA', 'Rp ' + rp(d.totP), '', rp(d.nP) + ' detail') +
@@ -97,29 +120,35 @@ export function renderCocok(){
   var saring = C.saring in n || C.saring === 'semua' ? C.saring : 'semua';
   var seg = '<div class="seg cc-seg" role="group" aria-label="Saring temuan">' +
     '<button type="button" data-cc-saring="semua" aria-pressed="' + (saring === 'semua') + '">Semua temuan (' + d.temuan.length + ')</button>' +
-    ['beda', 'lantera', 'sakti'].map(function(k){ return '<button type="button" data-cc-saring="' + k + '" aria-pressed="' + (saring === k) + '"' + (n[k] ? '' : ' disabled') + '>' + JENIS[k][0] + ' (' + n[k] + ')</button>'; }).join('') + '</div>';
+    ['beda', 'tulis', 'lantera', 'sakti'].map(function(k){ return '<button type="button" data-cc-saring="' + k + '" aria-pressed="' + (saring === k) + '"' + (n[k] ? '' : ' disabled') + '>' + JENIS[k][0] + ' (' + n[k] + ')</button>'; }).join('') + '</div>';
   var sel = function(r, f, isi, beda){ return '<td class="' + (f === 'n' ? 'n' : '') + (beda ? ' cc-sorot' : '') + '">' + isi + '</td>'; };
   var sisi = function(r, t, fl){
     if (!r) return '<td class="cc-kosong" colspan="4">— tidak ada —</td>';
-    var b = function(k){ return t.j === 'beda' && t.beda.indexOf(k) >= 0; };
+    var b = function(k){ return t.beda.indexOf(k) >= 0; };
     return sel(r, 'n', bulat(r.volume), b('volume')) + sel(r, '', esc(r.satuan || ''), b('satuan')) + sel(r, 'n', r.harga == null ? '' : rp(r.harga), b('harga')) + sel(r, 'n', rp(r.jumlah), b('jumlah'));
   };
   var baris = d.temuan.filter(function(t){ return saring === 'semua' || t.j === saring; }).map(function(t, i){
     var r = t.r, kode = String(r.sub || '').split('.').pop();
     var ur = function(x){ return x ? esc(x.uraian) : ''; };
     var uraian = ur(t.r);
-    if (t.a && t.b && t.a.uraian !== t.b.uraian) uraian = '<span class="cc-u-l">LANTERA: ' + ur(t.a) + '</span><span class="cc-u-s">SAKTI: ' + ur(t.b) + '</span>';
+    var rapat = function(x){ return String(x || '').replace(/\s+/g, ' ').trim(); };
+    if (t.a && t.b && rapat(t.a.uraian) !== rapat(t.b.uraian)) uraian = '<span class="cc-u-l">LANTERA: ' + ur(t.a) + '</span><span class="cc-u-s">SAKTI: ' + ur(t.b) + '</span>';
+    /* berbeda penulisan: akun & header yang berbeda ditampilkan LANTERA → SAKTI */
+    var rinci = t.j === 'tulis' ? t.beda.filter(function(k){ return k === 'akun' || k === 'judul' || k === 'judul2'; }).map(function(k){
+      var nm = k === 'akun' ? 'Akun' : k === 'judul' ? 'Header 1' : 'Header 2', x = t.a[k] || '(kosong)', y = t.b[k] || '(kosong)';
+      return '<span class="cc-rinci' + (k === 'akun' ? ' cc-akun' : '') + '">' + nm + ': <s>' + esc(x) + '</s> → <b>' + esc(y) + '</b></span>'; }).join('') : '';
+    uraian += rinci;
     return '<tr class="cc-' + t.j + '"><td class="n">' + (i + 1) + '</td>' +
-      '<td class="code cc-lok"><b>' + esc(r.ro + ' · ' + kode) + '</b><small>' + esc(r.akun) + (r.judul ? ' · ' + esc(r.judul) : '') + '</small><small class="cc-subn">' + esc(r.sub_n || '') + '</small></td>' +
+      '<td class="cc-lok"><b class="code">' + esc(r.ro + ' · ' + kode + ' · ' + r.akun) + '</b><small class="cc-subn" title="' + esc(r.sub_n || '') + '">' + esc(r.sub_n || '') + '</small></td>' +
       '<td class="cc-ur">' + uraian + '</td>' + sisi(t.a, t, 'a') + sisi(t.b, t, 'b') +
       '<td class="n ' + (t.selisih > 0 ? 'pos' : t.selisih < 0 ? 'neg' : '') + '">' + (t.selisih ? (t.selisih > 0 ? '+' : '−') + rp(Math.abs(t.selisih)) : '0') + '</td>' +
-      '<td><span class="pill ' + JENIS[t.j][1] + '" title="' + esc(JENIS[t.j][2]) + '"><i></i>' + JENIS[t.j][0] + '</span>' + (t.beda.length ? '<small class="cc-apa">beda: ' + t.beda.join(', ') + '</small>' : '') + '</td></tr>';
+      '<td><span class="pill ' + JENIS[t.j][1] + '" title="' + esc(JENIS[t.j][2]) + '"><i></i>' + JENIS[t.j][0] + '</span>' + (t.beda.length ? '<small class="cc-apa">beda: ' + t.beda.map(function(k){ return k === 'judul' ? 'header 1' : k === 'judul2' ? 'header 2' : k; }).join(', ') + '</small>' : '') + '</td></tr>';
   }).join('');
   var tabel = '<div class="tbl cc-tbl"><table><thead>' +
     '<tr><th rowspan="2" class="n">No</th><th rowspan="2">RO · Sub · Akun</th><th rowspan="2">Uraian</th><th colspan="4" class="cc-th-l">DIPA LANTERA (hasil usulan)</th><th colspan="4" class="cc-th-s">DIPA SAKTI (RKK)</th><th rowspan="2" class="n">Selisih<br><small>SAKTI − LANTERA</small></th><th rowspan="2">Temuan</th></tr>' +
     '<tr><th class="n">Vol</th><th>Sat</th><th class="n">Harga</th><th class="n">Jumlah</th><th class="n">Vol</th><th>Sat</th><th class="n">Harga</th><th class="n">Jumlah</th></tr></thead><tbody>' + baris + '</tbody></table></div>';
   var catatan = '<p class="note cc-ket">Detail dikenali dari program, KRO, RO, sub komponen, akun, header, dan uraian; rincian dalam kurung [..], huruf besar/kecil, dan spasi ganda diabaikan. ' +
-    'Uraian yang diketik berbeda di SAKTI muncul dua kali: sebagai <b>Hanya di LANTERA</b> dan <b>Hanya di SAKTI</b>. Halaman ini hanya membaca — DIPA resmi berikutnya tetap RKK dari SAKTI.</p>';
+    'Detail yang sama tetapi ditulis berbeda di SAKTI (RO, sub komponen, dan jumlah rupiah sama) digabung sebagai <b>Berbeda penulisan</b>; selebihnya muncul sebagai <b>Hanya di LANTERA</b> / <b>Hanya di SAKTI</b>. Halaman ini hanya membaca — DIPA resmi berikutnya tetap RKK dari SAKTI.</p>';
   return '<div class="page-sec grid">' + card('cc', judul, sub, pilih + info + ringkas + seg + tabel + catatan) + '</div>' + ikat();
 }
 function ikat(){ setTimeout(bind, 0); return ''; }
