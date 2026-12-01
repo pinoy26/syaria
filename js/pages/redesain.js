@@ -7,13 +7,13 @@
    → Akun → Header 1 (">") → Header 2 (">>") → Detail. Pilih baris, lalu pakai tombol di bilah alat:
    Rekam Header 1 / Rekam Header 2 / Rekam Detail / Ubah / Hapus. Perubahan disimpan ke database lewat
    simpan_salinan (struktur & item terblokir dijaga di server; aturan revisi diperiksa saat diajukan). */
-import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612012240';
-import { S, sess, isSuperAdmin, punya, KODE_KL, KODE_IND } from '../state.js?v=202612012240';
-import { card, openModal, closeModal } from '../ui-components.js?v=202612012240';
-import { SB } from '../api.js?v=202612012240';
-import { refresh, daftarSub } from '../nav.js?v=202612012240';
-import { bandingRKK } from './anggaran.js?v=202612012240';
-import { lupakanUsulan } from './usulan.js?v=202612012240';
+import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612012257';
+import { S, sess, isSuperAdmin, punya, KODE_KL, KODE_IND } from '../state.js?v=202612012257';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612012257';
+import { SB } from '../api.js?v=202612012257';
+import { refresh, daftarSub } from '../nav.js?v=202612012257';
+import { bandingRKK } from './anggaran.js?v=202612012257';
+import { lupakanUsulan } from './usulan.js?v=202612012257';
 
 var BISA_EDIT = ['draf', 'dikembalikan'], AKTIF = ['draf', 'diajukan', 'dikembalikan', 'disetujui'];
 var R = { lihat: null, cekKey: {}, daftar: null, mode: null, u: null, rows: null, basis: null, bl: {}, rk: {}, bas: [], vs: null, dv: null, sel: null, kotor: false, memuat: false, err: null, simpan: false };
@@ -225,10 +225,19 @@ function susunTampil(){
   if (R.hanyaUbah) baris = baris.filter(function(b){ return b.jenis === 'item' ? (b.hantu || !!statusItem(b.r)) : !!b.chg; });
   return baris;
 }
+/* sel kolom Blokir: nilai blokir RKK − FA (*) / manual (M); di usulan, tanda blokir yang baru dipasang atau dibuka ditandai */
+function selBlokir(r, i, dipa){
+  var asal = R.basis[r.anggaran_id], semula = !!(asal && asal.blokir), kini = !!r.blokir;
+  if (!dipa && kini !== semula){
+    return kini ? '<td class="n rd-bl rd-bl-baru" title="Diberi tanda blokir (*) pada usulan ini">' + rp(i.blokir || r.jumlah || 0) + '<span class="rd-t">*</span><small class="rd-bl-tag">diblokir</small></td>'
+                : '<td class="n rd-bl rd-bl-buka" title="Tanda blokir (*) dilepas pada usulan ini (pembukaan blokir)">' + (i.blokir ? '<s>' + rp(i.blokir) + '</s>' : '') + '<small class="rd-bl-tag">dibuka</small></td>';
+  }
+  return '<td class="n rd-bl"' + (i.blokir ? ' title="' + (i.manual ? 'Blokir manual Admin perencanaan' : 'Blokir dari RKK SAKTI') + '"' : '') + '>' + (i.blokir ? rp(i.blokir) + '<span class="rd-t">' + (i.manual ? 'M' : '*') + '</span>' : '') + '</td>';
+}
 function statusItem(r){
   if (r.anggaran_id == null) return 'baru';
   var b = R.basis[r.anggaran_id]; if (!b) return '';
-  return (r.sub !== b.sub || r.sub_n !== b.sub_n || r.akun !== b.akun || r.uraian !== b.uraian || r.volume !== b.volume || r.harga !== b.harga || r.satuan !== b.satuan || r.judul !== b.judul || r.judul2 !== b.judul2) ? 'ubah' : '';
+  return (r.sub !== b.sub || r.sub_n !== b.sub_n || r.akun !== b.akun || r.uraian !== b.uraian || r.volume !== b.volume || r.harga !== b.harga || r.satuan !== b.satuan || r.judul !== b.judul || r.judul2 !== b.judul2 || !!r.blokir !== !!b.blokir) ? 'ubah' : '';
 }
 function dihapus(){ var ada = {}; R.rows.forEach(function(r){ if (r.anggaran_id != null) ada[r.anggaran_id] = 1; }); return Object.keys(R.basis).filter(function(id){ return !ada[id]; }).map(function(id){ return R.basis[id]; }); }
 /* info blokir item: { blokir, realisasi, rkk, manual } — item baru tidak berblokir */
@@ -284,7 +293,7 @@ export function renderRedesain(){
       (kc ? '<div><span class="note">Pagu RKK ' + esc(tgl(kc.versi.posisi)) + '</span><b' + (kc.totalRkk !== pagu ? ' class="neg"' : '') + '>Rp ' + rp(kc.totalRkk) + '</b></div>' : '') +
       '<div><span class="note">Diblokir</span><b>Rp ' + rp(totBl) + '</b></div><div><span class="note">Dapat digunakan</span><b>Rp ' + rp(pagu - totBl) + '</b></div></div>';
     if (pro) alat = kotakCocok(pagu);
-    else if (punya('blokir')) alat = '<div class="rd-alat noprint" role="toolbar" aria-label="Alat Belanja Redesain">' + tb('blokir', 'Ubah Blokir', sel.blokir) + '</div><p class="note rd-petunjuk">' + esc(sel.ket) + '</p>';
+    /* tombol Ubah Blokir ditiadakan dari lembar kerja (permintaan pengguna); blokir mengikuti RKK SAKTI */
   } else {
     var selisih = pagu - u.pagu_awal;
     judul = 'Belanja Redesain — ' + esc(u.judul);
@@ -339,7 +348,7 @@ export function renderRedesain(){
       var r = b.r, st = dipa ? '' : statusItem(r), i = blk(r);
       return '<tr class="rd-item' + (st ? ' rd-' + st : '') + ccKelas(r) + on + '" data-rd-sel="' + b.key + '" tabindex="0"><td class="code">' + (st === 'baru' ? 'baru' : st === 'ubah' ? 'ubah' : '') + '</td><td class="rd-u">- ' + esc(r.uraian) + '</td>' +
         '<td class="n">' + vol(r.volume) + '</td><td>' + esc(r.satuan) + '</td><td class="n">' + (r.harga == null ? '' : rp(r.harga)) + '</td><td class="n"' + (!dipa && R.basis[r.anggaran_id] && R.basis[r.anggaran_id].jumlah !== r.jumlah ? ' title="Jumlah DIPA Rp ' + rp(R.basis[r.anggaran_id].jumlah) + '"' : '') + '>' + rp(r.jumlah) + '</td>' + selTd(dipa ? 0 : selItem(r)) + rkkItem(r) +
-        '<td class="n rd-bl"' + (i.blokir ? ' title="' + (i.manual ? 'Blokir manual Admin perencanaan' : 'Blokir dari RKK SAKTI') + '"' : '') + '>' + (i.blokir ? rp(i.blokir) + '<span class="rd-t">' + (i.manual ? 'M' : '*') + '</span>' : '') + '</td><td class="rd-sd">' + sd(r.sumber) + '</td>' + (ubah ? kotak(b) : '') + '</tr>';
+        selBlokir(r, i, dipa) + '<td class="rd-sd">' + sd(r.sumber) + '</td>' + (ubah ? kotak(b) : '') + '</tr>';
     }).join('') + '</tbody></table></div>';
   var hapus = dipa ? [] : dihapus();
   /* tabel "Detail yang dihapus" tidak lagi ditampilkan di bawah lembar kerja (detail terhapus tetap tercatat di
@@ -493,15 +502,19 @@ function formItem(judul, sub, r, header, onOk){
       '<div class="rd-baris1">' + (header ? fld('rdHeader', header, '', 'uraian header') : '') + (r ? fld('rdUraian', 'Uraian detail', r.uraian, 'mis. Honor Sopir') : '') + '</div>' +
       (r ? '<div class="rd-hitung">' + fld('rdVol', 'Volume', vol(r.volume), '0', 'decimal') + fld('rdSat', 'Satuan', r.satuan, 'mis. OK') + '<span class="rd-op">×</span>' +
         fld('rdHarga', 'Harga satuan', r.harga == null ? '' : rp(r.harga), '0', 'decimal') + '<span class="rd-op">=</span><div class="f rd-f-jml">Jumlah<output id="rdJml" class="rd-jml">' + rp(r.jumlah || 0) + '</output></div>' +
-        (function(){ var i = blk(r); return '<div class="f rd-f-bl">Blokir<span class="rd-blokir"><input type="checkbox" disabled' + (i.blokir ? ' checked' : '') + ' aria-label="Blokir">' +
-          '<input type="text" class="rd-blnilai" value="' + rp(i.blokir) + '" disabled aria-label="Nilai blokir"></span></div>'; })() + '</div>' +
+        (function(){ var i = blk(r), bisaBl = sess().role !== 'UNIT' && !(R.u && R.u.dipa), on = !!r.blokir;
+          return '<div class="f rd-f-bl">Blokir<span class="rd-blokir"><input type="checkbox" id="rdBlokir"' + (on ? ' checked' : '') + (bisaBl ? '' : ' disabled title="Tanda blokir hanya dapat diubah Admin perencanaan"') + ' aria-label="Blokir (*)">' +
+            '<input type="text" class="rd-blnilai" id="rdBlNilai" value="' + rp(on ? (i.blokir || r.jumlah || 0) : 0) + '" disabled aria-label="Nilai blokir"></span></div>'; })() + '</div>' +
         (function(){ var i = blk(r); return !i.blokir && i.realisasi ? '<p class="note rd-blket">Detail ini sudah terealisasi Rp ' + rp(i.realisasi) + ' → jumlah minimal <b>Rp ' + rp(i.realisasi) + '</b>; tidak dapat dihapus.</p>' : i.blokir ? '<p class="note rd-blket">Blokir dikunci' + (i.manual ? ' (blokir manual Admin perencanaan)' : ' (RKK SAKTI)') + '. Realisasi Rp ' + rp(i.realisasi) + ' → jumlah minimal <b>Rp ' + rp(i.blokir + i.realisasi) + '</b>. Nama detail dikunci; rincian volume dalam [ ] boleh diubah.</p>' : ''; })() : '') +
       (r ? '<p class="note rd-rinci" id="rdRinci" hidden></p>' : '') +
       '<div id="rdMsg" class="status-box s-err" role="alert" hidden></div>' +
       '<div class="tools"><button type="submit" class="btn primary">Ok</button><button type="button" class="btn" data-modal-close>Batal</button></div></form>');
   var f = $('rdForm');
   var hitung = function(){ if (!$('rdJml')) return; var v = angka($('rdVol').value), h = angka($('rdHarga').value); $('rdJml').textContent = v == null || h == null || isNaN(v) || isNaN(h) ? '—' : rp(Math.round(v * h)); };
-  if ($('rdVol')){ $('rdVol').oninput = hitung; $('rdHarga').oninput = hitung; pasangRincian(hitung); }
+  var nilaiBl = function(){ var c = $('rdBlokir'), n = $('rdBlNilai'); if (!c || !n) return; var i = blk(r || {}), v = angka($('rdVol').value), h = angka($('rdHarga').value);
+    n.value = rp(c.checked ? (i.blokir || (v != null && h != null && !isNaN(v) && !isNaN(h) ? Math.round(v * h) : 0)) : 0); };
+  if ($('rdVol')){ $('rdVol').oninput = function(){ hitung(); nilaiBl(); }; $('rdHarga').oninput = function(){ hitung(); nilaiBl(); }; pasangRincian(function(){ hitung(); nilaiBl(); }); }
+  if ($('rdBlokir')) $('rdBlokir').onchange = nilaiBl;
   [].forEach.call(document.querySelectorAll('#modal [data-modal-close]'), function(x){ x.onclick = closeModal; });
   f.onsubmit = function(e){
     e.preventDefault();
@@ -510,6 +523,7 @@ function formItem(judul, sub, r, header, onOk){
     if (header){ hasil.header = $('rdHeader').value.trim(); if (hasil.header.length < 2) return salah('Uraian header wajib diisi (minimal 2 karakter).'); }
     if (r){
       hasil.uraian = $('rdUraian').value.trim(); hasil.volume = angka($('rdVol').value); hasil.satuan = $('rdSat').value.trim(); hasil.harga = angka($('rdHarga').value);
+      hasil.blokir = $('rdBlokir') ? $('rdBlokir').checked : !!r.blokir;
       if (hasil.uraian.length < 2) return salah('Uraian detail wajib diisi (minimal 2 karakter).');
       if (hasil.volume == null || isNaN(hasil.volume) || hasil.volume < 0) return salah('Isi volume dengan angka (boleh desimal, mis. 0,5).');
       if (hasil.harga == null || isNaN(hasil.harga) || hasil.harga < 0) return salah('Isi harga satuan dengan angka, mis. 1.398.101.000.');
@@ -664,7 +678,7 @@ function urutanSetelah(r){ urut(); var i = R.rows.indexOf(r), n = R.rows[i + 1];
 function sisip(dasar, setelah, isi, judul, judul2, ganti){
   var r = {}; ['prog', 'prog_n', 'keg', 'keg_n', 'kro', 'kro_n', 'ro', 'ro_n', 'komp', 'komp_n', 'sub', 'sub_n', 'akun', 'akun_n', 'sumber', 'kategori', 'unit'].forEach(function(k){ r[k] = dasar[k]; });
   if (ganti) Object.keys(ganti).forEach(function(k){ r[k] = ganti[k]; });
-  r.id = null; r.anggaran_id = null; r.blokir = false; r.judul = judul; r.judul2 = judul2;
+  r.id = null; r.anggaran_id = null; r.blokir = !!isi.blokir; r.judul = judul; r.judul2 = judul2;
   r.uraian = isi.uraian; r.volume = isi.volume; r.satuan = isi.satuan; r.harga = isi.harga; r.jumlah = Math.round(isi.volume * isi.harga);
   r.urutan = urutanSetelah(setelah); R.rows.push(r); urut();
   R.sel = { key: 'i' + R.rows.indexOf(r) }; R.kotor = true; R.fokus = true;
@@ -706,7 +720,7 @@ function aksi(nama){
     function(h){ sisip(b.r, b.jenis === 'item' ? b.r : akhir, h, b.r.judul, b.r.judul2); });
   else if (nama === 'ubah' && b.jenis === 'item'){
     var r = b.r;
-    formItem('Ubah Detail', konteks, r, null, function(h){ r.uraian = h.uraian; r.volume = h.volume; r.satuan = h.satuan; r.harga = h.harga; r.jumlah = jumlahDari(r, R.basis[r.anggaran_id]); R.kotor = true; gambarUlang(); });
+    formItem('Ubah Detail', konteks, r, null, function(h){ r.uraian = h.uraian; r.volume = h.volume; r.satuan = h.satuan; r.harga = h.harga; r.blokir = !!h.blokir; r.jumlah = jumlahDari(r, R.basis[r.anggaran_id]); R.kotor = true; gambarUlang(); });
   }
   else if (nama === 'ubah') formHeader(b.jenis === 'h1' ? 'Ubah Header 1' : 'Ubah Header 2', konteks, b.n, function(v){
     ang.forEach(function(r){ if (b.jenis === 'h1') r.judul = v; else r.judul2 = v; }); R.sel = null; R.kotor = true; gambarUlang();
@@ -916,7 +930,7 @@ function simpan(){
   if (selBaris) R.sel = { key: 'i' + R.rows.indexOf(selBaris) };
   R.simpan = true; gambarUlang();
   var kirim = R.rows.map(function(r){ return { anggaran_id: r.anggaran_id, urutan: r.urutan, judul: r.judul || '', judul2: r.judul2 || '', uraian: r.uraian, volume: r.volume, satuan: r.satuan || '', harga: r.harga,
-    prog: r.prog, kro: r.kro, ro: r.ro, komp: r.komp, sub: r.sub, sub_n: r.sub_n || '', akun: r.akun, sumber: r.sumber || '' }; });
+    prog: r.prog, kro: r.kro, ro: r.ro, komp: r.komp, sub: r.sub, sub_n: r.sub_n || '', akun: r.akun, sumber: r.sumber || '', blokir: !!r.blokir }; });
   SB.simpanSalinan(R.u.id, kirim).then(function(x){
     R.simpan = false; R.kotor = false; R.info = ''; lupakanUsulan();
     R.rows.forEach(function(r){ r.jumlah = jumlahDari(r, R.basis[r.anggaran_id]); });

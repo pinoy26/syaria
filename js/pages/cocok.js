@@ -4,12 +4,12 @@
    lebih baru dari basis usulan). Hanya temuan yang BERBEDA yang ditampilkan. Halaman ini hanya membaca: tidak ada data
    yang diubah — DIPA resmi berikutnya tetap RKK dari SAKTI. Detail dikenali dari kelompok (program, KRO, RO, sub komponen,
    akun), header, dan uraian; rincian dalam kurung [..], huruf besar/kecil, dan spasi ganda diabaikan. */
-import { esc, rp, tgl, labelVersi, errMsg } from '../utils.js?v=202612012240';
-import { S } from '../state.js?v=202612012240';
-import { card } from '../ui-components.js?v=202612012240';
-import { SB } from '../api.js?v=202612012240';
-import { refresh, daftarSub } from '../nav.js?v=202612012240';
-import { bandingRKK } from './anggaran.js?v=202612012240';
+import { esc, rp, tgl, labelVersi, errMsg } from '../utils.js?v=202612012257';
+import { S } from '../state.js?v=202612012257';
+import { card } from '../ui-components.js?v=202612012257';
+import { SB } from '../api.js?v=202612012257';
+import { refresh, daftarSub } from '../nav.js?v=202612012257';
+import { bandingRKK } from './anggaran.js?v=202612012257';
 
 var C = { daftar: null, vs: null, memuat: false, err: null, u: null, v: null, saring: 'semua', data: null, memuatB: false, errB: null };
 /* riwayat browser: pilihan usulan / RKK / saringan setara (tidak menambah tingkat) */
@@ -21,7 +21,7 @@ daftarSub(['anggaran-cocok'], {
 var ST_USULAN = ['disetujui', 'diinput_sakti', 'selesai'];
 var NAMA_ST = { disetujui: 'Disetujui', diinput_sakti: 'Diinput SAKTI', selesai: 'Selesai' };
 var JENIS = {
-  beda:   ['Berbeda', 'st-warn', 'Detail ada di kedua DIPA, tetapi volume / satuan / harga / jumlahnya berbeda'],
+  beda:   ['Berbeda', 'st-warn', 'Detail ada di kedua DIPA, tetapi volume / satuan / harga / jumlah / tanda blokir (*) berbeda'],
   tulis:  ['Berbeda penulisan', 'st-good', 'Detail yang sama (RO, sub komponen, dan jumlah rupiah sama) tetapi akun / header / uraian / satuan ditulis berbeda di SAKTI'],
   lantera:['Hanya di LANTERA', 'st-crit', 'Detail ada di DIPA LANTERA (hasil usulan) tetapi tidak ditemukan di RKK SAKTI — dihapus di SAKTI atau uraiannya diketik berbeda'],
   sakti:  ['Hanya di SAKTI', 'st-info', 'Detail ada di RKK SAKTI tetapi tidak ada di DIPA LANTERA — ditambahkan di SAKTI atau uraiannya diketik berbeda']
@@ -47,12 +47,14 @@ function muatBanding(u, v){
     var proyeksi = r[1].filter(function(b){ return !milik(b); }).concat(r[0]);
     var h = bandingRKK(proyeksi, r[2]), temuan = [];
     h.item.forEach(function(it){
-      var j = it.st.indexOf('baru') >= 0 ? 'sakti' : it.st.indexOf('hapus') >= 0 ? 'lantera' : it.st.indexOf('ubah') >= 0 ? 'beda' : null;
-      if (!j) return;   /* hanya status blokir yang berubah: bukan temuan pencocokan */
+      var gantiBl = it.st.indexOf('blokir+') >= 0 || it.st.indexOf('blokir-') >= 0;
+      var j = it.st.indexOf('baru') >= 0 ? 'sakti' : it.st.indexOf('hapus') >= 0 ? 'lantera' : (it.st.indexOf('ubah') >= 0 || gantiBl) ? 'beda' : null;
+      if (!j) return;
       var a = it.a, b = it.b, beda = [];
       if (j === 'beda'){
         if (a.volume !== b.volume) beda.push('volume'); if ((a.satuan || '') !== (b.satuan || '')) beda.push('satuan');
         if (a.harga !== b.harga) beda.push('harga'); if (a.jumlah !== b.jumlah) beda.push('jumlah');
+        if (!!a.blokir !== !!b.blokir) beda.push('blokir');   /* tanda blokir (*) berbeda */
       }
       temuan.push({ j: j, a: a, b: b, r: b || a, beda: beda, selisih: (b ? b.jumlah : 0) - (a ? a.jumlah : 0) });
     });
@@ -70,6 +72,7 @@ function muatBanding(u, v){
         if (!S2) return;
         L.pasang = S2.pasang = true;
         var a = L.a, b = S2.b, beda = [];
+        if (!!a.blokir !== !!b.blokir) beda.push('blokir');
         [['akun', 'akun'], ['judul', 'Header 1'], ['judul2', 'Header 2'], ['uraian', 'uraian'], ['satuan', 'satuan'], ['volume', 'volume'], ['harga', 'harga']].forEach(function(f){
           var x = a[f[0]], y = b[f[0]];
           if (f[0] === 'uraian' || f[0] === 'judul' || f[0] === 'judul2' ? String(x || '').replace(/\s+/g, ' ').trim() !== String(y || '').replace(/\s+/g, ' ').trim() : String(x == null ? '' : x) !== String(y == null ? '' : y)) beda.push(f[0]);
@@ -135,9 +138,10 @@ export function renderCocok(){
     var rapat = function(x){ return String(x || '').replace(/\s+/g, ' ').trim(); };
     if (t.a && t.b && rapat(t.a.uraian) !== rapat(t.b.uraian)) uraian = '<span class="cc-u-l">LANTERA: ' + ur(t.a) + '</span><span class="cc-u-s">SAKTI: ' + ur(t.b) + '</span>';
     /* berbeda penulisan: akun & header yang berbeda ditampilkan LANTERA → SAKTI */
-    var rinci = t.j === 'tulis' ? t.beda.filter(function(k){ return k === 'akun' || k === 'judul' || k === 'judul2'; }).map(function(k){
+    var rinci = (t.beda.indexOf('blokir') >= 0 ? '<span class="cc-rinci cc-akun">Blokir (*): <s>' + (t.a.blokir ? 'ya' : 'tidak') + '</s> → <b>' + (t.b.blokir ? 'ya' : 'tidak') + '</b></span>' : '') +
+      (t.j === 'tulis' ? t.beda.filter(function(k){ return k === 'akun' || k === 'judul' || k === 'judul2'; }).map(function(k){
       var nm = k === 'akun' ? 'Akun' : k === 'judul' ? 'Header 1' : 'Header 2', x = t.a[k] || '(kosong)', y = t.b[k] || '(kosong)';
-      return '<span class="cc-rinci' + (k === 'akun' ? ' cc-akun' : '') + '">' + nm + ': <s>' + esc(x) + '</s> → <b>' + esc(y) + '</b></span>'; }).join('') : '';
+      return '<span class="cc-rinci' + (k === 'akun' ? ' cc-akun' : '') + '">' + nm + ': <s>' + esc(x) + '</s> → <b>' + esc(y) + '</b></span>'; }).join('') : '');
     uraian += rinci;
     return '<tr class="cc-' + t.j + '"><td class="n">' + (i + 1) + '</td>' +
       '<td class="cc-lok"><b class="code">' + esc(r.ro + ' · ' + kode + ' · ' + r.akun) + '</b><small class="cc-subn" title="' + esc(r.sub_n || '') + '">' + esc(r.sub_n || '') + '</small></td>' +

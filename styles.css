@@ -1583,3 +1583,7 @@ button.btn.rd-perlu-simpan::before{content:'●';color:#f2b632;margin-right:2px;
 .cc-kepala{ position:sticky; top:calc(var(--tb-h, 50px) + env(safe-area-inset-top, 0px) + 6px); z-index:6; }
 .cc-kepala .cc-pilih .f{ display:block; }
 .cc-kepala .cc-pilih .f select{ width:100%; }
+/* Belanja Redesain: tanda blokir yang dipasang / dibuka pada usulan */
+.rd-bl-tag{ display:block; font-size:10px; font-weight:700; letter-spacing:.02em; }
+.rd-grid td.rd-bl-baru{ color:var(--crit-ink); } .rd-grid td.rd-bl-baru .rd-bl-tag{ color:var(--crit-ink); }
+.rd-grid td.rd-bl-buka .rd-bl-tag{ color:var(--good-ink); } .rd-grid td.rd-bl-buka s{ color:var(--muted); }
