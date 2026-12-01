@@ -1579,3 +1579,7 @@ button.btn.rd-perlu-simpan::before{content:'●';color:#f2b632;margin-right:2px;
 .cc-kepala .cc-kotak .note{ width:auto; }
 .cc-kepala .cc-kotak b{ font-size:13.5px; }
 .cc-kepala .cc-kotak small{ overflow:hidden; text-overflow:ellipsis; }
+/* kepala Pencocokan DIPA menempel di bawah navbar saat halaman digulir (seperti Belanja Redesain) */
+.cc-kepala{ position:sticky; top:calc(var(--tb-h, 50px) + env(safe-area-inset-top, 0px) + 6px); z-index:6; }
+.cc-kepala .cc-pilih .f{ display:block; }
+.cc-kepala .cc-pilih .f select{ width:100%; }

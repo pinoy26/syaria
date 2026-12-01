@@ -4,12 +4,12 @@
    lebih baru dari basis usulan). Hanya temuan yang BERBEDA yang ditampilkan. Halaman ini hanya membaca: tidak ada data
    yang diubah — DIPA resmi berikutnya tetap RKK dari SAKTI. Detail dikenali dari kelompok (program, KRO, RO, sub komponen,
    akun), header, dan uraian; rincian dalam kurung [..], huruf besar/kecil, dan spasi ganda diabaikan. */
-import { esc, rp, tgl, labelVersi, errMsg } from '../utils.js?v=202612012231';
-import { S } from '../state.js?v=202612012231';
-import { card } from '../ui-components.js?v=202612012231';
-import { SB } from '../api.js?v=202612012231';
-import { refresh, daftarSub } from '../nav.js?v=202612012231';
-import { bandingRKK } from './anggaran.js?v=202612012231';
+import { esc, rp, tgl, labelVersi, errMsg } from '../utils.js?v=202612012240';
+import { S } from '../state.js?v=202612012240';
+import { card } from '../ui-components.js?v=202612012240';
+import { SB } from '../api.js?v=202612012240';
+import { refresh, daftarSub } from '../nav.js?v=202612012240';
+import { bandingRKK } from './anggaran.js?v=202612012240';
 
 var C = { daftar: null, vs: null, memuat: false, err: null, u: null, v: null, saring: 'semua', data: null, memuatB: false, errB: null };
 /* riwayat browser: pilihan usulan / RKK / saringan setara (tidak menambah tingkat) */
@@ -96,10 +96,10 @@ export function renderCocok(){
   var v = rkk.filter(function(x){ return x.id === C.v; })[0] || rkk[0] || null; C.v = v ? v.id : null;
   var labelU = function(x){ return 'DIPA – Revisi ke ' + (x.revisi_ke || '?') + ' (LANTERA) · ' + x.judul + ' · ' + (x.unit || x.kategori || 'Seluruh satker') + ' · ' + (NAMA_ST[x.status] || x.status); };
   var pilih = '<div class="form cc-pilih">' +
-    '<label class="f" for="ccU">DIPA LANTERA (hasil usulan revisi)<select id="ccU">' + C.daftar.map(function(x){ return '<option value="' + x.id + '"' + (x.id === u.id ? ' selected' : '') + '>' + esc(labelU(x)) + '</option>'; }).join('') + '</select></label>' +
-    '<label class="f" for="ccV">DIPA SAKTI (RKK yang diunggah)<select id="ccV"' + (rkk.length ? '' : ' disabled') + '>' +
+    '<label class="f" for="ccU"><span class="sr-only">DIPA LANTERA (hasil usulan revisi)</span><select id="ccU">' + C.daftar.map(function(x){ return '<option value="' + x.id + '"' + (x.id === u.id ? ' selected' : '') + '>' + esc(labelU(x)) + '</option>'; }).join('') + '</select></label>' +
+    '<label class="f" for="ccV"><span class="sr-only">DIPA SAKTI (RKK yang diunggah)</span><select id="ccV"' + (rkk.length ? '' : ' disabled') + '>' +
       (rkk.length ? rkk.map(function(x){ return '<option value="' + x.id + '"' + (v && x.id === v.id ? ' selected' : '') + '>' + esc(labelVersi(x) + ' (SAKTI) · posisi ' + tgl(x.posisi)) + '</option>'; }).join('') : '<option>Belum ada RKK yang lebih baru</option>') + '</select></label></div>';
-  var info = '<p class="note cc-basis">Basis usulan: <b>' + esc(basis ? labelVersi(basis) + ' · posisi ' + tgl(basis.posisi) : '—') + '</b>' + (u.no_revisi ? ' · No. Revisi <b>' + esc(u.no_revisi) + '</b>' : '') + '</p>';
+  var info = '';   /* baris basis usulan ditiadakan agar kepala tidak sesak (basis tetap disebut bila RKK belum ada) */
   var kepala = function(isi){ return '<div class="cc-kepala">' + pilih + info + (isi || '') + '</div>'; };
   if (!v) return '<div class="page-sec grid">' + card('cc', judul, sub, kepala() +
     '<div class="status-box us-telaah">Belum ada RKK SAKTI yang lebih baru dari ' + esc(basis ? labelVersi(basis) : 'basis usulan') + '. Setelah revisi ditetapkan di SAKTI, unggah <b>RKK DIPA – Revisi ke ' + (u.revisi_ke || '?') + '</b> di <b>Kelola Data</b>, lalu kembali ke halaman ini.</div>') + '</div>' + ikat();
@@ -111,10 +111,10 @@ export function renderCocok(){
   var cocok = d.nP - n.beda - n.tulis - n.lantera, selisih = d.totR - d.totP, semua = !d.temuan.length;
   var kotak = function(lbl, nilai, kls, ket){ return '<div class="cc-kotak' + (kls ? ' ' + kls : '') + '"><span class="note">' + lbl + '</span><b>' + nilai + '</b>' + (ket ? '<small>' + ket + '</small>' : '') + '</div>'; };
   var ringkas = '<div class="cc-ringkas">' +
-    kotak('Pagu DIPA LANTERA', 'Rp ' + rp(d.totP), '', rp(d.nP) + ' detail') +
-    kotak('Pagu DIPA SAKTI', 'Rp ' + rp(d.totR), '', rp(d.nR) + ' detail') +
-    kotak('Selisih pagu (SAKTI − LANTERA)', selisih ? (selisih > 0 ? '+' : '−') + 'Rp ' + rp(Math.abs(selisih)) : 'Rp 0', selisih ? 'neg' : 'pos', selisih ? 'pagu tidak sama' : 'pagu sama') +
-    kotak('Detail cocok', rp(cocok), 'pos', 'dari ' + rp(d.nP) + ' detail LANTERA') + '</div>';
+    kotak('LANTERA', 'Rp ' + rp(d.totP), '', '') +
+    kotak('SAKTI', 'Rp ' + rp(d.totR), '', '') +
+    kotak('Selisih', selisih ? (selisih > 0 ? '+' : '−') + 'Rp ' + rp(Math.abs(selisih)) : 'Rp 0', selisih ? 'neg' : 'pos', '') +
+    kotak('Detail cocok', rp(cocok) + ' / ' + rp(d.nP), 'pos', '') + '</div>';
   if (semua) return '<div class="page-sec grid">' + card('cc', judul, sub, kepala(ringkas) +
     '<div class="status-box s-ok"><b>Semua detail cocok.</b>&nbsp;DIPA LANTERA hasil ' + esc(u.judul) + ' sama dengan RKK SAKTI ' + esc(labelVersi(v)) + '.</div>') + '</div>' + ikat();
 
