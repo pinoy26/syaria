@@ -1525,3 +1525,22 @@ button.btn.rd-perlu-simpan::before{content:'●';color:#f2b632;margin-right:2px;
 .cc-rinci{ display:block; margin-top:3px; font-size:11.5px; color:var(--ink2); }
 .cc-rinci s{ color:var(--muted); } .cc-rinci.cc-akun{ color:var(--crit-ink); font-weight:600; }
 .cc-tbl tr.cc-tulis td:first-child{ box-shadow:inset 3px 0 0 #1fae7a; }
+
+/* Pencocokan DIPA: judul kolom menempel dengan latar PADAT (baris yang digulir tidak tembus), ukuran huruf seragam */
+.cc-tbl{ border:1px solid var(--grid-line); border-radius:10px; background:var(--grid-bg); }
+.cc-tbl table{ font-size:13px; border-collapse:separate; border-spacing:0; }
+.cc-tbl thead th{ background:var(--grid-head); color:var(--ink); font-size:11px; letter-spacing:.04em; padding:0 10px; height:34px; box-sizing:border-box;
+  border-bottom:1px solid var(--grid-line); z-index:3; }
+.cc-tbl thead tr:first-child th{ top:0; }
+.cc-tbl thead tr:nth-child(2) th{ top:34px; }
+.cc-tbl thead th[rowspan]{ height:68px; }
+.cc-tbl th.cc-th-l{ background:linear-gradient(rgba(40,94,166,.14),rgba(40,94,166,.14)), var(--grid-head); }
+.cc-tbl th.cc-th-s{ background:linear-gradient(rgba(242,179,61,.26),rgba(242,179,61,.26)), var(--grid-head); }
+.cc-tbl tbody td{ background:var(--grid-bg); padding:9px 10px; line-height:1.45; }
+.cc-tbl tbody tr:nth-child(even) td{ background:var(--grid-zebra); }
+.cc-tbl td.cc-sorot{ background:linear-gradient(rgba(245,158,11,.22),rgba(245,158,11,.22)), var(--grid-bg) !important; }
+.cc-tbl td.cc-kosong{ background:linear-gradient(rgba(127,127,127,.07),rgba(127,127,127,.07)), var(--grid-bg) !important; }
+.cc-tbl td.n{ font-variant-numeric:tabular-nums; white-space:nowrap; }
+.cc-lok b.code{ font-size:12.5px; }
+.cc-rinci{ font-size:12px; } .cc-apa{ font-size:11.5px; }
+.cc-tbl .pill{ white-space:nowrap; }
