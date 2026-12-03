@@ -1,17 +1,24 @@
 /* js/sesi.js — pengaman sesi login
    B. Keluar otomatis bila tidak ada aktivitas selama BATAS (dihitung bersama untuk semua tab,
       termasuk saat laptop tidur/dimatikan). Peringatan muncul PERINGATAN sebelum keluar.
-   C. Login ulang setiap kali browser ditutup: tab baru yang dibuka tanpa tab LANTERA lain yang
-      masih terbuka dianggap pembukaan baru browser, sesi lama diakhiri. */
-import { SBC } from './api.js?v=202612031053';
+   C. Login ulang setiap kali browser ditutup: ditandai cookie sesi browser (tanpa tanggal kedaluwarsa) yang
+      dipakai bersama semua tab dan hilang saat browser ditutup. Sesi tersimpan tanpa cookie ini = browser
+      sudah ditutup → sesi diakhiri. Tab baru tidak lagi bergantung pada jawaban tab lain (yang bisa sedang
+      ditidurkan browser), sehingga membuka tab baru tidak meminta login ulang. */
+import { SBC } from './api.js?v=202612031108';
 
 export var BATAS_MENIT = 60;
 var BATAS = BATAS_MENIT * 60 * 1000, PERINGATAN = 2 * 60 * 1000;
-var KUNCI = 'lentera-aktif', TANDA_TAB = 'lentera-tab';
+var KUNCI = 'lentera-aktif', TANDA_TAB = 'lentera-tab', COOKIE = 'lantera-browser';
 var alasan = '';
 
 function bacaAktif(){ try { return +localStorage.getItem(KUNCI) || 0; } catch (e) { return 0; } }
-export function tandaiAktif(){ try { localStorage.setItem(KUNCI, String(Date.now())); } catch (e) {} }
+export function tandaiAktif(){ try { localStorage.setItem(KUNCI, String(Date.now())); } catch (e) {} pasangCookie(); }
+/* cookie sesi browser: tanpa expires/max-age → dihapus browser saat ditutup */
+function pasangCookie(){ try { document.cookie = COOKIE + '=1; path=/; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : ''); } catch (e) {} }
+function adaCookie(){ try { return document.cookie.split(';').some(function(c){ return c.trim().indexOf(COOKIE + '=') === 0; }); } catch (e) { return false; } }
+/* cookie diblokir pengguna: pemeriksaan "browser ditutup" dilewati agar tidak keluar terus-menerus */
+function cookieBisa(){ if (!navigator.cookieEnabled) return false; pasangCookie(); return adaCookie(); }
 
 /* pesan untuk halaman masuk setelah keluar otomatis (sekali pakai) */
 export function pesanKeluar(){
@@ -19,29 +26,18 @@ export function pesanKeluar(){
   return a === 'diam' ? 'Anda keluar otomatis karena tidak ada aktivitas selama ' + (BATAS_MENIT % 60 ? BATAS_MENIT + ' menit' : (BATAS_MENIT / 60) + ' jam') + '. Silakan masuk kembali.' : '';
 }
 
-/* tab LANTERA lain yang masih terbuka menjawab pertanyaan lewat BroadcastChannel */
-var kanal = null;
-try { kanal = new BroadcastChannel('lentera-sesi'); kanal.onmessage = function(e){ if (e.data === 'tanya') kanal.postMessage('ada'); }; } catch (e) {}
-function adaTabLain(){
-  return new Promise(function(selesai){
-    if (!kanal) { selesai(false); return; }
-    function jawab(e){ if (e.data === 'ada') { clearTimeout(t); kanal.removeEventListener('message', jawab); selesai(true); } }
-    var t = setTimeout(function(){ kanal.removeEventListener('message', jawab); selesai(false); }, 400);
-    kanal.addEventListener('message', jawab);
-    kanal.postMessage('tanya');
-  });
-}
 function keluar(sebab){ alasan = sebab; tutupPeringatan(); return SBC.auth.signOut({ scope: 'local' }).catch(function(){}); }
 
 /* dijalankan sekali saat halaman dibuka, sebelum dasbor dimuat */
 export function periksaAwal(){
-  var tabBaru = false;
+  var tabBaru = false, browserBaru = !adaCookie();   // dibaca sebelum cookie dipasang ulang
   try { tabBaru = !sessionStorage.getItem(TANDA_TAB); sessionStorage.setItem(TANDA_TAB, '1'); } catch (e) {}
   return SBC.auth.getSession().then(function(r){
     if (!r.data || !r.data.session) return;
     if (Date.now() - bacaAktif() > BATAS) return keluar('diam');
-    if (!tabBaru) return;                       // muat ulang (F5) pada tab yang sama
-    return adaTabLain().then(function(ada){ if (!ada) return keluar('tutup'); });
+    /* sesi tersimpan tetapi cookie sesi browser sudah hilang = browser sempat ditutup (muat ulang tab yang sama tetap aman) */
+    if (browserBaru && tabBaru && cookieBisa()) return keluar('tutup');
+    pasangCookie();
   }).catch(function(){});
 }
 
