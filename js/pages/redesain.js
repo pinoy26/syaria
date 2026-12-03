@@ -7,13 +7,13 @@
    → Akun → Header 1 (">") → Header 2 (">>") → Detail. Pilih baris, lalu pakai tombol di bilah alat:
    Rekam Header 1 / Rekam Header 2 / Rekam Detail / Ubah / Hapus. Perubahan disimpan ke database lewat
    simpan_salinan (struktur & item terblokir dijaga di server; aturan revisi diperiksa saat diajukan). */
-import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612012257';
-import { S, sess, isSuperAdmin, punya, KODE_KL, KODE_IND } from '../state.js?v=202612012257';
-import { card, openModal, closeModal } from '../ui-components.js?v=202612012257';
-import { SB } from '../api.js?v=202612012257';
-import { refresh, daftarSub } from '../nav.js?v=202612012257';
-import { bandingRKK } from './anggaran.js?v=202612012257';
-import { lupakanUsulan } from './usulan.js?v=202612012257';
+import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612031046';
+import { S, sess, isSuperAdmin, punya, KODE_KL, KODE_IND, labelStatus } from '../state.js?v=202612031046';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612031046';
+import { SB } from '../api.js?v=202612031046';
+import { refresh, daftarSub } from '../nav.js?v=202612031046';
+import { bandingRKK } from './anggaran.js?v=202612031046';
+import { lupakanUsulan } from './usulan.js?v=202612031046';
 
 var BISA_EDIT = ['draf', 'dikembalikan'], AKTIF = ['draf', 'diajukan', 'dikembalikan', 'disetujui'];
 var R = { lihat: null, cekKey: {}, daftar: null, mode: null, u: null, rows: null, basis: null, bl: {}, rk: {}, bas: [], vs: null, dv: null, sel: null, kotor: false, memuat: false, err: null, simpan: false };
@@ -49,7 +49,9 @@ function usulanSaya(){
   /* Super admin: semua usulan unit yang masih dapat diedit; pengguna lain: usulannya sendiri */
   return (R.daftar || []).filter(function(u){ return u.histori && AKTIF.indexOf(u.status) >= 0 && (isSuperAdmin() || u.dibuat_email === me) && bolehUbah(u); });
 }
-function bolehUbah(u){ return !!u && BISA_EDIT.indexOf(u.status) >= 0 && (u.dibuat_email === sess().email || isSuperAdmin()); }
+function bolehUbah(u){ return !!u && BISA_EDIT.indexOf(u.status) >= 0 && (u.dibuat_email === sess().email || (isSuperAdmin() && u.pembuat_peran !== 'UNIT')); }
+/* DIPA Usulan aktif (Super admin langsung membuka lembar kerja ini) */
+function dipaUsulanAktif(){ return (R.daftar || []).filter(function(u){ return u.gabungan && BISA_EDIT.indexOf(u.status) >= 0; })[0] || null; }
 function muatDaftar(){
   if (R.memuat) return; R.memuat = true; R.err = null;
   SB.usulanDaftar().then(function(l){
@@ -58,13 +60,15 @@ function muatDaftar(){
     var dilihat = R.lihat && R.lihat === R.mode && l.some(function(u){ return u.id === R.lihat; });
     if (!dilihat) R.lihat = null;
     /* Super admin membuka lembar kerja DIPA lebih dulu (untuk blokir manual); usulan unit dipilih dari daftar */
-    if (!dilihat && !ada.some(function(u){ return u.id === R.mode; })) R.mode = ada.length && !isSuperAdmin() ? ada[0].id : 'dipa';
+    if (!dilihat && !ada.some(function(u){ return u.id === R.mode; })){ var gab = isSuperAdmin() ? dipaUsulanAktif() : null; R.mode = gab ? gab.id : ada.length && !isSuperAdmin() ? ada[0].id : 'dipa'; }
     if (S.page === 'anggaran-rkk') refresh();
   }).catch(function(e){ R.memuat = false; R.daftar = []; R.mode = 'dipa'; R.err = errMsg(e); if (S.page === 'anggaran-rkk') refresh(); });
 }
 function muatSalinan(u){
   if (R.memuat) return; R.memuat = true; R.err = null;
   Promise.all([SB.salinan(u.id), SB.anggaranItem(u.versi_id), SB.blokirItem(u.versi_id), SB.realisasiKelompok(u.versi_id), SB.bagianAkun()]).then(function(r){
+    return u.gabungan ? muatDrafFakultas(u, r) : r;
+  }).then(function(r){
     R.u = u; R.rows = r[0]; R.cekKey = {}; R.clip = null; R.bl = r[2]; R.rk = r[3]; R.bas = r[4]; R.sel = null; R.kotor = false;
     /* usulan seluruh satker (kategori kosong): basis = seluruh DIPA */
     R.basis = {}; r[1].forEach(function(b){ if (u.kategori == null || (b.kategori === u.kategori && (b.unit || '') === (u.unit || ''))) R.basis[b.id] = b; });
@@ -82,6 +86,47 @@ function muatSalinan(u){
     }
     R.memuat = false; if (S.page === 'anggaran-rkk') refresh();
   }).catch(function(e){ R.memuat = false; R.err = errMsg(e); if (S.page === 'anggaran-rkk') refresh(); });
+}
+/* ---------- DIPA Usulan: anggaran fakultas terkunci, tampil pagu awal (DIPA) + draf usulan fakultas terkini ----------
+   Selama DIPA Usulan disusun, baris fakultas = draf usulan fakultas (bila ada) atau DIPA asli; ditandai _kunci dan
+   tidak ikut dikirim saat Simpan (server selalu menyimpan anggaran fakultas sebagai DIPA asli). Setelah dikunci,
+   isi DIPA Usulan sudah memuat usulan fakultas yang disetujui. */
+function muatDrafFakultas(u, r){
+  var bisaUbahLagi = BISA_EDIT.indexOf(u.status) >= 0, per = {};
+  (R.daftar || []).forEach(function(x){ if (x.histori && !x.gabungan && x.kategori === 'Fakultas' && x.versi_id === u.versi_id && (!per[x.unit] || per[x.unit].id < x.id)) per[x.unit] = x; });
+  var pakai = bisaUbahLagi ? Object.keys(per).map(function(k){ return per[k]; }) : [];
+  return Promise.all(pakai.map(function(x){ return SB.salinan(x.id); })).then(function(ds){
+    var adaDraf = {}; pakai.forEach(function(x, i){ adaDraf[x.unit] = ds[i]; });
+    var rows = r[0].filter(function(x){ return !(x.kategori === 'Fakultas' && adaDraf[x.unit]); });
+    Object.keys(adaDraf).forEach(function(k){ rows = rows.concat(adaDraf[k]); });
+    var awal = {}, draf = {};
+    r[1].forEach(function(b){ if (b.kategori === 'Fakultas') awal[b.unit] = (awal[b.unit] || 0) + b.jumlah; });
+    rows.forEach(function(x){ if (x.kategori !== 'Fakultas') return; var f = per[x.unit];
+      x._kunci = { unit: x.unit, teks: f ? f.judul + ' #' + f.id + ' · ' + (labelStatus(f) || ST[f.status] || f.status) : 'belum mengajukan (DIPA asli)' };
+      draf[x.unit] = (draf[x.unit] || 0) + x.jumlah; });
+    R.fak = Object.keys(awal).sort().map(function(k){ return { unit: k, u: per[k] || null, awal: awal[k], draf: draf[k] || 0 }; });
+    return [rows].concat(r.slice(1));
+  });
+}
+/* ringkasan DIPA Usulan: selisih per sumber dana harus Rp 0 sebelum Selesai & Kunci */
+function ringGabungan(u, pagu, totBl){
+  var sel = {}; R.rows.forEach(function(r){ sel[r.sumber] = (sel[r.sumber] || 0) + r.jumlah; });
+  Object.keys(R.basis).forEach(function(id){ var b = R.basis[id]; sel[b.sumber] = (sel[b.sumber] || 0) - b.jumlah; });
+  var STG = { draf: 'Disusun', dikembalikan: 'Dibuka kembali', disetujui: 'Dikunci', diinput_sakti: 'Diinput SAKTI', selesai: 'Selesai' };
+  return '<div class="rd-ring"><div><span class="note">Pagu DIPA Usulan</span><b>Rp ' + rp(pagu) + '</b></div><div><span class="note">Pagu DIPA</span><b>Rp ' + rp(u.pagu_awal) + '</b></div>' +
+    Object.keys(sel).sort().map(function(k){ return '<div><span class="note">Selisih ' + esc(sd(k)) + '</span><b class="' + (sel[k] ? 'neg' : 'pos') + '">' + (sel[k] ? tanda(sel[k]) : 'Rp 0') + '</b></div>'; }).join('') +
+    '<div><span class="note">Diblokir</span><b>Rp ' + rp(totBl) + '</b></div>' +
+    '<div><span class="note">Status</span><b>' + esc(STG[u.status] || u.status) + (R.kotor ? ' · <span class="neg">belum disimpan</span>' : '') + '</b></div></div>';
+}
+/* panel ringkas fakultas di kepala lembar kerja DIPA Usulan: pagu awal & draf per fakultas */
+function panelFakultas(u){
+  var f = R.fak || []; if (!f.length) return '';
+  var setuju = f.filter(function(x){ return x.u && (x.u.status === 'disetujui' || x.u.gabungan_id === u.id); }).length, proses = f.filter(function(x){ return x.u && x.u.status === 'diajukan'; }).length;
+  return '<details class="rd-fak noprint"><summary>🔒 Fakultas ' + f.length + ' · ' + setuju + ' disetujui · ' + proses + ' dalam proses · ' + (f.length - setuju - proses) + ' draf/belum mengajukan</summary>' +
+    '<div class="tbl"><table><thead><tr><th>Fakultas</th><th>Usulan</th><th class="n">Pagu awal (DIPA)</th><th class="n">Draf</th><th class="n">Selisih</th></tr></thead><tbody>' +
+    f.map(function(x){ var d = x.draf - x.awal; return '<tr><td><b>' + esc(x.unit) + '</b></td><td>' + (x.u ? esc(x.u.judul + ' #' + x.u.id) + '<br><span class="note">' + esc(labelStatus(x.u) || ST[x.u.status] || x.u.status) + '</span>' : '<span class="note">Belum mengajukan</span>') + '</td>' +
+      '<td class="n">' + rp(x.awal) + '</td><td class="n">' + rp(x.draf) + '</td><td class="n' + (d ? ' neg' : '') + '">' + (d ? tanda(d) : 'Rp 0') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+    '<p class="note" style="margin:6px 0 0">Saat <b>Selesai &amp; Kunci</b>, hanya usulan fakultas yang <b>disetujui</b> yang digabung; fakultas lain tetap DIPA asli.</p></details>';
 }
 /* ---------- DIPA proyeksi: hasil usulan revisi yang sudah disetujui, sebelum RKK resminya diunggah ----------
    Lembar kerja DIPA "bersih" (tanpa tanda ubah/hapus) dari usulan berstatus Disetujui / Diinput SAKTI:
@@ -250,7 +295,9 @@ function realSub(rows){ var k = {}, n = 0; rows.forEach(function(r){ var b = R.b
 function realKel(rows){ var k = {}, n = 0; rows.forEach(function(r){ var b = R.basis[r.anggaran_id]; if (b) k[[b.prog, b.kro, b.ro, b.sub, b.akun].join('|')] = 1; }); Object.keys(k).forEach(function(x){ n += R.rk[x] || 0; }); return n; }
 /* kotak centang hapus: detail yang boleh dihapus (bukan item berblokir, bukan akun 51 untuk unit) */
 var LV_CEK = ['sub', 'akun', 'h1', 'h2', 'item'];
-function bisaDicentang(r){ var i = blk(r); return !i.blokir && !i.realisasi && !kunci51(r); }
+function bisaDicentang(r){ var i = blk(r); return !i.blokir && !i.realisasi && !kunci51(r) && !r._kunci; }
+/* detail DIPA yang dihapus pada usulan ini; di DIPA Usulan, detail fakultas yang dihapus draf fakultas tidak dapat dikembalikan admin */
+function dihapusSaya(){ return dihapus().filter(function(b){ return !(R.u && R.u.gabungan && b.kategori === 'Fakultas'); }); }
 function dicentang(){ return R.rows.filter(function(r){ return r._hapus; }); }
 function sd(s){ return s === 'PNP' ? 'PNBP' : s === 'RM' ? 'RM' : (s || ''); }
 function kunci51(r){ return sess().role === 'UNIT' && /^51/.test(r.akun); }
@@ -314,11 +361,16 @@ export function renderRedesain(){
           '<button class="btn" type="button" data-rd="paste" title="' + esc(R.clip ? 'Tempel: ' + R.clip.label : 'Belum ada yang dicopy') + '"' + (sel.paste ? '' : ' disabled') + '>Paste</button>' +
           '<button class="btn" type="button" data-rd="hapus"' + (sel.hapus || dicentang().length ? '' : ' disabled') + '>' + labelHapus() + '</button></span>' +
         '<span class="rd-pisah" aria-hidden="true"></span>' +
-        (function(){ var n = dihapus().length; return n ? '<button class="btn rd-btn-dihapus" type="button" data-rd="dihapus" title="Lihat & kembalikan detail DIPA yang dihapus">Dihapus (' + n + ')</button>' : ''; })() +
+        (function(){ var n = dihapusSaya().length; return n ? '<button class="btn rd-btn-dihapus" type="button" data-rd="dihapus" title="Lihat & kembalikan detail DIPA yang dihapus">Dihapus (' + n + ')</button>' : ''; })() +
         '<button class="btn" type="button" data-rd="batal"' + (R.kotor ? '' : ' disabled') + '>Batalkan perubahan</button>' +
         '<button class="btn primary' + (R.kotor && !R.simpan ? ' rd-perlu-simpan' : '') + '" type="button" data-rd="simpan"' + (R.kotor && !R.simpan ? '' : ' disabled') + '>' + (R.simpan ? 'Menyimpan…' : 'Simpan') + '</button></div>' +
         (R.clip ? '<p class="note rd-clip">Dicopy: <b>' + esc(R.clip.label) + '</b> · pilih baris tujuan lalu klik <b>Paste</b>. <button type="button" class="rd-clip-x" data-rd="lepascopy" aria-label="Batalkan copy">✕</button></p>' : '') +
         '<p class="note rd-petunjuk"' + (sel.ket || sel.ketPaste ? '' : ' hidden') + '>' + esc([sel.ket, sel.ketPaste].filter(Boolean).join(' · ')) + '</p>';
+  }
+  if (u && u.gabungan){
+    sub = esc('Seluruh satker · basis DIPA – Revisi ke ' + ((u.revisi_ke || 1) - 1) + ' · TA ' + u.tahun) + '. 🔒 Anggaran fakultas terkunci (tampil draf usulan fakultas terkini); revisi Super admin untuk unit non-fakultas.';
+    ring = ringGabungan(u, pagu, totBl);
+    alat = panelFakultas(u) + alat;
   }
   /* jumlah blokir per baris kepala */
   /* kolom Selisih (mode usulan): per item = jumlah usulan − jumlah DIPA; baris kepala = total selisih di bawahnya,
@@ -346,7 +398,7 @@ export function renderRedesain(){
       if (b.jenis !== 'item') return '<tr class="rd-' + b.jenis + on + (R.clip && R.clip.key === b.key ? ' rd-dicopy' : '') + '" data-rd-sel="' + esc(b.key) + '" tabindex="0"><td class="code" style="padding-left:' + (KODE_IND[b.jenis] || 6) + 'px">' + esc(b.kode) + '</td><td class="rd-u">' + (b.jenis === 'h1' ? '&gt; ' : b.jenis === 'h2' ? '&gt;&gt; ' : '') + esc(b.n || '') + '</td><td></td><td></td><td></td><td class="n">' + rp(b.j) + '</td>' + selTd(selK[b.key] || 0) + rkkKepala(b) +
         '<td class="n rd-bl">' + (blK[b.key] ? rp(blK[b.key]) : '') + '</td><td class="rd-sd">' + (b.jenis === 'akun' ? sd(b.r.sumber) : '') + '</td>' + (ubah ? kotak(b) : '') + '</tr>';
       var r = b.r, st = dipa ? '' : statusItem(r), i = blk(r);
-      return '<tr class="rd-item' + (st ? ' rd-' + st : '') + ccKelas(r) + on + '" data-rd-sel="' + b.key + '" tabindex="0"><td class="code">' + (st === 'baru' ? 'baru' : st === 'ubah' ? 'ubah' : '') + '</td><td class="rd-u">- ' + esc(r.uraian) + '</td>' +
+      return '<tr class="rd-item' + (st ? ' rd-' + st : '') + (r._kunci ? ' rd-kunci' : '') + ccKelas(r) + on + '" data-rd-sel="' + b.key + '" tabindex="0"' + (r._kunci ? ' title="🔒 ' + esc(r._kunci.unit + ' · ' + r._kunci.teks) + '"' : '') + '><td class="code">' + (st === 'baru' ? 'baru' : st === 'ubah' ? 'ubah' : '') + '</td><td class="rd-u">- ' + esc(r.uraian) + '</td>' +
         '<td class="n">' + vol(r.volume) + '</td><td>' + esc(r.satuan) + '</td><td class="n">' + (r.harga == null ? '' : rp(r.harga)) + '</td><td class="n"' + (!dipa && R.basis[r.anggaran_id] && R.basis[r.anggaran_id].jumlah !== r.jumlah ? ' title="Jumlah DIPA Rp ' + rp(R.basis[r.anggaran_id].jumlah) + '"' : '') + '>' + rp(r.jumlah) + '</td>' + selTd(dipa ? 0 : selItem(r)) + rkkItem(r) +
         selBlokir(r, i, dipa) + '<td class="rd-sd">' + sd(r.sumber) + '</td>' + (ubah ? kotak(b) : '') + '</tr>';
     }).join('') + '</tbody></table></div>';
@@ -424,6 +476,10 @@ function pilihan(baris){
   var o = { copy: false, paste: false, subbaru: false, akun: false, h1: false, h2: false, det: false, ubah: false, hapus: false, blokir: false,
     ket: dipa ? 'Pilih detail untuk mengatur blokir manual.' : '' };
   var b = barisTerpilih(baris); if (!b) return o;
+  if (!dipa && R.u && R.u.gabungan){
+    var angK = (b.jenis === 'item' ? [b.r] : anggota(b)).filter(function(r){ return r._kunci; });
+    if (angK.length){ o.ket = '🔒 Anggaran fakultas ' + angK[0]._kunci.unit + ' dikunci di DIPA Usulan (' + angK[0]._kunci.teks + '). Perubahan fakultas masuk lewat usulan fakultas yang disetujui.'; return o; }
+  }
   if (!dipa){
     o.copy = ['sub', 'akun', 'h1', 'h2'].indexOf(b.jenis) >= 0 && !(b.jenis === 'akun' && kunci51(b.r));
     o.paste = !!(R.clip && tujuanPaste(b));
@@ -734,7 +790,7 @@ function aksi(nama){
 }
 /* jendela "Detail yang dihapus": daftar detail DIPA yang tidak ada lagi di usulan + tombol Kembalikan */
 function bukaDihapus(){
-  var hp = dihapus(), u = R.u, bisa = u && !u.dipa && bolehUbah(u);
+  var hp = dihapusSaya(), u = R.u, bisa = u && !u.dipa && bolehUbah(u);
   if (!hp.length){ closeModal(); return; }
   var tot = hp.reduce(function(a, b){ return a + b.jumlah; }, 0);
   openModal('<div class="modal-hd"><div><span class="note">' + esc(u.judul || '') + '</span><h3>Detail yang dihapus (' + hp.length + ')</h3></div><button type="button" class="icon" data-modal-close aria-label="Tutup">' + IC_X + '</button></div>' +
@@ -929,12 +985,13 @@ function simpan(){
   urutkanSubBaru();
   if (selBaris) R.sel = { key: 'i' + R.rows.indexOf(selBaris) };
   R.simpan = true; gambarUlang();
-  var kirim = R.rows.map(function(r){ return { anggaran_id: r.anggaran_id, urutan: r.urutan, judul: r.judul || '', judul2: r.judul2 || '', uraian: r.uraian, volume: r.volume, satuan: r.satuan || '', harga: r.harga,
+  var kirim = R.rows.filter(function(r){ return !r._kunci; }).map(function(r){ return { anggaran_id: r.anggaran_id, urutan: r.urutan, judul: r.judul || '', judul2: r.judul2 || '', uraian: r.uraian, volume: r.volume, satuan: r.satuan || '', harga: r.harga,
     prog: r.prog, kro: r.kro, ro: r.ro, komp: r.komp, sub: r.sub, sub_n: r.sub_n || '', akun: r.akun, sumber: r.sumber || '', blokir: !!r.blokir }; });
   SB.simpanSalinan(R.u.id, kirim).then(function(x){
     R.simpan = false; R.kotor = false; R.info = ''; lupakanUsulan();
     R.rows.forEach(function(r){ r.jumlah = jumlahDari(r, R.basis[r.anggaran_id]); });
-    toast('Pagu usulan Rp ' + rp(x.pagu) + (x.selisih ? ' — selisih ' + tanda(x.selisih) + ' terhadap DIPA; usulan harus seimbang sebelum diajukan.' : ' — seimbang dengan DIPA.') + ' ' + x.perubahan + ' baris perubahan tercatat.', x.selisih ? 'warn' : 'ok', 'Usulan disimpan');
+    toast(R.u && R.u.gabungan ? 'DIPA Usulan disimpan (bagian non-fakultas): selisih ' + (x.selisih ? tanda(x.selisih) + ' — harus Rp 0 sebelum Selesai & Kunci.' : 'Rp 0 · seimbang.') + ' ' + x.perubahan + ' baris perubahan tercatat.'
+      : 'Pagu usulan Rp ' + rp(x.pagu) + (x.selisih ? ' — selisih ' + tanda(x.selisih) + ' terhadap DIPA; usulan harus seimbang sebelum diajukan.' : ' — seimbang dengan DIPA.') + ' ' + x.perubahan + ' baris perubahan tercatat.', x.selisih ? 'warn' : 'ok', 'Usulan disimpan');
     gambarUlang();
   }).catch(function(e){ R.simpan = false; gambarUlang(); toast(errMsg(e), 'err', 'Usulan belum tersimpan'); });
 }

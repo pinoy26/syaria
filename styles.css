@@ -1587,3 +1587,44 @@ button.btn.rd-perlu-simpan::before{content:'●';color:#f2b632;margin-right:2px;
 .rd-bl-tag{ display:block; font-size:10px; font-weight:700; letter-spacing:.02em; }
 .rd-grid td.rd-bl-baru{ color:var(--crit-ink); } .rd-grid td.rd-bl-baru .rd-bl-tag{ color:var(--crit-ink); }
 .rd-grid td.rd-bl-buka .rd-bl-tag{ color:var(--good-ink); } .rd-grid td.rd-bl-buka s{ color:var(--muted); }
+
+/* ================= Pemeriksaan Revisi: progres fakultas, antrean, disposisi ================= */
+.pt-per{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);border-left:4px solid var(--muted);background:var(--glass-strong);font-size:13px;margin-bottom:12px}
+.pt-per.buka{border-left-color:var(--good);background:color-mix(in srgb, var(--good) 10%, var(--glass-strong))}
+.pt-per span{color:var(--ink2)}
+.pt-per .pt-sisa{margin-left:auto;font-weight:700;color:var(--ink)}
+.pt-kepala{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:12px}
+.pt-bar{flex:1 1 260px;min-width:0}
+.pt-bar-t{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--ink2);margin-bottom:5px}
+.pt-bar-t b{color:var(--ink)}
+.pt-bar-g{height:8px;border-radius:999px;background:var(--track);overflow:hidden}
+.pt-bar-g i{display:block;height:100%;background:var(--good);border-radius:999px}
+.pt-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.pt-chips button{border:1px solid var(--line);background:var(--glass-strong);color:var(--ink2);font:600 12px var(--sans);padding:5px 11px;border-radius:999px;cursor:pointer}
+.pt-chips button b{color:var(--ink);margin-left:2px}
+.pt-chips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.pt-chips button[aria-pressed="true"] b{color:inherit}
+.pt-tbl td{vertical-align:middle}
+.pt-step{display:flex;list-style:none;margin:0;padding:0;gap:3px;min-width:228px}
+.pt-step li{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--muted);text-align:center;line-height:1.15}
+.pt-step li i{display:block;width:100%;height:6px;border-radius:999px;background:var(--track)}
+.pt-step li.ok i{background:var(--good)}
+.pt-step li.ok{color:var(--ink2)}
+.pt-step li.now i{background:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent)}
+.pt-step li.now{color:var(--ink);font-weight:700}
+.pt-step li.err i{background:var(--crit)}
+.pt-step li.err{color:var(--crit-ink, var(--crit));font-weight:700}
+.pt-nav{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--glass-strong);font-size:13px}
+.pt-alur{display:grid;gap:8px;margin:10px 0}
+.dp-box{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:10px 14px;background:var(--glass-strong);margin-bottom:10px}
+.dp-box .dp-t{display:block;margin-bottom:6px}
+@media (max-width:640px){ .pt-step{min-width:180px} .pt-step li span{display:none} .pt-per .pt-sisa{margin-left:0} }
+/* DIPA Usulan: baris fakultas terkunci & panel fakultas */
+.rd-grid tr.rd-kunci td:first-child{box-shadow:inset 3px 0 0 color-mix(in srgb, var(--muted) 70%, transparent)}
+.rd-grid tr.rd-kunci:not(.rd-ubah):not(.rd-baru) td{color:var(--ink2)}
+.rd-fak{margin:6px 0 4px;font-size:12.5px}
+.rd-fak summary{cursor:pointer;font-weight:600;color:var(--ink2);padding:4px 0}
+.rd-fak .tbl{max-height:220px;overflow:auto;margin-top:4px}
+.pt-dipa{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);border-left:4px solid var(--accent);background:var(--glass-strong);font-size:13px;margin-bottom:12px}
+.pt-dipa .pt-dipa-t{flex:1 1 260px;min-width:0}
+.pt-dipa.kosong{border-left-color:var(--warn)}

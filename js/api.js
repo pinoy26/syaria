@@ -1,6 +1,6 @@
 /* js/api.js — Lapisan Supabase: autentikasi, baca data, unggah, kelola pengguna */
-import { BOOT } from './state.js?v=202612012257';
-import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612012257';
+import { BOOT } from './state.js?v=202612031046';
+import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612031046';
 
 export var SBC = null; // klien supabase
 export var SB = {};
@@ -36,7 +36,7 @@ SB.boot = function(){
     var user = s.data.session && s.data.session.user;
     if (!user) return { session: { allowed: false, email: '', via: '' }, satker: '', kode: '', periods: [] };
     return Promise.all([
-      SBC.from('pengguna').select('id,email,nama,peran,aktif,keterangan,hak').eq('id', user.id).maybeSingle(),
+      SBC.from('pengguna').select('id,email,nama,peran,aktif,keterangan,hak,jabatan').eq('id', user.id).maybeSingle(),
       SBC.from('pengguna_cakupan').select('kategori,unit').eq('user_id', user.id),
       SBC.from('pengaturan').select('kunci,nilai'),
       SBC.from('ref_akun').select('kode,nama'),
@@ -49,7 +49,7 @@ SB.boot = function(){
       var sess = {
         uid: user.id, email: (p && p.email) || user.email, via: 'sandi', allowed: aktif,
         role: p ? p.peran : '', all: !!p && (p.peran === 'ADMIN' || p.peran === 'SUPERADMIN' || p.peran === 'PIMPINAN' || p.peran === 'PERENCANAAN'),
-        hak: (p && p.hak) || [],
+        hak: (p && p.hak) || [], jabatan: (p && p.jabatan) || '',
         scopes: cak.map(function(c){ return { kat: c.kategori, unit: c.unit }; })
       };
       /* peran baca seluruh satker: cakupan (bila ada) adalah cakupan usulan revisi, bukan pembatas data */
@@ -186,7 +186,7 @@ SB.adminInfo = function(){
   return Promise.all([
     SBC.from('periode').select('*').order('periode'),
     SBC.from('ref_unit').select('*').order('id'),
-    SBC.from('pengguna').select('id,email,nama,peran,aktif,keterangan,hak').order('email'),
+    SBC.from('pengguna').select('id,email,nama,peran,aktif,keterangan,hak,jabatan').order('email'),
     SBC.from('pengguna_cakupan').select('user_id,kategori,unit'),
     SBC.from('anggaran_versi').select('*').order('posisi')
   ]).then(function(r){
@@ -203,7 +203,7 @@ SB.adminInfo = function(){
       rules: (r[1].data || []).map(function(x){ return [x.kro, x.komponen, x.jenis_aturan, x.kode, x.kategori, x.unit, x.keterangan, x.tahun]; }),
       users: (r[2].data || []).map(function(u){
         var c = cak[u.id] || [];
-        return [u.email, u.peran, c.length ? c[0].kategori : '', c.length ? c[0].unit : '', u.aktif ? 'YA' : 'TIDAK', u.keterangan, u.id, 1, u.hak || []];
+        return [u.email, u.peran, c.length ? c[0].kategori : '', c.length ? c[0].unit : '', u.aktif ? 'YA' : 'TIDAK', u.keterangan, u.id, 1, u.hak || [], u.jabatan || ''];
       }),
       rkk: (r[4].data || []).map(function(v){ return { id: v.id, revisi: v.revisi_ke, posisi: v.posisi, tahun: v.tahun, file: v.nama_file, diunggah: (v.diunggah_pada || '').replace('T', ' ').slice(0, 16), pengunggah: v.diunggah_oleh, item: v.jumlah_item, pagu: v.pagu, blokir: v.item_blokir }; }),
       domain: '', sheetUrl: sbDashboardUrl('editor')
@@ -215,21 +215,21 @@ function sbDashboardUrl(bagian){
   return m ? 'https://supabase.com/dashboard/project/' + m[1] + '/' + bagian : 'https://supabase.com/dashboard';
 }
 /* kategori kosong = semua unit (cakupan usulan Admin perencanaan/keuangan) */
-SB.simpanPengguna = function(id, peran, kategori, unit, keterangan, hak){
+SB.simpanPengguna = function(id, peran, kategori, unit, keterangan, hak, jabatan){
   if (!id) return Promise.reject(new Error('Pilih pengguna dari tabel di atas (tombol Ubah), atau gunakan "Buat pengguna baru".'));
   var cak = kategori ? [{ kategori: kategori, unit: unit || '' }] : [];
-  return SBC.rpc('simpan_pengguna', { p_id: id, p_peran: peran, p_aktif: true, p_keterangan: keterangan || '', p_cakupan: cak, p_hak: hak || [] })
+  return SBC.rpc('simpan_pengguna', { p_id: id, p_peran: peran, p_aktif: true, p_keterangan: keterangan || '', p_cakupan: cak, p_hak: hak || [], p_jabatan: jabatan || '' })
     .then(function(r){ if (r.error) throw r.error; return { ok: true, pesan: 'Pengguna disimpan.' }; });
 };
 /* ---------- buat akun pengguna baru (lewat Edge Function, memakai service_role di server) ---------- */
-SB.buatPengguna = function(email, password, peran, kategori, unit, keterangan, hak){
+SB.buatPengguna = function(email, password, peran, kategori, unit, keterangan, hak, jabatan){
   /* Edge Function hanya mengenal peran lama: akun Admin perencanaan / akun berhak dibuat sebagai Pimpinan (baca saja),
      lalu peran & haknya ditetapkan lewat simpan_pengguna */
-  var duaLangkah = peran === 'PERENCANAAN' || (hak && hak.length);
+  var duaLangkah = peran === 'PERENCANAAN' || (hak && hak.length) || !!jabatan;
   return SB._buatAkun(email, password, duaLangkah ? 'PIMPINAN' : peran, kategori, unit, keterangan).then(function(r){
     if (!duaLangkah) return r;
     if (!r.id) throw new Error('Akun ' + email + ' dibuat sebagai Pimpinan, tetapi perannya belum dapat ditetapkan. Ubah perannya lewat tombol Ubah.');
-    return SB.simpanPengguna(r.id, peran, kategori, unit, keterangan, hak).then(function(){ return r; });
+    return SB.simpanPengguna(r.id, peran, kategori, unit, keterangan, hak, jabatan).then(function(){ return r; });
   });
 };
 SB._buatAkun = function(email, password, peran, kategori, unit, keterangan){
@@ -309,12 +309,13 @@ SB.usulanDetail = function(id){
   return Promise.all([
     SBC.from('usulan_revisi').select('*').eq('id', id).maybeSingle(),
     SBC.from('usulan_revisi_baris').select('*').eq('usulan_id', id).order('urutan'),
-    SBC.from('usulan_revisi_log').select('*').eq('usulan_id', id).order('waktu')
+    SBC.from('usulan_revisi_log').select('*').eq('usulan_id', id).order('waktu'),
+    SBC.from('usulan_disposisi').select('*').eq('usulan_id', id).order('waktu')
   ]).then(function(r){
     r.forEach(function(x){ if (x.error) throw x.error; });
     if (!r[0].data) throw new Error('Usulan tidak ditemukan atau Anda tidak berhak melihatnya.');
     var num = function(b){ ['s_jumlah', 'm_jumlah'].forEach(function(k){ b[k] = +b[k] || 0; }); ['s_volume', 's_harga', 'm_volume', 'm_harga'].forEach(function(k){ b[k] = b[k] == null ? null : +b[k]; }); return b; };
-    return { u: r[0].data, baris: (r[1].data || []).map(num), log: r[2].data || [] };
+    return { u: r[0].data, baris: (r[1].data || []).map(num), log: r[2].data || [], dispo: r[3].data || [] };
   });
 };
 SB.simpanUsulan = function(id, versiId, judul, alasan, baris){ return rpc('simpan_usulan', { p_id: id || null, p_versi_id: versiId, p_judul: judul, p_alasan: alasan, p_baris: baris }); };
@@ -324,6 +325,15 @@ SB.prosesUsulan = function(id, aksi, catatan){ return rpc('proses_usulan', { p_i
 SB.bukaKembaliUsulan = function(id, catatan){ return rpc('buka_kembali_usulan', { p_id: id, p_catatan: catatan || '' }); };
 SB.catatNoRevisi = function(id, no, catatan){ return rpc('catat_no_revisi', { p_id: id, p_no: no, p_catatan: catatan || '' }); };
 SB.selesaikanUsulan = function(id, catatan){ return rpc('selesaikan_usulan', { p_id: id, p_catatan: catatan || '' }); };
+/* alur fakultas: validasi, disposisi pimpinan, aturan revisi & jenjang disposisi */
+SB.validasiUsulan = function(id){ return rpc('validasi_usulan', { p_id: id }); };
+SB.disposisiUsulan = function(id, aksi, catatan, izin){ return rpc('disposisi_usulan', { p_id: id, p_aksi: aksi, p_catatan: catatan || '', p_izin: !!izin }); };
+SB.alurDisposisi = function(){ return rpc('alur_disposisi', {}); };
+SB.aturanRevisi = function(){ return SBC.from('aturan_revisi').select('*').order('urutan').then(function(r){ if (r.error) throw r.error; return r.data || []; }); };
+SB.aturAturan = function(kode, tingkat){ return rpc('atur_aturan_revisi', { p_kode: kode, p_tingkat: tingkat }); };
+SB.kunciDipaUsulan = function(id){ return rpc('kunci_dipa_usulan', { p_id: id }); };
+SB.bukaKunciDipaUsulan = function(id, catatan){ return rpc('buka_kunci_dipa_usulan', { p_id: id, p_catatan: catatan || '' }); };
+SB.aturPengaturan = function(kunci, nilai){ return SBC.from('pengaturan').update({ nilai: nilai }).eq('kunci', kunci).then(function(r){ if (r.error) throw r.error; return true; }); };
 /* ---------- tahap 8: Status Histori, label revisi DIPA, Bagan Akun Standar, pagu unit per versi ---------- */
 SB.buatHistori = function(versiId, kategori, unit){ return rpc('buat_histori', { p_versi_id: versiId, p_kategori: kategori, p_unit: unit || '' }); };
 SB.aturRevisiVersi = function(id, n){ return rpc('atur_revisi_versi', { p_id: id, p_revisi: n }).then(function(r){ CACHE_AG.versi = null; return r; }); };
@@ -406,7 +416,7 @@ SB.periodeRevisi = function(){
 };
 SB.aturPeriode = function(id, data){ return rpc('atur_periode_revisi', { p_id: id || null, p_data: data }); };
 SB.tutupPeriode = function(id){ return rpc('tutup_periode_revisi', { p_id: id }); };
-SB.hapusPeriode = function(id){ return rpc('hapus_periode_revisi', { p_id: id }); };
+SB.hapusPeriodeRevisi = function(id){ return rpc('hapus_periode_revisi', { p_id: id }); };
 SB.hapusRKK = function(posisi){
   return SBC.rpc('hapus_rkk', { p_posisi: posisi }).then(function(r){ if (r.error) throw r.error; return { ok: true, pesan: 'RKK posisi ' + posisi + ' dihapus.' }; });
 };

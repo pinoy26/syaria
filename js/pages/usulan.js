@@ -2,20 +2,21 @@
    Daftar usulan, editor (pemeriksaan langsung di browser), detail + tindakan per peran,
    Matriks Usulan Revisi (PDF/Excel) dan pencocokan dengan RKK baru setelah diinput ke SAKTI.
    Aturan yang sama diperiksa ulang di database saat disimpan/diajukan/disetujui. */
-import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612012257';
-import { S, DB, ALL, BOOT, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan } from '../state.js?v=202612012257';
-import { card, openModal, closeModal } from '../ui-components.js?v=202612012257';
-import { SB } from '../api.js?v=202612012257';
-import { refresh, keepScroll, daftarSub } from '../nav.js?v=202612012257';
-import { kunciItem } from './anggaran.js?v=202612012257';
-import { muatPdfLib } from './laporan.js?v=202612012257';
-import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202612012257';
+import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612031046';
+import { S, DB, ALL, BOOT, FAK_ORDER, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan, TAHAP_DISPO, namaTahap, labelStatus, antreanSaya, bolehVerifikasi } from '../state.js?v=202612031046';
+import { htmlProgres, htmlAntrean, periodeAktif } from './pantau.js?v=202612031046';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612031046';
+import { SB } from '../api.js?v=202612031046';
+import { refresh, keepScroll, daftarSub } from '../nav.js?v=202612031046';
+import { kunciItem } from './anggaran.js?v=202612031046';
+import { muatPdfLib } from './laporan.js?v=202612031046';
+import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202612031046';
 
 /* dipakai di dua menu: Monev Anggaran → Usulan Revisi (pengusul) dan Admin → Kelola Usulan Revisi (Admin perencanaan) */
 export var HAL_USULAN = ['anggaran-usulan', 'kelola-usulan'];
 function modeKelola(){ return S.page === 'kelola-usulan'; }
-/* menu Kelola Usulan Revisi: pemeriksa, penyetuju, pencatat SAKTI, atau pengatur periode */
-function bisaKelola(){ return punyaSalah(['periksa', 'setujui', 'sakti', 'periode']); }
+/* menu Pemeriksaan Revisi: semua peran selain fakultas/unit (pimpinan, Ketua Tim, operator, Super admin) */
+function bisaKelola(){ return sess().role !== 'UNIT'; }
 /* bebas periode revisi: Super admin & pemegang hak usulan (sama dengan fn_jaga_periode_usulan) */
 function bebasPeriode(){ return isSuperAdmin() || (sess().role !== 'UNIT' && punya('usulan')); }
 var FL = { status: 'diajukan', unit: '', telaah: false };
@@ -25,14 +26,20 @@ document.addEventListener('buka-usulan', function(e){
   S.page = bisaKelola() ? 'kelola-usulan' : 'anggaran-usulan'; S.open = {};
   refresh(); window.scrollTo(0, 0);
 });
+/* dasbor Pemeriksaan Revisi */
+var KT = { tab: 'progres', saring: '', data: null, alur: null, aturan: null, memuat: false, err: null, urut: [] };
 var U = { form: {}, jenis: {}, kurang: {}, templat: undefined, semua: false, tab: 'histori', list: null, view: 'daftar', id: null, draft: null, detail: null, basis: null, kelompok: '', memuat: false, err: null };
 /* riwayat browser: daftar ↔ detail ↔ isian usulan ikut tercatat, tombol back kembali ke tampilan sebelumnya */
-daftarSub(['anggaran-usulan', 'kelola-usulan'], { ambil: function(){ return { tab: U.tab, view: U.view, id: U.id }; }, pasang: function(x){ if (U.tab === x.tab && U.view === x.view && U.id === x.id) return; U.tab = x.tab; U.view = x.view; U.id = x.id; U.detail = null; U.err = null; }, sejajar: function(a, b){ return !!a && !!b && a.view === b.view; } });
+daftarSub(['anggaran-usulan', 'kelola-usulan'], { ambil: function(){ return { tab: U.tab, view: U.view, id: U.id, kt: KT.tab }; }, pasang: function(x){ if (U.tab === x.tab && U.view === x.view && U.id === x.id && KT.tab === x.kt) return; U.tab = x.tab; U.view = x.view; U.id = x.id; if (x.kt) KT.tab = x.kt; U.detail = null; U.err = null; }, sejajar: function(a, b){ return !!a && !!b && a.view === b.view; } });
 var ST = {
   draf: ['st-draf', 'Draf'], diajukan: ['st-info', 'Diajukan'], dikembalikan: ['st-warn', 'Dikembalikan'], disetujui: ['st-good', 'Disetujui'],
   ditolak: ['st-crit', 'Ditolak'], diinput_sakti: ['st-info', 'Diinput SAKTI'], selesai: ['st-good', 'Selesai']
 };
 function pillSt(s){ var x = ST[s] || ['', s]; return '<span class="pill ' + x[0] + '"><i></i>' + x[1] + '</span>'; }
+/* status dengan tahap alur (di meja pimpinan / diperiksa / terverifikasi) */
+function pillU(u){
+  if (u.gabungan){ var g = { draf: ['st-info', 'Disusun'], dikembalikan: ['st-warn', 'Dibuka kembali'], disetujui: ['st-good', 'Dikunci'] }[u.status]; if (g) return '<span class="pill ' + g[0] + '"><i></i>' + g[1] + '</span>'; }
+  var l = labelStatus(u); return l ? '<span class="pill ' + (u.tahap === 'VERIF' ? 'st-good' : 'st-info') + '"><i></i>' + esc(l) + '</span>' : pillSt(u.status); }
 function bolehBuat(){ return sess().role === 'UNIT' || punya('usulan'); }
 function tanda(n){ return (n > 0 ? '+' : n < 0 ? '−' : '') + rp(Math.abs(n)); }
 function vol(v){ return v == null ? '' : Number(v).toLocaleString('id-ID', { maximumFractionDigits: 2 }); }
@@ -105,12 +112,16 @@ function periksa(baris, basisRows){
   if (g('524', 'n') > 0 && g('52', 't') < 0) telaah.push('Pergeseran dari akun 52 lainnya ke perjalanan dinas (524).');
   return { tolak: tolak, telaah: telaah, delta: delta, perSd: perSd };
 }
-function kotakPeriksa(h){
+function kotakPeriksa(h, u){
   if (!h) return '';
-  var t = h.tolak || [], l = h.telaah || [];
-  if (!t.length && !l.length) return '<div class="status-box s-ok">Memenuhi semua aturan revisi. Usulan siap diajukan.</div>';
-  return (t.length ? '<div class="status-box s-err"><div><b>Belum dapat diajukan:</b><ul class="us-list">' + t.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div></div>' : '') +
-    (l.length ? '<div class="status-box us-telaah"><div><b>Perlu telaah Admin perencanaan:</b><ul class="us-list">' + l.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div></div>' : '');
+  var t = h.tolak || [], l = h.telaah || [], b = h.dibatasi || [], izin = u && u.izin_dibatasi;
+  var li = function(a){ return '<ul class="us-list">' + a.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'; };
+  var waktu = h.diperiksa ? ' <span class="note">· diperiksa ' + esc(String(h.diperiksa).slice(0, 16).replace('T', ' ')) + '</span>' : '';
+  if (!t.length && !l.length && !b.length) return '<div class="status-box s-ok"><div><b>✔ Valid</b> — memenuhi semua aturan revisi.' + waktu + '</div></div>';
+  return (t.length ? '<div class="status-box s-err"><div><b>✖ Tidak valid (' + t.length + ')</b>' + waktu + li(t) + '</div></div>' : (!b.length || izin ? '<div class="status-box s-ok"><div><b>✔ Valid</b>' + waktu + '</div></div>' : '')) +
+    (b.length ? (izin ? '<div class="status-box s-ok"><div><b>✔ Pergeseran dibatasi — diizinkan Ketua Tim</b>' + li(b) + '<span class="note">' + esc((izin.email || '') + ' · ' + String(izin.waktu || '').slice(0, 16).replace('T', ' ')) + '</span><br>Dasar izin: ' + esc(izin.dasar || '') + '</div></div>'
+                     : '<div class="status-box us-telaah"><div><b>⚠ Dibatasi — perlu izin Ketua Tim (' + b.length + ')</b>' + li(b) + '<span class="note">Usulan tetap dapat dikirim; jelaskan alasannya pada Keterangan / alasan revisi. Ketua Tim memutuskan izin saat menelaah surat.</span></div></div>') : '') +
+    (l.length ? '<div class="status-box us-telaah"><div><b>Perlu telaah:</b>' + li(l) + '</div></div>' : '');
 }
 
 /* ================= halaman ================= */
@@ -137,14 +148,83 @@ function renderPengajuan(){
   if (U.err) return '<div class="glass card"><h2>Usulan revisi</h2><p class="note">' + esc(U.err) + '</p><div class="tools"><button class="btn" type="button" data-us-ke="daftar">Kembali ke daftar</button></div></div>' + ikat();
   if (U.view === 'edit') return renderEdit();
   if (U.view === 'detail') return renderDetail();
+  if (modeKelola()) return renderPantau();
   return renderDaftar();
 }
 function ikat(){ setTimeout(bind, 0); return ''; }
 
+/* ================= dasbor Pemeriksaan Revisi (Admin) ================= */
+function muatPantau(){
+  if (KT.memuat) return; KT.memuat = true; KT.err = null;
+  Promise.all([SB.usulanDaftar(), SB.anggaranVersi(), SB.paguUnitVersi(), SB.alurDisposisi().catch(function(){ return null; }), SB.periodeRevisi().catch(function(){ return []; })]).then(function(r){
+    U.list = r[0]; KT.data = { versi: r[1], pagu: r[2] }; KT.alur = r[3]; PR.list = r[4]; KT.memuat = false; if (S.page === 'kelola-usulan') refresh();
+  }).catch(function(e){ KT.memuat = false; KT.err = errMsg(e); if (S.page === 'kelola-usulan') refresh(); });
+}
+function urutUnit(a, b){ var ia = FAK_ORDER.indexOf(a.unit), ib = FAK_ORDER.indexOf(b.unit); if (ia >= 0 && ib >= 0) return ia - ib; if (ia >= 0) return -1; if (ib >= 0) return 1; return a.nama < b.nama ? -1 : 1; }
+/* putaran revisi = usulan yang dibentuk dari DIPA terakhir; semua fakultas selalu tampil */
+function dataProgres(){
+  var v = versiTerakhir(KT.data.versi); if (!v) return null;
+  var units = [], m = {}, us = {};
+  KT.data.pagu.forEach(function(p){ if (p.versi_id !== v.id || p.kategori !== 'Fakultas') return; var k = kunciUnit(p.kategori, p.unit); if (!m[k]){ m[k] = 1; units.push({ k: k, kat: p.kategori, unit: p.unit || '', nama: p.unit || p.kategori }); } });
+  U.list.filter(function(u){ return u.histori && !u.gabungan && u.versi_id === v.id; }).forEach(function(u){
+    var k = kunciUnit(u.kategori, u.unit); if (!us[k] || us[k].id < u.id) us[k] = u;
+    if (!m[k]){ m[k] = 1; units.push({ k: k, kat: u.kategori || '', unit: u.unit || '', nama: namaUnit(u) }); } });
+  units.sort(urutUnit);
+  var gab = U.list.filter(function(u){ return u.gabungan && u.versi_id === v.id; }).sort(function(a, b){ return b.id - a.id; })[0] || null;
+  return { v: v, units: units, usulan: us, per: periodeAktif(KT.alur ? KT.alur.triwulan : false, PR.list), antre: antreanSaya(U.list).length, gab: gab, sa: isSuperAdmin() };
+}
+function ketAntrean(){
+  var s = sess();
+  if (s.jabatan) return 'Usulan yang menunggu disposisi Anda sebagai ' + namaTahap(s.jabatan) + '. Buka usulan, baca surat dan drafnya, lalu centang Setuju/teruskan atau Kembalikan dengan catatan.';
+  if (isSuperAdmin()) return 'Usulan yang sudah melewati disposisi pimpinan & Ketua Tim: periksa rincian, lalu Setujui atau Un-approve. Usulan yang sudah diverifikasi operator ditandai Terverifikasi.';
+  if (punya('periksa')) return 'Usulan fakultas dalam cakupan Anda yang menunggu verifikasi (izin pemeriksaan dari Super admin).';
+  return '';
+}
+function renderPantau(){
+  if (KT.err) return '<div class="glass card"><h2>Pemeriksaan revisi</h2><p class="note">' + esc(KT.err) + '</p></div>';
+  if (!KT.data || !U.list){ muatPantau(); return '<div class="loading">Memuat progres revisi…</div>'; }
+  var antre = antreanSaya(U.list), atur = isSuperAdmin() || punya('periode');
+  if (KT.tab === 'atur' && !atur) KT.tab = 'progres';
+  var tabs = [['progres', 'Progres fakultas'], ['antrean', 'Antrean saya' + (antre.length ? ' (' + antre.length + ')' : '')], ['semua', 'Semua usulan']];
+  if (atur) tabs.push(['atur', 'Pengaturan']);
+  var bar = '<div class="seg-row noprint"><div class="seg" role="group" aria-label="Pemeriksaan revisi">' + tabs.map(function(t){ return '<button type="button" data-pt-tab="' + t[0] + '" aria-pressed="' + (KT.tab === t[0]) + '">' + esc(t[1]) + '</button>'; }).join('') + '</div></div>';
+  if (KT.tab === 'semua') return bar + renderDaftar();
+  if (KT.tab === 'atur') return bar + '<div class="page-sec grid">' + kartuPeriode() + (isSuperAdmin() ? kartuAlur() + kartuAturan() + kartuTemplat() : '') + '</div>' + ikat();
+  if (KT.tab === 'antrean'){
+    KT.urut = antre.map(function(u){ return u.id; });
+    var ket = ketAntrean();
+    return bar + '<div class="page-sec grid">' + card('pt-antre', 'Antrean saya', ket || 'Akun Anda memantau progres revisi. Pemeriksaan oleh operator anggaran memerlukan izin Super admin (hak Periksa di Kelola Pengguna).',
+      htmlAntrean(antre, ket ? '' : 'Tidak ada tindakan untuk akun Anda.'), '') + '</div>' + ikat();
+  }
+  var d = dataProgres();
+  if (!d) return bar + '<div class="page-sec grid">' + card('pt-progres', 'Progres revisi fakultas', '', '<div class="empty">Belum ada RKK.</div>', '') + '</div>' + ikat();
+  return bar + '<div class="page-sec grid">' + card('pt-progres', 'Progres revisi fakultas', 'Usulan revisi dari ' + esc(labelVersi(d.v)) + ' — setiap fakultas dipantau sampai disetujui Super admin. Alur: Draf → Disposisi pimpinan → Ketua Tim → Pemeriksaan → Disetujui → SAKTI.',
+    htmlProgres(d, KT.saring), '<button class="btn" type="button" data-pt-muat>Muat ulang</button>') + '</div>' + ikat();
+}
+/* ---------- pengaturan: jenjang disposisi & aturan revisi (Super admin) ---------- */
+function kartuAlur(){
+  var a = KT.alur; if (!a) return '';
+  var atur = String(a.atur || '').split(','), pj = a.pejabat || {};
+  var isi = '<p class="note">Centang jenjang yang ikut disposisi (urutan tetap: Rektor → Wakil Rektor II → Kepala Biro → Ketua Tim). Jenjang tanpa pejabat aktif otomatis dilewati. Jabatan pejabat diatur di Kelola Pengguna.</p><div class="pt-alur">' +
+    TAHAP_DISPO.map(function(j){ var n = pj[j] || 0;
+      return '<label class="chk"><input type="checkbox" data-pt-alur="' + j + '"' + (atur.indexOf(j) >= 0 ? ' checked' : '') + '><span><b>' + esc(namaTahap(j)) + '</b> <span class="note">' + (n ? n + ' pejabat aktif' : 'belum ada pejabat — dilewati') + '</span></span></label>'; }).join('') + '</div>' +
+    '<p class="note">Berlaku sekarang: <b>' + esc((a.aktif || []).map(namaTahap).concat(['Pemeriksaan Super admin']).join(' → ')) + '</b></p>' +
+    '<div class="tools" style="margin-top:10px"><button class="btn primary" type="button" data-pt-simpan-alur>Simpan pengaturan alur</button></div>';
+  return card('pt-alur', 'Alur disposisi', '', isi, '');
+}
+function kartuAturan(){
+  if (!KT.aturan){ SB.aturanRevisi().then(function(l){ KT.aturan = l; if (S.page === 'kelola-usulan') keepScroll(); }).catch(function(){ KT.aturan = []; }); return card('pt-aturan', 'Aturan revisi fakultas/unit', '', '<div class="loading">Memuat aturan…</div>', ''); }
+  var TK = { bebas: ['st-good', 'Bebas'], dibatasi: ['st-warn', 'Dibatasi'], dilarang: ['st-crit', 'Dilarang'] };
+  var isi = '<div class="tbl"><table><thead><tr><th>Aturan</th><th>Tingkat</th></tr></thead><tbody>' + KT.aturan.map(function(a){
+    return '<tr><td>' + esc(a.nama) + '</td><td>' + (a.ubah ? '<select data-pt-aturan="' + esc(a.kode) + '" aria-label="Tingkat aturan">' + ['bebas', 'dibatasi', 'dilarang'].map(function(t){ return '<option value="' + t + '"' + (t === a.tingkat ? ' selected' : '') + '>' + TK[t][1] + '</option>'; }).join('') + '</select>'
+      : '<span class="pill ' + TK[a.tingkat][0] + '"><i></i>' + TK[a.tingkat][1] + ' (tetap)</span>') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+    '<p class="note"><b>Bebas</b>: valid. <b>Dibatasi</b>: fakultas tetap dapat mengirim dengan alasan; Ketua Tim mencentang izin saat menelaah, atau mengembalikan. <b>Dilarang</b>: usulan tidak dapat dikirim. Aturan yang berlaku disimpan bersama usulan saat dikirim.</p>';
+  return card('pt-aturan', 'Aturan revisi fakultas/unit', '', isi, '');
+}
+
 /* ---------- daftar ---------- */
 function renderDaftar(){
   if (!U.list){ muatDaftar(); return '<div class="loading">Memuat usulan revisi…</div>'; }
-  var menunggu = punyaSalah(['periksa', 'setujui']) ? U.list.filter(function(u){ return u.status === 'diajukan'; }).length : 0;
   var daftar = U.list, saring = '';
   if (modeKelola()){
     var unitList = []; U.list.forEach(function(u){ var n = namaUnit(u); if (unitList.indexOf(n) < 0) unitList.push(n); }); unitList.sort();
@@ -158,13 +238,12 @@ function renderDaftar(){
   var isi = !daftar.length ? (modeKelola() && U.list.length ? '<div class="empty">Tidak ada usulan untuk saringan ini.</div>' : '<div class="empty">Belum ada usulan revisi.' + (!modeKelola() ? ' Bentuk usulan lewat tab <b>Status Histori</b>.' : bolehBuat() ? ' Klik <b>Buat usulan</b> untuk memulai.' : '') + '</div>') :
     '<div class="tbl"><table><thead><tr><th>No</th><th>Judul</th><th>Unit</th><th>Status</th><th>Diperbarui</th><th></th></tr></thead><tbody>' +
     daftar.map(function(u){ return '<tr><td class="code">' + u.id + '</td><td><b>' + esc(u.judul) + '</b>' + (u.perlu_telaah ? ' <span class="pill st-warn ag-bl"><i></i>Perlu telaah</span>' : '') + (u.no_revisi ? '<br><span class="note">No. Revisi ' + esc(u.no_revisi) + '</span>' : '') + '</td>' +
-      '<td>' + esc(namaUnit(u)) + '</td><td>' + pillSt(u.status) + '</td><td>' + esc(String(u.diubah_pada || '').slice(0, 16).replace('T', ' ')) + '<br><span class="note">' + esc(u.dibuat_email) + '</span></td>' +
+      '<td>' + esc(namaUnit(u)) + '</td><td>' + pillU(u) + '</td><td>' + esc(String(u.diubah_pada || '').slice(0, 16).replace('T', ' ')) + '<br><span class="note">' + esc(u.dibuat_email) + '</span></td>' +
       '<td><button class="btn" type="button" data-us-buka="' + u.id + '">Buka</button></td></tr>'; }).join('') + '</tbody></table></div>';
   var adaAktif = !modeKelola() && U.list.some(function(u){ return u.histori && AKTIF.indexOf(u.status) >= 0; });
   var pesanUnit = modeKelola() || adaAktif ? '' : '<div class="status-box us-telaah">Belum ada usulan revisi yang sedang disusun. Bentuk usulan lewat tab <b>Status Histori</b>, ubah rinciannya di <b>Belanja Redesain</b>, lalu kirim dari tab ini.</div>';
-  return '<div class="page-sec grid">' + (modeKelola() ? (punya('periode') ? kartuPeriode() : '') + (isSuperAdmin() ? kartuTemplat() : '') : '') + card('us-daftar', modeKelola() ? 'Kelola usulan revisi' : 'Riwayat usulan revisi',
-    (modeKelola() ? 'Antrean usulan dari seluruh fakultas/unit: periksa rincian & lampiran, lalu Validasi & Setujui atau Kembalikan untuk diperbaiki. Setelah diinput ke SAKTI, catat No. Revisi.' : 'Usulan perubahan anggaran unit Anda; diverifikasi dan ditelaah Admin perencanaan sebelum diinput ke SAKTI.') +
-      (menunggu ? ' <b>' + menunggu + ' usulan menunggu persetujuan.</b>' : ''),
+  return '<div class="page-sec grid">' + card('us-daftar', modeKelola() ? 'Semua usulan revisi' : 'Riwayat usulan revisi',
+    (modeKelola() ? 'Seluruh usulan revisi dari fakultas/unit beserta statusnya.' : 'Usulan perubahan anggaran unit Anda: disposisi pimpinan, diperiksa, lalu disetujui Super admin sebelum diinput ke SAKTI.'),
     pesanUnit + saring + isi, modeKelola() && bolehBuat() ? '<button class="btn primary" type="button" data-us-baru>Buat usulan</button>' : '') + '</div>' + ikat();
 }
 
@@ -335,6 +414,7 @@ function bind(){
   if ($('usFlUnit')) $('usFlUnit').onchange = function(){ FL.unit = this.value; keepScroll(); };
   if ($('usFlTelaah')) $('usFlTelaah').onchange = function(){ FL.telaah = this.checked; keepScroll(); };
   on('[data-us-baru]', function(){ U.draft = null; U.detail = null; ke('edit'); });
+  bindPantau(pg, on);
   on('[data-us-buka]', function(el){ U.tab = 'pengajuan'; U.semua = true; ke('detail', +el.getAttribute('data-us-buka')); });
   on('[data-us-redesain]', function(el){ document.dispatchEvent(new CustomEvent('edit-redesain', { detail: +el.getAttribute('data-us-redesain') })); });
   on('[data-us-tab]', function(el){ U.tab = el.getAttribute('data-us-tab'); if (U.tab === 'pengajuan'){ U.view = 'daftar'; U.list = null; U.semua = false; } HS.v = null; refresh(); });
@@ -368,18 +448,63 @@ function bind(){
   };
   if ($('usSimpan')) $('usSimpan').onclick = function(){ kirim(false, this); };
   if ($('usAjukan')) $('usAjukan').onclick = function(){ kirim(true, this); };
-  var muatUlang = function(pesan, judul){ document.dispatchEvent(new Event('usulan-berubah')); toast(pesan, 'ok', judul); var id = U.id; U.detail = null; U.list = null; muatNotifUsulan(); ke('detail', id); };
+  /* setelah tindakan: di antrean Pemeriksaan Revisi langsung lanjut ke usulan berikutnya */
+  var muatUlang = function(pesan, judul){
+    document.dispatchEvent(new Event('usulan-berubah')); toast(pesan, 'ok', judul);
+    var id = U.id, a = modeKelola() ? KT.urut || [] : [], i = a.indexOf(id), lanjut = i >= 0 ? (a[i + 1] || a[i - 1] || null) : undefined;
+    U.detail = null; U.list = null; KT.data = null; muatNotifUsulan();
+    if (lanjut){ toast('Lanjut ke usulan berikutnya di antrean.', 'ok', 'Antrean'); ke('detail', lanjut); }
+    else if (lanjut === null){ KT.tab = 'antrean'; ke('daftar'); }
+    else ke('detail', id);
+  };
+  on('[data-us-kunci]', function(el){
+    var u = U.detail.u, lewat = anggotaGabungan(u).filter(function(x){ return !x.u || (x.u.status !== 'disetujui' && x.u.status !== 'diajukan'); });
+    tanya({ judul: 'Selesai & kunci ' + u.judul + '?', pesan: 'Usulan fakultas yang disetujui digabung ke DIPA Usulan, lalu DIPA Usulan dikunci dan siap diinput ke SAKTI.' +
+      (lewat.length ? ' Tidak ikut (tetap DIPA asli): ' + lewat.map(function(x){ return x.unit; }).join(', ') + '.' : ''), ya: 'Selesai & Kunci' }).then(function(ya){
+      if (!ya) return; el.disabled = true;
+      SB.kunciDipaUsulan(u.id).then(function(r){ muatUlang(u.judul + ' dikunci: ' + r.digabung + ' usulan fakultas digabung.', 'DIPA Usulan dikunci'); })
+        .catch(function(e){ el.disabled = false; toast(errMsg(e), 'err', 'Belum dapat dikunci'); });
+    });
+  });
+  on('[data-us-bukakunci]', function(el){
+    var cat = $('usBukaKunci') ? $('usBukaKunci').value.trim() : '';
+    if (cat.length < 3){ toast('Tuliskan alasan membuka kunci.', 'err', 'Alasan wajib diisi'); if ($('usBukaKunci')) $('usBukaKunci').focus(); return; }
+    el.disabled = true;
+    SB.bukaKunciDipaUsulan(U.id, cat).then(function(){ muatUlang('Kunci DIPA Usulan dibuka; lembar kerja dapat direvisi lagi.', 'Kunci dibuka'); }).catch(function(e){ el.disabled = false; toast(errMsg(e), 'err', 'Gagal membuka kunci'); });
+  });
+  on('[data-us-validasi]', function(el){
+    el.disabled = true;
+    (U.form[U.id] && U.form[U.id].kotor ? SB.simpanPengajuan(U.id, dataPj(U.form[U.id])).then(function(){ U.form[U.id].kotor = false; }) : Promise.resolve()).then(function(){ return SB.validasiUsulan(U.id); }).then(function(h){
+      var t = (h.tolak || []).length, b = (h.dibatasi || []).length;
+      toast(t ? t + ' hal belum memenuhi aturan revisi. Lihat daftarnya di bagian atas.' : b ? 'Valid, tetapi memuat ' + b + ' pergeseran yang dibatasi (perlu izin Ketua Tim).' : 'Usulan memenuhi semua aturan revisi.', t ? 'err' : 'ok', t ? 'Tidak valid' : 'Valid');
+      segarkanPj(); window.scrollTo(0, 0);
+    }).catch(function(e){ el.disabled = false; toast(errMsg(e), 'err', 'Validasi gagal'); });
+  });
+  on('[data-us-dispo]', function(el){
+    var aksi = el.getAttribute('data-us-dispo'), cat = $('usDispo') ? $('usDispo').value.trim() : '', izin = !!($('usIzin') && $('usIzin').checked);
+    if (aksi === 'kembalikan' && cat.length < 3){ toast('Tuliskan catatan untuk fakultas sebelum mengembalikan usulan.', 'err', 'Catatan wajib diisi'); if ($('usDispo')) $('usDispo').focus(); return; }
+    if (aksi === 'teruskan' && $('usIzin') && !izin){ toast('Usulan memuat pergeseran yang dibatasi. Centang Izinkan (dengan dasar izin di catatan) atau kembalikan ke fakultas.', 'err', 'Perlu keputusan izin'); return; }
+    if (izin && cat.length < 5){ toast('Tuliskan dasar izin pergeseran yang dibatasi pada catatan.', 'err', 'Dasar izin wajib diisi'); if ($('usDispo')) $('usDispo').focus(); return; }
+    var u = U.detail.u, ke2 = tahapBerikut(u.tahap);
+    tanya({ judul: aksi === 'teruskan' ? 'Setuju dan teruskan' + (ke2 ? ' ke ' + ke2 : '') + '?' : 'Kembalikan usulan ke ' + namaUnit(u) + '?',
+      pesan: aksi === 'teruskan' ? 'Disposisi dan catatan Anda tercatat di lembar disposisi usulan #' + u.id + '.' : 'Usulan kembali menjadi draf fakultas dengan catatan Anda, lalu dapat diperbaiki dan dikirim ulang.',
+      ya: aksi === 'teruskan' ? 'Setuju, teruskan' : 'Kembalikan', bahaya: aksi !== 'teruskan' }).then(function(ya){
+      if (!ya) return; el.disabled = true;
+      SB.disposisiUsulan(U.id, aksi, cat, izin).then(function(r){ muatUlang(aksi === 'teruskan' ? 'Usulan diteruskan ke ' + namaTahap(r.tahap) + '.' : 'Usulan dikembalikan ke fakultas.', 'Disposisi tersimpan'); })
+        .catch(function(e){ el.disabled = false; toast(errMsg(e), 'err', 'Disposisi gagal'); });
+    });
+  });
   on('[data-us-ajukan]', function(el){ el.disabled = true; SB.ajukanUsulan(U.id).then(function(){ muatUlang('Usulan diajukan ke Admin perencanaan.', 'Usulan diajukan'); }).catch(function(e){ el.disabled = false; toast(errMsg(e), 'err', 'Belum dapat diajukan'); }); });
   on('[data-us-hapus]', function(){ tanya({ judul: 'Hapus usulan #' + U.id + '?', pesan: 'Usulan dan seluruh barisnya dihapus.', ya: 'Hapus' }).then(function(ya){ if (!ya) return; SB.hapusUsulan(U.id).then(function(){ document.dispatchEvent(new Event('usulan-berubah')); toast('Usulan dihapus.', 'ok', 'Usulan dihapus'); ke('daftar'); }).catch(function(e){ toast(errMsg(e), 'err', 'Gagal menghapus'); }); }); });
   on('[data-us-proses]', function(el){
     var aksi = el.getAttribute('data-us-proses'), cat = $('usCatatan') ? $('usCatatan').value : '';
     if (aksi === 'kembalikan' && cat.trim().length < 3){ toast('Tuliskan catatan perbaikan untuk pengusul sebelum mengembalikan usulan.', 'err', 'Catatan wajib diisi'); if ($('usCatatan')) $('usCatatan').focus(); return; }
     var batal = el.hasAttribute('data-batal-setuju');
-    var judul = batal ? 'Batalkan persetujuan usulan #' + U.id + '?' : { setujui: 'Validasi & setujui usulan #' + U.id + '?', kembalikan: 'Kembalikan usulan #' + U.id + ' ke pengusul?' }[aksi];
-    var pesan = batal ? 'Usulan kembali berstatus Dikembalikan. Lembar kerja dapat diedit lagi, lalu dikirim dan divalidasi ulang.' : aksi === 'setujui' ? 'Usulan disetujui dan siap diinput ke SAKTI.' : 'Usulan kembali ke unit untuk diperbaiki. Pengusul akan melihat catatan Anda.';
-    tanya({ judul: judul, pesan: pesan, ya: batal ? 'Batalkan persetujuan' : { setujui: 'Validasi & Setujui', kembalikan: 'Kembalikan' }[aksi] }).then(function(ya){
+    var judul = batal ? 'Batalkan persetujuan usulan #' + U.id + '?' : { setujui: 'Setujui usulan #' + U.id + '?', verifikasi: 'Tandai usulan #' + U.id + ' terverifikasi?', kembalikan: 'Un-approve usulan #' + U.id + '?' }[aksi];
+    var pesan = batal ? 'Usulan kembali berstatus Dikembalikan. Lembar kerja dapat diedit lagi, lalu dikirim dan divalidasi ulang.' : aksi === 'setujui' ? 'Usulan disetujui (satu pintu Super admin) dan masuk antrean input SAKTI.' : aksi === 'verifikasi' ? 'Usulan diteruskan ke Super admin untuk disetujui.' : 'Usulan kembali ke fakultas untuk diperbaiki dengan catatan Anda.';
+    tanya({ judul: judul, pesan: pesan, ya: batal ? 'Batalkan persetujuan' : { setujui: 'Setujui', verifikasi: 'Terverifikasi', kembalikan: 'Un-approve' }[aksi] }).then(function(ya){
       if (!ya) return; el.disabled = true;
-      SB.prosesUsulan(U.id, aksi, cat).then(function(r){ muatUlang('Status usulan: ' + ((ST[r.status] || [0, r.status])[1]) + '.', 'Usulan diproses'); }).catch(function(e){ el.disabled = false; toast(errMsg(e), 'err', 'Gagal memproses'); });
+      SB.prosesUsulan(U.id, aksi, cat).then(function(r){ muatUlang(r.tahap === 'VERIF' ? 'Usulan terverifikasi, diteruskan ke Super admin.' : 'Status usulan: ' + ((ST[r.status] || [0, r.status])[1]) + '.', 'Usulan diproses'); }).catch(function(e){ el.disabled = false; toast(errMsg(e), 'err', 'Gagal memproses'); });
     });
   });
   on('[data-us-tolak-djpb]', function(el){
@@ -398,8 +523,8 @@ function bind(){
 /* ================= tahap 11: Pengajuan Revisi (usulan berbasis histori) ================= */
 var FIELD = [
   ['perihal', 'Perihal surat usulan', 'mis. Usulan revisi anggaran pergeseran belanja FTIK', 300],
-  ['pimpinan_nama', 'Nama pimpinan unit', 'nama lengkap beserta gelar', 150],
-  ['pimpinan_nip', 'NIP pimpinan unit', '18 digit', 30],
+  ['pimpinan_nama', 'Nama Dekan / pimpinan unit (KPA unit)', 'nama lengkap beserta gelar', 150],
+  ['pimpinan_nip', 'NIP Dekan / pimpinan unit', '18 digit', 30],
   ['pengusul_nama', 'Nama pengusul', 'petugas yang menyusun usulan', 150],
   ['pengusul_nip', 'NIP pengusul (bila ada)', '18 digit', 30],
   ['pengusul_jabatan', 'Jabatan pengusul', 'mis. Operator perencanaan FTIK', 150],
@@ -407,7 +532,7 @@ var FIELD = [
 ];
 /* surat usulan wajib hanya untuk revisi dari fakultas/unit (bukan usulan Super admin / Admin perencanaan) */
 /* nama unit usulan: usulan histori tanpa unit = seluruh satker; usulan lama lintas unit */
-function namaUnit(u){ return u.unit || u.kategori || (u.histori ? 'Seluruh satker' : u.lintas_unit ? 'Lintas unit' : '—'); }
+function namaUnit(u){ return u.gabungan ? 'Seluruh satker (DIPA Usulan)' : u.unit || u.kategori || (u.histori ? 'Seluruh satker' : u.lintas_unit ? 'Lintas unit' : '—'); }
 function wajibSurat(u){ return ['SUPERADMIN', 'PERENCANAAN', 'ADMIN'].indexOf(u.pembuat_peran || '') < 0; }
 function bisaUbahPj(u){ return (u.dibuat_email === sess().email || isSuperAdmin()) && (u.status === 'draf' || u.status === 'dikembalikan'); }
 function formPj(u){
@@ -417,7 +542,7 @@ function formPj(u){
 function dataPj(f){ var d = { alasan: f.alasan }; FIELD.forEach(function(x){ d[x[0]] = f[x[0]]; }); return d; }
 function ukuran(n){ n = +n || 0; return n >= 1048576 ? (n / 1048576).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
 function logHtml(d){
-  return '<ol class="us-log">' + d.log.map(function(l){ return '<li><b>' + esc(({ dibuat: 'Dibuat', diajukan: 'Dikirim', dikembalikan: 'Dikembalikan', disetujui: 'Divalidasi & disetujui', ditolak: 'Ditolak', diinput_sakti: 'Diinput ke SAKTI', selesai: 'Selesai' })[l.aksi] || l.aksi) + '</b> · ' +
+  return '<ol class="us-log">' + d.log.map(function(l){ return '<li><b>' + esc(({ dibuat: 'Dibuat', diajukan: 'Approve & Kirim', dikembalikan: 'Dikembalikan', disposisi: 'Disposisi', diverifikasi: 'Terverifikasi (operator)', disetujui: 'Disetujui', ditolak: 'Ditolak', diinput_sakti: 'Diinput ke SAKTI', selesai: 'Selesai' })[l.aksi] || l.aksi) + '</b> · ' +
     esc(String(l.waktu).slice(0, 16).replace('T', ' ')) + ' · ' + esc(l.email) + (l.catatan ? '<br><span class="note">' + esc(l.catatan) + '</span>' : '') + '</li>'; }).join('') + '</ol>';
 }
 /* usulan disetujui tetapi belum diinput ke SAKTI: dapat dikembalikan bila ditemukan kesalahan saat input */
@@ -434,9 +559,102 @@ function kotakTolakDjpb(){
     '<label class="f" for="usTolak">Alasan penolakan (wajib)<textarea id="usTolak" rows="3" maxlength="2000" placeholder="mis. Ditolak Kanwil DJPb: struktur sub komponen 052 perlu disesuaikan."></textarea></label>' +
     '<div class="tools" style="margin-top:8px"><button class="btn danger" type="button" data-us-tolak-djpb>Buka kembali untuk diperbaiki</button></div></details>';
 }
-function kotakProses(){
-  return '<label class="f" for="usCatatan">Catatan untuk pengusul (wajib bila dikembalikan)<textarea id="usCatatan" rows="3" maxlength="2000" placeholder="mis. Lengkapi rincian volume pada akun 521211; lampirkan TOR kegiatan."></textarea></label>' +
-    '<div class="tools" style="margin-top:8px">' + (punya('setujui') ? '<button class="btn primary" type="button" data-us-proses="setujui">Validasi &amp; Setujui</button>' : '') + '<button class="btn" type="button" data-us-proses="kembalikan">Kembalikan untuk diperbaiki</button></div>';
+/* pemeriksaan: operator (izin Super admin) memverifikasi; persetujuan satu pintu oleh Super admin */
+function kotakProses(u){
+  var sa = isSuperAdmin(), op = bolehVerifikasi(u), t = u.tahap || 'PERIKSA';
+  if (!u || u.status !== 'diajukan' || TAHAP_DISPO.indexOf(t) >= 0 || (!sa && !op)) return '';
+  return (t === 'VERIF' ? '<div class="status-box s-ok"><div>Sudah <b>diverifikasi</b>' + (u.diverifikasi_oleh ? ' oleh ' + esc(u.diverifikasi_oleh) : '') + '. Menunggu persetujuan Super admin.</div></div>' : '') +
+    '<label class="f" for="usCatatan">Catatan (wajib bila Un-approve)<textarea id="usCatatan" rows="3" maxlength="2000" placeholder="mis. Volume akun 521211 pada sub 062.DA belum sesuai TOR."></textarea></label>' +
+    '<div class="tools" style="margin-top:8px">' + (op ? '<button class="btn primary" type="button" data-us-proses="verifikasi">Terverifikasi</button>' : '') +
+    (sa ? '<button class="btn primary" type="button" data-us-proses="setujui">Setujui</button>' : '') +
+    '<button class="btn danger" type="button" data-us-proses="kembalikan">Un-approve (kembalikan ke fakultas)</button></div>';
+}
+/* jenjang berikutnya setelah tahap disposisi t */
+function tahapBerikut(t){
+  if (!KT.alur){ SB.alurDisposisi().then(function(a){ KT.alur = a; if (HAL_USULAN.indexOf(S.page) >= 0) keepScroll(); }).catch(function(){}); return ''; }
+  var a = KT.alur.aktif || [], i = a.indexOf(t);
+  return i >= 0 && i < a.length - 1 ? namaTahap(a[i + 1]) : 'Pemeriksaan Super admin';
+}
+/* disposisi pimpinan: centang setuju & teruskan + catatan, atau kembalikan; Ketua Tim memutuskan izin pergeseran dibatasi */
+function kotakDispo(u){
+  var t = u.tahap; if (u.status !== 'diajukan' || TAHAP_DISPO.indexOf(t) < 0) return '';
+  var pemegang = sess().jabatan === t, sa = isSuperAdmin(); if (!pemegang && !sa) return '';
+  var b = (u.hasil_periksa && u.hasil_periksa.dibatasi) || [], ke = tahapBerikut(t);
+  var isi = (t === 'KATIM' && b.length ? '<div class="status-box us-telaah"><div><b>Pergeseran dibatasi (' + b.length + ')</b><ul class="us-list">' + b.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
+      '<label class="chk"><input type="checkbox" id="usIzin"><span><b>Izinkan</b> pergeseran yang dibatasi</span></label><p class="note" style="margin:4px 0 0">Tuliskan dasar izin pada catatan (mis. arahan Warek II / ketentuan Kanwil). Bila tidak diizinkan, kembalikan ke fakultas.</p></div></div>' : '') +
+    '<label class="f" for="usDispo">Catatan disposisi' + (t === 'KATIM' ? ' / hasil telaah surat' : '') + '<textarea id="usDispo" rows="3" maxlength="2000" placeholder="mis. Setuju, perhatikan kesesuaian dengan TOR."></textarea></label>' +
+    '<div class="tools" style="margin-top:8px"><button class="btn primary" type="button" data-us-dispo="teruskan">☑ Setuju, teruskan' + (ke ? ' ke ' + esc(ke) : '') + '</button>' +
+    '<button class="btn danger" type="button" data-us-dispo="kembalikan">Kembalikan ke fakultas</button></div>';
+  if (pemegang) return '<div class="dp-box"><b class="dp-t">Disposisi ' + esc(namaTahap(t)) + '</b>' + isi + '</div>';
+  return '<details class="us-batal-setuju"><summary>Lanjutkan disposisi atas nama ' + esc(namaTahap(t)) + ' (bila pejabat berhalangan)</summary>' + isi + '</details>';
+}
+/* ================= DIPA Usulan (buku besar revisi satu periode) ================= */
+function anggotaGabungan(u){
+  var per = {};
+  (U.list || []).forEach(function(x){ if (x.histori && !x.gabungan && x.kategori === 'Fakultas' && x.versi_id === u.versi_id && (!per[x.unit] || per[x.unit].id < x.id)) per[x.unit] = x; });
+  var units = Object.keys(per);
+  if (KT.data) KT.data.pagu.forEach(function(p){ if (p.versi_id === u.versi_id && p.kategori === 'Fakultas' && units.indexOf(p.unit) < 0) units.push(p.unit); });
+  return units.sort(function(a, b){ return urutUnit({ unit: a, nama: a }, { unit: b, nama: b }); }).map(function(k){ return { unit: k, u: per[k] || null }; });
+}
+function ikutKunci(x, g){
+  var u = x.u, buka = g.status === 'draf' || g.status === 'dikembalikan';
+  if (!u) return '<span class="note">Belum mengajukan · tetap DIPA asli</span>';
+  if (u.gabungan_id === g.id) return '<span class="pill st-good ag-bl"><i></i>Tergabung</span>';
+  if (u.status === 'disetujui') return buka ? '<span class="pill st-good ag-bl"><i></i>Akan digabung</span>' : '<span class="pill st-warn ag-bl"><i></i>Disetujui setelah dikunci — buka kunci untuk menggabungkan</span>';
+  if (u.status === 'diajukan') return '<span class="pill st-warn ag-bl"><i></i>Harus diselesaikan dulu</span>';
+  return '<span class="note">' + esc(ST[u.status] ? ST[u.status][1] : u.status) + ' · tetap DIPA asli</span>';
+}
+function renderGabungan(d){
+  var u = d.u, sa = isSuperAdmin(), buka = u.status === 'draf' || u.status === 'dikembalikan';
+  if (!U.list) muatDaftar();
+  if (!KT.data && modeKelola() && !KT.memuat) muatPantau();
+  var ang = anggotaGabungan(u), tunggu = ang.filter(function(x){ return x.u && x.u.status === 'diajukan'; }), sel = (u.pagu_usulan || 0) - (u.pagu_awal || 0);
+  var info = '<div class="us-info"><div><span class="note">Status</span>' + pillU(u) + '</div>' +
+    '<div><span class="note">Histori awal</span><b>DIPA – Revisi ke ' + ((u.revisi_ke || 1) - 1) + '</b></div>' +
+    '<div><span class="note">Pagu DIPA</span><b>Rp ' + rp(u.pagu_awal) + '</b></div>' +
+    '<div><span class="note">Selisih bagian non-fakultas</span><b class="' + (sel ? 'neg' : 'pos') + '">' + (sel ? tanda(sel) : 'Rp 0 · seimbang') + '</b></div>' +
+    '<div><span class="note">Baris perubahan</span><b>' + d.baris.length + '</b></div>' +
+    (u.no_revisi ? '<div><span class="note">No. Revisi SAKTI</span><b>' + esc(u.no_revisi) + '</b></div>' : '') + '</div>';
+  var tabel = '<div class="tbl"><table><thead><tr><th>Fakultas</th><th>Usulan</th><th>Status</th><th class="n">Pagu usulan</th><th>Penggabungan</th><th></th></tr></thead><tbody>' +
+    ang.map(function(x){ var f = x.u; return '<tr><td><b>' + esc(x.unit) + '</b></td><td>' + (f ? esc(f.judul) + ' <span class="note">#' + f.id + '</span>' : '—') + '</td><td>' + (f ? pillU(f) : '—') + '</td>' +
+      '<td class="n">' + (f ? rp(f.pagu_usulan) : '—') + '</td><td>' + ikutKunci(x, u) + '</td><td>' + (f ? '<button class="btn" type="button" data-us-buka="' + f.id + '">Buka</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  var kartu1 = card('gb-info', esc(u.judul), 'Buku besar revisi seluruh satker periode ini. 🔒 Anggaran fakultas terkunci untuk Super admin: perubahan fakultas masuk dari usulan fakultas yang disetujui saat <b>Selesai &amp; Kunci</b>. Unit non-fakultas direvisi langsung di Belanja Redesain.',
+    info + (u.hasil_periksa && !buka ? kotakPeriksa(u.hasil_periksa, u) : '') +
+    '<div class="tools"><button class="btn' + (sa && buka ? ' primary' : '') + '" type="button" data-us-' + (sa && buka ? 'redesain' : 'lihat') + '="' + u.id + '">' + (sa && buka ? 'Revisi di Belanja Redesain' : 'Lihat di Belanja Redesain') + '</button>' +
+    '<button class="btn" type="button" data-us-matriks="pdf">Matriks (PDF)</button><button class="btn" type="button" data-us-matriks="xlsx">Matriks (Excel)</button><button class="btn" type="button" data-pj-konsep>Konsep RKK menjadi (Excel)</button></div>',
+    '<button class="btn" type="button" data-us-ke="daftar">‹ Pemeriksaan revisi</button>');
+  var kartu2 = card('gb-fak', 'Fakultas pada periode ini', 'Draf fakultas tampil di lembar kerja DIPA Usulan sebagai baris terkunci.', tabel, '');
+  var aksi = '';
+  if (sa && buka){
+    aksi = '<p class="note">Selesai &amp; Kunci memeriksa: tidak ada usulan fakultas yang masih di disposisi/pemeriksaan, dan pagu <b>seimbang per sumber dana</b> (RM / PNBP). Usulan fakultas yang disetujui digabung; fakultas lain tetap DIPA asli.</p>' +
+      (tunggu.length ? '<div class="status-box us-telaah"><div>Masih diproses: <b>' + esc(tunggu.map(function(x){ return x.unit + ' (' + labelStatus(x.u) + ')'; }).join(', ')) + '</b>. Selesaikan lebih dulu.</div></div>' : '') +
+      '<div class="tools"><button class="btn primary" type="button" data-us-kunci' + (tunggu.length ? ' disabled title="Masih ada usulan fakultas yang diproses"' : '') + '>Selesai &amp; Kunci</button></div>';
+  } else if (sa && u.status === 'disetujui'){
+    aksi = '<div class="form"><label class="f" for="usNo">No. Revisi SAKTI / No. surat usulan<input type="text" id="usNo" value="' + esc(u.no_revisi) + '" placeholder="mis. No-B-449/In.16/KPA/12/2026"></label></div>' +
+      '<div class="tools" style="margin-top:8px"><button class="btn primary" type="button" data-us-norev>Catat: sudah diinput ke SAKTI</button></div>' +
+      '<details class="us-batal-setuju" style="margin-top:12px"><summary>Perlu perbaikan sebelum input SAKTI?</summary><p class="note">Kunci dibuka: DIPA Usulan dapat direvisi lagi dan usulan fakultas yang disetujui dilepas dari penggabungan (tetap Disetujui).</p>' +
+      '<label class="f" for="usBukaKunci">Alasan (wajib)<textarea id="usBukaKunci" rows="2" maxlength="2000"></textarea></label><div class="tools" style="margin-top:8px"><button class="btn danger" type="button" data-us-bukakunci>Buka kunci</button></div></details>';
+  } else if (sa && u.status === 'diinput_sakti'){
+    aksi = '<div class="form"><label class="f" for="usNo">No. Revisi SAKTI / No. surat usulan<input type="text" id="usNo" value="' + esc(u.no_revisi) + '"></label></div><div class="tools" style="margin-top:8px"><button class="btn" type="button" data-us-norev>Perbarui No. Revisi</button></div>' +
+      kotakTolakDjpb() + cocokRKK(d);
+  } else if (u.status === 'diinput_sakti') aksi = cocokRKK(d);
+  return '<div class="page-sec grid">' + kartu1 + kartu2 + '<div class="two eq">' + card('us-aksi', 'Tindakan', aksi ? '' : 'Hanya dapat dilihat.', aksi, '') + card('us-riwayat', 'Riwayat', '', logHtml(d), '') + '</div></div>' + ikat();
+}
+/* lembar disposisi: centang & catatan setiap jenjang */
+function lembarDispo(d){
+  if (!d.dispo || !d.dispo.length) return '';
+  return card('us-dispo', 'Lembar disposisi', 'Catatan setiap jenjang pimpinan, terbaru di bawah.', '<div class="tbl"><table><thead><tr><th>Jenjang</th><th>Disposisi</th><th>Catatan</th><th>Oleh</th><th>Waktu</th></tr></thead><tbody>' +
+    d.dispo.map(function(x){ return '<tr><td><b>' + esc(namaTahap(x.tahap)) + '</b></td><td>' + (x.aksi === 'teruskan' ? '☑ Setuju → ' + esc(x.ke) : '<span class="neg">Dikembalikan ke fakultas</span>') + (x.izin ? '<br><span class="pill st-good ag-bl"><i></i>Izin pergeseran dibatasi</span>' : '') + '</td>' +
+      '<td>' + esc(x.catatan || '—') + '</td><td>' + esc(x.email) + (x.atas_nama ? '<br><span class="note">atas nama (Super admin)</span>' : '') + '</td><td>' + esc(String(x.waktu).slice(0, 16).replace('T', ' ')) + '</td></tr>'; }).join('') + '</tbody></table></div>', '');
+}
+/* navigasi antrean di detail: ‹ Sebelumnya · 2 dari 5 · Berikutnya › */
+function navAntrean(id){
+  if (!modeKelola() || !U.list) return '';
+  var a = antreanSaya(U.list).map(function(u){ return u.id; }), i = a.indexOf(id);
+  if (i < 0) return '';
+  KT.urut = a;
+  return '<div class="pt-nav noprint"><button class="btn" type="button" data-us-buka="' + (a[i - 1] || '') + '"' + (i ? '' : ' disabled') + '>‹ Sebelumnya</button><span>Antrean <b>' + (i + 1) + '</b> dari ' + a.length + '</span>' +
+    '<button class="btn" type="button" data-us-buka="' + (a[i + 1] || '') + '"' + (i < a.length - 1 ? '' : ' disabled') + '>Berikutnya ›</button></div>';
 }
 function lampiranHtml(u, jenis, judul, ket, accept, bisa, wajib){
   var path = u[jenis + '_path'], nama = u[jenis + '_nama'];
@@ -446,6 +664,7 @@ function lampiranHtml(u, jenis, judul, ket, accept, bisa, wajib){
     '</div></div>';
 }
 function renderPengajuanForm(){
+  if (U.detail.u.gabungan) return renderGabungan(U.detail);
   var d = U.detail, u = d.u, adminP = bisaKelola(), pemilikU = u.dibuat_email === sess().email, bisa = bisaUbahPj(u), f = formPj(u), wajib = wajibSurat(u);
   if (pemilikU) tandaiUsulanDilihat(u.id, u.status);
   var draf = u.status === 'draf' || u.status === 'dikembalikan';
@@ -453,8 +672,10 @@ function renderPengajuanForm(){
   if (U.templat === undefined){ U.templat = null; SB.templatSurat().then(function(t){ U.templat = t || false; if (HAL_USULAN.indexOf(S.page) >= 0) keepScroll(); }).catch(function(){ U.templat = false; }); }
   var jenis = draf ? (Array.isArray(U.jenis[u.id]) ? U.jenis[u.id] : null) : (u.jenis_revisi || []);
   var selisih = (u.pagu_usulan || 0) - (u.pagu_awal || 0), kembali = d.log.filter(function(l){ return l.aksi === 'dikembalikan'; }).pop();
-  var info = '<div class="us-info"><div><span class="note">Status</span>' + pillSt(u.status) + (u.perlu_telaah ? ' <span class="pill st-warn ag-bl"><i></i>Perlu telaah</span>' : '') + '</div>' +
+  if (modeKelola() && !U.list) muatDaftar();
+  var info = '<div class="us-info"><div><span class="note">Status</span>' + pillU(u) + '</div>' +
     '<div><span class="note">Unit</span><b>' + esc(namaUnit(u)) + '</b></div>' +
+    (u.status === 'diajukan' ? '<div><span class="note">Posisi sejak</span><b>' + esc(String(u.tahap_sejak || u.diajukan_pada || '').slice(0, 16).replace('T', ' ')) + '</b></div>' : '') +
     '<div><span class="note">Histori awal</span><b>DIPA – Revisi ke ' + ((u.revisi_ke || 1) - 1) + '</b></div>' +
     '<div><span class="note">Pagu DIPA unit</span><b>Rp ' + rp(u.pagu_awal) + '</b></div>' +
     '<div><span class="note">Pagu usulan</span><b>Rp ' + rp(u.pagu_usulan) + '</b></div>' +
@@ -462,7 +683,7 @@ function renderPengajuanForm(){
     '<div><span class="note">Baris perubahan</span><b>' + d.baris.length + '</b></div>' +
     (u.diajukan_pada ? '<div><span class="note">Dikirim</span><b>' + esc(String(u.diajukan_pada).slice(0, 16).replace('T', ' ')) + '</b></div>' : '') +
     (u.no_revisi ? '<div><span class="note">No. Revisi SAKTI</span><b>' + esc(u.no_revisi) + '</b></div>' : '') + '</div>';
-  var catatanKembali = u.status === 'dikembalikan' && kembali ? '<div class="status-box s-err"><div><b>' + (String(kembali.catatan || '').indexOf('Ditolak Kanwil DJPb') === 0 ? 'Dibuka kembali untuk diperbaiki' : 'Dikembalikan Admin perencanaan untuk diperbaiki') + '</b> · ' + esc(String(kembali.waktu).slice(0, 16).replace('T', ' ')) + '<br>' + esc(kembali.catatan || '') + '</div></div>' : '';
+  var catatanKembali = u.status === 'dikembalikan' && kembali ? '<div class="status-box s-err"><div><b>' + (String(kembali.catatan || '').indexOf('Ditolak Kanwil DJPb') === 0 ? 'Dibuka kembali untuk diperbaiki' : 'Dikembalikan untuk diperbaiki') + '</b> · ' + esc(String(kembali.waktu).slice(0, 16).replace('T', ' ')) + '<br>' + esc(kembali.catatan || '') + '</div></div>' : '';
   var perU = infoPeriode(u.tahun, u.kategori, u.unit), tutupU = !bebasPeriode() && u.status === 'draf' && perU && !perU.buka;
   var kurang = U.kurang[u.id];
   var kotakKurang = kurang && kurang.length && draf ? '<div class="status-box s-err" id="pjKurang"><div><b>Belum dapat dikirim — lengkapi dulu:</b><ul class="us-list">' + kurang.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div></div>' : '';
@@ -470,9 +691,9 @@ function renderPengajuanForm(){
     (jenis == null ? '<p class="note">Mendeteksi…</p>' : !jenis.length ? '<p class="note">Belum ada perubahan rincian.</p>' : '<ul class="us-list">' + jenis.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>') + '</div>';
   var tombolRd = '<div class="tools"><button class="btn" type="button" data-us-' + (bisa ? 'redesain' : 'lihat') + '="' + u.id + '">' + (bisa ? 'Edit di Belanja Redesain' : 'Lihat di Belanja Redesain') + '</button>' +
     '<button class="btn" type="button" data-us-matriks="pdf">Matriks (PDF)</button><button class="btn" type="button" data-us-matriks="xlsx">Matriks (Excel)</button><button class="btn" type="button" data-pj-konsep>Konsep RKK menjadi (Excel)</button></div>';
-  var kartu1 = card('pj-info', 'Pengajuan Revisi — ' + esc(u.judul), 'TA ' + u.tahun + ' · usulan #' + u.id + '. Rincian anggaran diubah di Belanja Redesain; tab ini untuk surat usulan, lampiran, dan pengiriman.',
-    catatanKembali + info + (tutupU ? kotakPeriode(perU, namaUnit(u)) : '') + kotakKurang + (u.hasil_periksa && (draf || u.status === 'diajukan') ? kotakPeriksa(u.hasil_periksa) : '') + jenisHtml + tombolRd,
-    '<button class="btn" type="button" data-us-ke="daftar">' + (modeKelola() ? '‹ Daftar usulan' : 'Riwayat usulan') + '</button>');
+  var kartu1 = navAntrean(u.id) + card('pj-info', 'Pengajuan Revisi — ' + esc(u.judul), 'TA ' + u.tahun + ' · usulan #' + u.id + '. Rincian anggaran diubah di Belanja Redesain; tab ini untuk surat usulan, lampiran, dan pengiriman.',
+    catatanKembali + info + (tutupU ? kotakPeriode(perU, namaUnit(u)) : '') + kotakKurang + (u.hasil_periksa && (draf || u.status === 'diajukan') ? kotakPeriksa(u.hasil_periksa, u) : '') + jenisHtml + tombolRd,
+    '<button class="btn" type="button" data-us-ke="daftar">' + (modeKelola() ? '‹ Pemeriksaan revisi' : 'Riwayat usulan') + '</button>');
   var dis = bisa ? '' : ' disabled';
   var isian = '<div class="form pj-form">' + FIELD.map(function(x){
       return '<label class="f' + (x[0] === 'perihal' ? ' pj-lebar' : '') + '" for="pj_' + x[0] + '">' + x[1] + '<input type="text" id="pj_' + x[0] + '" data-pj="' + x[0] + '" maxlength="' + x[3] + '"' + (/nip|hp/.test(x[0]) ? ' inputmode="numeric"' : '') + ' value="' + esc(f[x[0]]) + '" placeholder="' + esc(x[2]) + '"' + dis + '></label>'; }).join('') +
@@ -485,20 +706,20 @@ function renderPengajuanForm(){
     templat + lampiranHtml(u, 'surat', 'Surat usulan', wajib ? 'PDF · maks. 10 MB · ditandatangani pimpinan unit' : 'Tidak wajib · PDF · maks. 10 MB', '.pdf,application/pdf', bisa, wajib) +
     lampiranHtml(u, 'pendukung', 'Dokumen pendukung', 'PDF atau ZIP · maks. 20 MB · mis. TOR, RAB, data dukung', '.pdf,.zip,application/pdf,application/zip', bisa, false), '');
   var aksi = '';
-  if (bisa) aksi = '<p class="note">Simpan menyimpan isian tanpa mengirim. <b>Lanjut &amp; Kirim</b> memeriksa ' + (wajib ? 'isian, surat usulan,' : 'keterangan') + ' dan aturan revisi; bila lolos, usulan dikirim ke Admin perencanaan dan tidak dapat diubah sampai dikembalikan.</p>' +
-    '<div class="tools"><button class="btn" type="button" data-pj-simpan>' + (f.kotor ? 'Simpan isian' : 'Simpan') + '</button>' +
+  if (bisa) aksi = '<p class="note"><b>Validasi</b> memeriksa rincian terhadap aturan revisi. <b>Approve &amp; Kirim</b> (persetujuan Dekan dengan surat bertanda tangan) memeriksa ' + (wajib ? 'isian, surat usulan,' : 'keterangan') + ' dan aturan revisi; bila valid, usulan masuk disposisi pimpinan dan tidak dapat diubah sampai dikembalikan.</p>' +
+    '<div class="tools"><button class="btn" type="button" data-us-validasi>Validasi</button><button class="btn" type="button" data-pj-simpan>' + (f.kotor ? 'Simpan isian' : 'Simpan') + '</button>' +
     '<button class="btn danger" type="button" data-us-batal="' + u.id + '" data-judul="' + esc(u.judul) + '">Batalkan usulan</button>' +
-    '<button class="btn primary" type="button" data-pj-kirim' + (tutupU ? ' disabled title="Periode revisi sedang ditutup"' : '') + '>Lanjut &amp; Kirim</button></div>';
-  else if (punyaSalah(['periksa', 'setujui']) && u.status === 'diajukan') aksi = kotakProses();
+    '<button class="btn primary" type="button" data-pj-kirim' + (tutupU ? ' disabled title="Periode revisi sedang ditutup"' : '') + '>Approve &amp; Kirim</button></div>';
+  else if (u.status === 'diajukan' && (kotakDispo(u) || kotakProses(u))) aksi = kotakDispo(u) + kotakProses(u);
   else if (punya('sakti') && (u.status === 'disetujui' || u.status === 'diinput_sakti'))
     aksi = '<div class="form"><label class="f" for="usNo">No. Revisi SAKTI<input type="text" id="usNo" value="' + esc(u.no_revisi) + '" placeholder="mis. 2026.307740.015"></label></div>' +
       '<div class="tools" style="margin-top:8px"><button class="btn primary" type="button" data-us-norev>' + (u.status === 'disetujui' ? 'Catat: sudah diinput ke SAKTI' : 'Perbarui No. Revisi') + '</button></div>' +
       (u.status === 'disetujui' && punya('setujui') ? kotakBatalSetuju() : '');
   else if (punya('setujui') && u.status === 'disetujui') aksi = kotakBatalSetuju();
-  else if (u.status === 'diajukan') aksi = '<p class="note">Usulan sedang diperiksa Admin perencanaan.</p>';
+  else if (u.status === 'diajukan') aksi = '<p class="note">Usulan sedang <b>' + esc(labelStatus(u)) + '</b>' + (u.tahap_sejak ? ' sejak ' + esc(String(u.tahap_sejak).slice(0, 16).replace('T', ' ')) : '') + '.</p>';
   if (punya('setujui') && u.status === 'diinput_sakti') aksi += kotakTolakDjpb();
   if (u.status === 'diinput_sakti') aksi += cocokRKK(d);
-  return '<div class="page-sec grid">' + kartu1 + kartu2 + kartu3 +
+  return '<div class="page-sec grid">' + kartu1 + kartu2 + kartu3 + lembarDispo(d) +
     '<div class="two eq">' + card('us-aksi', 'Tindakan', aksi ? '' : 'Tidak ada tindakan untuk Anda pada status ini.', aksi, '') + card('us-riwayat', 'Riwayat', '', logHtml(d), '') + '</div></div>' + ikat();
 }
 /* muat ulang setelah tindakan; isian yang belum disimpan tetap dipertahankan */
@@ -520,12 +741,12 @@ function bindPengajuan(pg, on){
   });
   on('[data-pj-kirim]', function(el){
     var id = U.id, f = U.form[id], judul = U.detail.u.judul;
-    tanya({ judul: 'Kirim ' + judul + '?', pesan: 'Isian, surat usulan, dan aturan revisi diperiksa lebih dulu. Bila lolos, usulan dikirim ke Admin perencanaan dan tidak dapat diubah sampai dikembalikan.', ya: 'Lanjut & Kirim' }).then(function(ya){
+    tanya({ judul: 'Approve & kirim ' + judul + '?', pesan: 'Pastikan surat usulan sudah ditandatangani Dekan. Isian, surat, dan aturan revisi diperiksa lebih dulu; bila valid, usulan masuk disposisi pimpinan dan tidak dapat diubah sampai dikembalikan.', ya: 'Approve & Kirim' }).then(function(ya){
       if (!ya) return; el.disabled = true;
       (f && f.kotor ? SB.simpanPengajuan(id, dataPj(f)).then(function(){ f.kotor = false; }) : Promise.resolve()).then(function(){ return SB.kirimUsulan(id); }).then(function(r){
         if (!r.ok){ U.kurang[id] = r.kurang || []; el.disabled = false; segarkanPj(); toast('Masih ada ' + U.kurang[id].length + ' hal yang perlu dilengkapi. Lihat daftarnya di bagian atas.', 'err', 'Belum dapat dikirim'); return; }
         delete U.kurang[id]; delete U.form[id]; segarkanPj(); window.scrollTo(0, 0);
-        toast(judul + ' dikirim ke Admin perencanaan' + (r.periksa && r.periksa.telaah && r.periksa.telaah.length ? ' dan akan ditelaah lebih dulu' : '') + '.', 'ok', 'Usulan dikirim');
+        toast(judul + ' dikirim. Posisi sekarang: ' + namaTahap(r.tahap) + '.', 'ok', 'Usulan dikirim');
       }).catch(function(e){ el.disabled = false; toast(errMsg(e), 'err', 'Gagal mengirim'); });
     });
   });
@@ -597,6 +818,7 @@ function unduhKonsep(btn){
 var PR = { list: undefined, units: null };
 function muatPeriode(){
   if (PR.list !== undefined) return; PR.list = null;
+  if (!KT.alur) SB.alurDisposisi().then(function(a){ KT.alur = a; if (HAL_USULAN.indexOf(S.page) >= 0) keepScroll(); }).catch(function(){});
   SB.periodeRevisi().then(function(l){ PR.list = l; if (HAL_USULAN.indexOf(S.page) >= 0) keepScroll(); })
     .catch(function(){ PR.list = []; if (HAL_USULAN.indexOf(S.page) >= 0) keepScroll(); });
 }
@@ -610,14 +832,17 @@ function infoPeriode(tahun, kat, unit){
   if (!PR.list) return null;
   var milik = PR.list.filter(function(p){ return p.tahun === tahun && untukUnit(p, kat, unit); });
   var b = milik.filter(function(p){ return stPeriode(p) === 'buka'; }).sort(function(a, c){ return a.selesai < c.selesai ? 1 : -1; })[0];
+  /* periode triwulan otomatis (tanggal 1–7 awal triwulan) */
+  var tw = periodeAktif(KT.alur ? KT.alur.triwulan : true, []);
+  if (!b && tw.buka && +tahun === new Date().getFullYear()) b = { nama: tw.nama, selesai: tw.sampai, catatan: '' };
   var j = milik.filter(function(p){ return stPeriode(p) === 'jadwal'; }).sort(function(a, c){ return a.mulai < c.mulai ? -1 : 1; })[0];
-  return { buka: !!b, p: b || null, next: j || null };
+  return { buka: !!b, p: b || null, next: j || null, nextTw: tw.next || '' };
 }
 function kotakPeriode(per, nama){
   if (bebasPeriode()) return '<p class="note pr-sa">' + (isSuperAdmin() ? 'Super admin' : 'Admin perencanaan') + ' dapat membentuk, mengedit, dan mengirim usulan kapan saja, di luar periode revisi.</p>';
   if (!per) return '';
   if (per.buka) return '<div class="status-box s-ok">Periode revisi dibuka: <b>' + esc(per.p.nama) + '</b>, sampai ' + esc(waktu(per.p.selesai)) + '.' + (per.p.catatan ? ' ' + esc(per.p.catatan) : '') + '</div>';
-  return '<div class="status-box us-telaah"><div>Periode revisi untuk <b>' + esc(nama || 'unit Anda') + '</b> sedang ditutup. Usulan baru dapat dibentuk, diubah, dan dikirim saat periode revisi dibuka Super admin' +
+  return '<div class="status-box us-telaah"><div>Periode revisi untuk <b>' + esc(nama || 'unit Anda') + '</b> sedang ditutup. Revisi dibuka setiap awal triwulan tanggal 1–7' + (per.nextTw ? ' (berikutnya: <b>' + esc(per.nextTw) + '</b>)' : '') + ', atau melalui periode khusus yang dibuka Super admin' +
     (per.next ? ': <b>' + esc(per.next.nama) + '</b>, mulai ' + esc(waktu(per.next.mulai)) + '.' : '.') + ' Usulan yang dikembalikan tetap dapat diperbaiki dan dikirim ulang.</div></div>';
 }
 function cakupanLabel(p){
@@ -629,8 +854,10 @@ function kartuPeriode(){
   muatPeriode();
   if (!PR.list) return card('us-periode', 'Periode revisi fakultas/unit', '', '<div class="loading">Memuat periode revisi…</div>', '');
   var buka = PR.list.filter(function(p){ return stPeriode(p) === 'buka'; });
-  var ring = buka.length ? '<div class="status-box s-ok"><div><b>Sedang dibuka:</b> ' + buka.map(function(p){ return esc(p.nama) + ' (' + esc(cakupanLabel(p)) + ', sampai ' + esc(waktu(p.selesai)) + ')'; }).join('; ') + '</div></div>' :
-    '<div class="status-box us-telaah">Revisi fakultas/unit sedang <b>ditutup</b>. Fakultas/unit tidak dapat membentuk atau mengirim usulan; Super admin tetap dapat merevisi kapan saja.</div>';
+  var tw = periodeAktif(KT.alur ? KT.alur.triwulan : true, []);
+  var ring = (tw.buka ? '<div class="status-box s-ok"><div><b>Periode triwulan dibuka otomatis:</b> ' + esc(tw.nama) + '</div></div>' : '') +
+    (buka.length ? '<div class="status-box s-ok"><div><b>Periode khusus dibuka:</b> ' + buka.map(function(p){ return esc(p.nama) + ' (' + esc(cakupanLabel(p)) + ', sampai ' + esc(waktu(p.selesai)) + ')'; }).join('; ') + '</div></div>' : '') +
+    (!tw.buka && !buka.length ? '<div class="status-box us-telaah">Revisi fakultas/unit sedang <b>ditutup</b>.' + (tw.next ? ' Periode triwulan berikutnya: <b>' + esc(tw.next) + '</b>.' : ' Periode triwulan otomatis dimatikan.') + ' Super admin dapat membuka periode khusus kapan saja dengan alasan kebijakan internal.</div>' : '');
   var tabel = !PR.list.length ? '<p class="note">Belum ada periode revisi.</p>' :
     '<div class="tbl"><table><thead><tr><th>Periode</th><th>TA</th><th>Mulai</th><th>Selesai</th><th>Cakupan</th><th>Status</th><th></th></tr></thead><tbody>' +
     PR.list.slice(0, 12).map(function(p){ var st = stPeriode(p), x = ST_PR[st];
@@ -639,33 +866,42 @@ function kartuPeriode(){
         '<button class="btn" type="button" data-pr-ubah="' + p.id + '">' + (st === 'buka' || st === 'jadwal' ? 'Ubah' : 'Buka kembali') + '</button>' +
         (st === 'buka' ? '<button class="btn danger" type="button" data-pr-tutup="' + p.id + '">Tutup sekarang</button>' : '') +
         (st === 'jadwal' ? '<button class="btn" type="button" data-pr-hapus="' + p.id + '">Hapus</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
-  return card('us-periode', 'Periode revisi fakultas/unit', 'Fakultas/unit hanya dapat membentuk, mengubah, dan mengirim usulan selama periode dibuka. Buka untuk revisi terjadwal (awal triwulan) atau di luar jadwal untuk unit tertentu.',
-    ring + tabel, '<button class="btn primary" type="button" data-pr-baru>Buka periode revisi</button>');
+  return card('us-periode', 'Periode revisi fakultas/unit', 'Periode normal: triwulan, tanggal 1–7 awal triwulan. Periode khusus: kapan saja karena kebijakan internal. Saat periode dibuka, <b>DIPA Usulan</b> seluruh satker langsung terbentuk.',
+    ring + '<h3 class="eyebrow" style="margin:14px 0 6px">Daftar periode</h3>' + tabel,
+    '<div class="tools"><button class="btn primary" type="button" data-pr-tw>Buka ' + esc(triwulanBerikut().nama) + '</button><button class="btn" type="button" data-pr-baru>Buka periode khusus</button></div>');
+}
+/* triwulan terdekat: yang sedang berjalan (tanggal 1–7) atau triwulan berikutnya */
+function triwulanBerikut(){
+  var k = new Date(), m = k.getMonth(), y = k.getFullYear(), q = m % 3 === 0 && k.getDate() <= 7 ? m / 3 : Math.floor(m / 3) + 1;
+  if (q > 3){ q = 0; y++; }
+  var R4 = ['I', 'II', 'III', 'IV'], B = ['Januari', 'April', 'Juli', 'Oktober'];
+  return { nama: 'Revisi Triwulan ' + R4[q] + ' TA ' + y, tahun: y, mulai: new Date(y, q * 3, 1, 0, 0), selesai: new Date(y, q * 3, 7, 23, 59), catatan: 'Revisi rutin triwulan ' + R4[q] + ' (1–7 ' + B[q] + ' ' + y + ').' };
 }
 function nilaiLokal(t){ var d = new Date(t), z = function(n){ return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes()); }
-function formPeriode(p){
+function formPeriode(p, tw){
   if (!PR.units){
     SB.paguUnitVersi().then(function(l){ var m = {}; PR.units = []; l.forEach(function(x){ var k = (x.kategori || '') + '|' + (x.unit || ''); if (!m[k]){ m[k] = 1; PR.units.push({ kategori: x.kategori || '', unit: x.unit || '' }); } });
-      PR.units.sort(function(a, b){ return (a.kategori + a.unit) < (b.kategori + b.unit) ? -1 : 1; }); formPeriode(p); }).catch(function(e){ toast(errMsg(e), 'err', 'Daftar unit gagal dimuat'); });
+      PR.units.sort(function(a, b){ return (a.kategori + a.unit) < (b.kategori + b.unit) ? -1 : 1; }); formPeriode(p, tw); }).catch(function(e){ toast(errMsg(e), 'err', 'Daftar unit gagal dimuat'); });
     return;
   }
-  var kini = new Date(), th = p ? p.tahun : kini.getFullYear(), tw = Math.floor(kini.getMonth() / 3) + 1;
-  var akhir = new Date(kini.getTime() + 14 * 864e5); akhir.setHours(23, 59, 0, 0);
+  var kini = new Date(), th = p ? p.tahun : tw ? tw.tahun : kini.getFullYear();
+  var akhir = tw ? tw.selesai : new Date(kini.getTime() + 14 * 864e5); if (!tw) akhir.setHours(23, 59, 0, 0);
+  if (tw) kini = tw.mulai;
   var cak = {}; (p && !p.semua ? p.cakupan : []).forEach(function(c){ cak[c.kategori + '|' + (c.unit || '')] = 1; });
   var kel = {}; PR.units.forEach(function(x){ (kel[x.kategori] = kel[x.kategori] || []).push(x); });
   var daftar = Object.keys(kel).map(function(k){ return '<fieldset class="pr-kel"><legend>' + esc(k || '—') + '</legend>' + kel[k].map(function(x){ var key = x.kategori + '|' + x.unit;
     return '<label class="chk"><input type="checkbox" data-pr-unit="' + esc(key) + '"' + (cak[key] ? ' checked' : '') + '><span>' + esc(x.unit || x.kategori) + '</span></label>'; }).join('') + '</fieldset>'; }).join('');
   var semua = !p || p.semua;
-  openModal('<div class="modal-hd"><div><span class="note">Periode revisi fakultas/unit</span><h3>' + (p ? 'Ubah periode' : 'Buka periode revisi') + '</h3></div><button type="button" class="icon" data-modal-close aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
+  openModal('<div class="modal-hd"><div><span class="note">Periode revisi fakultas/unit</span><h3>' + (p ? 'Ubah periode revisi' : tw ? 'Buka ' + esc(tw.nama) : 'Buka periode khusus') + '</h3></div><button type="button" class="icon" data-modal-close aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
     '<form id="prForm" class="rd-form pr-form" novalidate><div class="form">' +
-    '<label class="f pj-lebar" for="prNama">Nama periode<input type="text" id="prNama" maxlength="120" value="' + esc(p ? p.nama : 'Revisi Triwulan ' + ['I', 'II', 'III', 'IV'][tw - 1] + ' TA ' + th) + '" placeholder="mis. Revisi Triwulan II TA 2026 / Revisi mendesak FTIK"></label>' +
+    '<label class="f pj-lebar" for="prNama">Nama periode<input type="text" id="prNama" maxlength="120" value="' + esc(p ? p.nama : tw ? tw.nama : 'Revisi khusus TA ' + th) + '" placeholder="mis. Revisi Triwulan II TA 2026 / Revisi mendesak FTIK"></label>' +
     '<label class="f" for="prTahun">Tahun anggaran<input type="number" id="prTahun" min="2000" max="2100" value="' + th + '"></label>' +
     '<label class="f" for="prMulai">Mulai<input type="datetime-local" id="prMulai" value="' + nilaiLokal(p ? p.mulai : kini) + '"></label>' +
     '<label class="f" for="prSelesai">Selesai<input type="datetime-local" id="prSelesai" value="' + nilaiLokal(p && (stPeriode(p) === 'buka' || stPeriode(p) === 'jadwal') ? p.selesai : akhir) + '"></label></div>' +
     '<div class="pr-cak"><label class="chk"><input type="radio" name="prSemua" value="1"' + (semua ? ' checked' : '') + '><span>Semua fakultas &amp; unit (revisi terjadwal)</span></label>' +
     '<label class="chk"><input type="radio" name="prSemua" value="0"' + (semua ? '' : ' checked') + '><span>Fakultas/unit tertentu</span></label></div>' +
     '<div id="prDaftar" class="pr-daftar"' + (semua ? ' hidden' : '') + '>' + daftar + '</div>' +
-    '<label class="f" for="prCatatan">Catatan untuk fakultas/unit (opsional)<textarea id="prCatatan" rows="2" maxlength="1000" placeholder="mis. Revisi untuk efisiensi sesuai arahan KPA.">' + esc(p ? p.catatan : '') + '</textarea></label>' +
+    '<label class="f" for="prCatatan">Alasan dibuka (wajib, tampil di fakultas/unit)<textarea id="prCatatan" rows="2" maxlength="1000" placeholder="mis. Kebijakan internal: penyesuaian kegiatan wisuda.">' + esc(p ? p.catatan : tw ? tw.catatan : '') + '</textarea></label>' +
     '<div id="prMsg" class="status-box s-err" role="alert" hidden></div><div class="tools"><button type="submit" class="btn primary">' + (p ? 'Simpan' : 'Buka periode') + '</button><button type="button" class="btn" data-modal-close>Batal</button></div></form>');
   [].forEach.call(document.querySelectorAll('#modal [data-modal-close]'), function(x){ x.onclick = closeModal; });
   [].forEach.call(document.querySelectorAll('#modal [name=prSemua]'), function(r){ r.onchange = function(){ $('prDaftar').hidden = this.value === '1'; }; });
@@ -678,15 +914,17 @@ function formPeriode(p){
     if (!mulai || !selesai) return salah('Isi tanggal mulai dan selesai.');
     if (new Date(selesai) <= new Date(mulai)) return salah('Tanggal selesai harus sesudah tanggal mulai.');
     if (!sm && !pilih.length) return salah('Pilih minimal satu fakultas/unit.');
+    if ($('prCatatan').value.trim().length < 5) return salah('Tuliskan alasan dibukanya periode khusus.');
     var tombol = this.querySelector('[type=submit]'); tombol.disabled = true;
     SB.aturPeriode(p ? p.id : null, { nama: $('prNama').value, tahun: +$('prTahun').value, mulai: new Date(mulai).toISOString(), selesai: new Date(selesai).toISOString(), semua: sm, cakupan: pilih, catatan: $('prCatatan').value })
-      .then(function(){ closeModal(); PR.list = undefined; toast('Periode revisi disimpan.', 'ok', 'Periode revisi'); keepScroll(); })
+      .then(function(r){ closeModal(); PR.list = undefined; KT.data = null; U.list = null; toast(p ? 'Periode revisi disimpan.' : 'Periode dibuka. ' + (r && r.judul ? r.judul + ' terbentuk dari DIPA terakhir.' : ''), 'ok', 'Periode revisi'); refresh(); })
       .catch(function(x){ tombol.disabled = false; salah(errMsg(x)); });
   };
 }
 function bindPeriode(pg, on){
   var cari = function(id){ return (PR.list || []).filter(function(p){ return p.id === id; })[0]; };
   on('[data-pr-baru]', function(){ formPeriode(null); });
+  on('[data-pr-tw]', function(){ formPeriode(null, triwulanBerikut()); });
   on('[data-pr-ubah]', function(el){ formPeriode(cari(+el.getAttribute('data-pr-ubah'))); });
   on('[data-pr-tutup]', function(el){
     var p = cari(+el.getAttribute('data-pr-tutup'));
@@ -697,11 +935,28 @@ function bindPeriode(pg, on){
   on('[data-pr-hapus]', function(el){
     var p = cari(+el.getAttribute('data-pr-hapus'));
     tanya({ judul: 'Hapus ' + p.nama + '?', pesan: 'Periode yang belum dimulai ini dihapus dari jadwal.', ya: 'Hapus', bahaya: true }).then(function(ya){
-      if (!ya) return; SB.hapusPeriode(p.id).then(function(){ PR.list = undefined; toast('Periode dihapus.', 'ok', 'Periode revisi'); keepScroll(); }).catch(function(e){ toast(errMsg(e), 'err', 'Gagal menghapus'); });
+      if (!ya) return; SB.hapusPeriodeRevisi(p.id).then(function(){ PR.list = undefined; toast('Periode dihapus.', 'ok', 'Periode revisi'); keepScroll(); }).catch(function(e){ toast(errMsg(e), 'err', 'Gagal menghapus'); });
     });
   });
 }
 export function renderKelolaUsulan(){ return renderUsulan(); }
+function bindPantau(pg, on){
+  on('[data-pt-tab]', function(el){ KT.tab = el.getAttribute('data-pt-tab'); U.view = 'daftar'; U.id = null; refresh(); window.scrollTo(0, 0); });
+  on('[data-pt-saring]', function(el){ KT.saring = el.getAttribute('data-pt-saring'); keepScroll(); });
+  on('[data-pt-muat]', function(){ KT.data = null; U.list = null; refresh(); });
+  [].forEach.call(pg.querySelectorAll('[data-pt-aturan]'), function(el){ el.onchange = function(){
+    var kode = el.getAttribute('data-pt-aturan'), t = el.value; el.disabled = true;
+    SB.aturAturan(kode, t).then(function(){ KT.aturan = null; toast('Aturan diperbarui. Berlaku untuk usulan yang dikirim setelah ini.', 'ok', 'Aturan revisi'); keepScroll(); })
+      .catch(function(e){ el.disabled = false; toast(errMsg(e), 'err', 'Gagal menyimpan aturan'); });
+  }; });
+  on('[data-pt-simpan-alur]', function(el){
+    var pilih = [].filter.call(pg.querySelectorAll('[data-pt-alur]'), function(x){ return x.checked; }).map(function(x){ return x.getAttribute('data-pt-alur'); });
+    el.disabled = true;
+    SB.aturPengaturan('ALUR_DISPOSISI', pilih.join(','))
+      .then(function(){ return SB.alurDisposisi(); }).then(function(a){ KT.alur = a; toast('Alur disposisi disimpan. Berlaku untuk usulan yang dikirim atau diteruskan setelah ini.', 'ok', 'Pengaturan alur'); keepScroll(); })
+      .catch(function(e){ el.disabled = false; toast(errMsg(e), 'err', 'Gagal menyimpan'); });
+  });
+}
 /* dipanggil setelah salinan disimpan di Belanja Redesain: daftar, status histori & monitoring dimuat ulang */
 export function lupakanUsulan(){ PR.list = undefined; U.list = null; U.detail = null; HS.v = null; MO.data = null; }
 
@@ -765,7 +1020,7 @@ function renderHistori(){
     (aktif.dibuat_email === sess().email || isSuperAdmin() ? '<button class="btn danger" type="button" data-us-batal="' + aktif.id + '" data-judul="' + esc(aktif.judul) + '">Batalkan usulan</button>' : '') + '</div></div></div>';
   else if (aktif.status === 'diinput_sakti') ket = '<div class="status-box us-telaah"><div><b>' + esc(aktif.judul) + '</b> sudah diinput ke SAKTI' + (aktif.no_revisi ? ' (No. Revisi ' + esc(aktif.no_revisi) + ')' : '') + '. Usulan revisi berikutnya dibentuk dari DIPA hasil revisi itu: unggah <b>RKK DIPA – Revisi ke ' + noBaru + '</b> di Kelola Data lebih dulu.' +
     '<div class="tools" style="margin-top:10px"><button class="btn" type="button" data-us-buka="' + aktif.id + '">Lihat usulan</button></div></div></div>';
-  else ket = '<div class="status-box us-telaah"><div><b>' + esc(aktif.judul) + '</b> sedang diproses Admin perencanaan (' + (ST[aktif.status] || [0, aktif.status])[1] + '). Usulan baru dapat dibentuk setelah usulan itu diinput ke SAKTI dan RKK hasil revisinya diunggah.' +
+  else ket = '<div class="status-box us-telaah"><div><b>' + esc(aktif.judul) + '</b> sedang diproses (' + esc(labelStatus(aktif) || (ST[aktif.status] || [0, aktif.status])[1]) + '). Usulan baru dapat dibentuk setelah usulan itu diinput ke SAKTI dan RKK hasil revisinya diunggah.' +
     '<div class="tools" style="margin-top:10px"><button class="btn" type="button" data-us-buka="' + aktif.id + '">Lihat usulan</button></div></div></div>';
   return '<div class="page-sec grid">' + card('us-hist', judulKartu, 'Bentuk usulan revisi dari DIPA terakhir, seperti menu Memilih Status History di SAKTI.', info + kotakPeriode(per, un.nama) + form + ket, '') + '</div>' + ikat();
 }
@@ -789,7 +1044,7 @@ function batalHistori(id, judul){
 
 /* ================= tahap 8: Monitoring Submit & Approve ================= */
 var MO = { data: null, unit: '', tahun: 0, memuat: false, err: null };
-function pemilik(st){ return st === 'draf' || st === 'dikembalikan' ? 'Unit' : st === 'diajukan' || st === 'disetujui' ? 'Admin perencanaan' : st === 'ditolak' ? '—' : 'SAKTI'; }
+function pemilik(u){ var st = u.status; return st === 'draf' || st === 'dikembalikan' ? 'Unit' : st === 'diajukan' ? namaTahap(u.tahap || 'PERIKSA') : st === 'disetujui' ? 'Super admin' : st === 'ditolak' ? '—' : 'SAKTI'; }
 function muatMonitor(){
   if (MO.memuat) return; MO.memuat = true; MO.err = null;
   Promise.all([SB.anggaranVersi(), SB.paguUnitVersi(), SB.usulanDaftar()]).then(function(r){
@@ -816,7 +1071,7 @@ export function renderMonitor(){
   var baris = vTh.map(function(v){ return { t: v.posisi, h: labelVersi(v), asal: v.revisi_ke ? 'DIPA – Revisi ke ' + (v.revisi_ke - 1) : '', o: 'SAKTI', pagu: paguV[v.id] || 0, st: '<span class="pill st-good"><i></i>DIPA</span>', id: null }; });
   U.list.filter(function(u){ return u.tahun === MO.tahun && kunciUnit(u.kategori, u.unit) === MO.unit; }).forEach(function(u){
     baris.push({ t: String(u.diubah_pada || u.dibuat_pada || '').slice(0, 10), w: String(u.diubah_pada || '').slice(11, 16), h: u.judul, asal: u.revisi_ke ? 'DIPA – Revisi ke ' + (u.revisi_ke - 1) : '',
-      o: pemilik(u.status), pagu: u.histori ? u.pagu_usulan : null, st: pillSt(u.status) + (u.perlu_telaah ? ' <span class="pill st-warn ag-bl"><i></i>Perlu telaah</span>' : '') + (u.no_revisi ? '<br><span class="note">No. Revisi ' + esc(u.no_revisi) + '</span>' : ''), id: u.id });
+      o: pemilik(u), pagu: u.histori ? u.pagu_usulan : null, st: pillU(u) + (u.perlu_telaah ? ' <span class="pill st-warn ag-bl"><i></i>Perlu telaah</span>' : '') + (u.no_revisi ? '<br><span class="note">No. Revisi ' + esc(u.no_revisi) + '</span>' : ''), id: u.id });
   });
   baris.sort(function(a, b){ return a.t < b.t ? 1 : a.t > b.t ? -1 : (a.id ? -1 : 1); });
   var saring = '<div class="form noprint us-saring">' +

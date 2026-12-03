@@ -1,12 +1,12 @@
 /* js/pages/kelola.js — Kelola Data & Kelola Pengguna (admin) */
-import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612012257';
-import { S, FAK_ORDER, DB, BOOT, sess, HAK, HAK_AWAL, NAMA_PERAN } from '../state.js?v=202612012257';
-import { card, openModal } from '../ui-components.js?v=202612012257';
-import { SB } from '../api.js?v=202612012257';
-import { refresh } from '../nav.js?v=202612012257';
-import { reboot, loadData } from '../main.js?v=202612012257';
-import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612012257';
-import { lupakanAnggaran } from './anggaran.js?v=202612012257';
+import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612031046';
+import { S, FAK_ORDER, DB, BOOT, sess, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612031046';
+import { card, openModal } from '../ui-components.js?v=202612031046';
+import { SB } from '../api.js?v=202612031046';
+import { refresh } from '../nav.js?v=202612031046';
+import { reboot, loadData } from '../main.js?v=202612031046';
+import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612031046';
+import { lupakanAnggaran } from './anggaran.js?v=202612031046';
 
 /* ================= data admin bersama (dipakai Kelola Data & Kelola Pengguna) ================= */
 function ensureAdmin(){
@@ -197,15 +197,16 @@ function bacaDanUnggah(f, jenis, tg, tahun, revisi){
 export function renderKelolaUser(){
   var A=ensureAdmin(); if (!A) return '<div class="loading">Memuat data admin…</div>';
   var units={Fakultas:{},Rektorat:{}}; A.rules.forEach(function(r){ if(r[4]) (units[r[4]]=units[r[4]]||{})[r[5]]=1; });
-  var peranName=NAMA_PERAN, HAK_PENDEK={usulan:'Usulan',satker:'Seluruh satker',periksa:'Periksa',setujui:'Setujui',sakti:'SAKTI',periode:'Periode',blokir:'Blokir',unggah:'Kelola Data',berita:'Berita'};
+  var peranName=NAMA_PERAN, HAK_PENDEK={usulan:'Usulan',satker:'Seluruh satker',periksa:'Periksa usulan',setujui:'Setujui',sakti:'SAKTI',periode:'Periode',blokir:'Blokir',unggah:'Kelola Data',berita:'Berita'};
   var cakupanUser=function(u){ var p=String(u[1]).toUpperCase(), hak=u[8]||[];
     if (p==='UNIT') return u[2]?esc(u[2])+(u[3]?' › '+esc(u[3]):' (semua)'):'—';
     if (p==='SUPERADMIN') return 'Seluruh satker';
     if (hak.indexOf('satker')>=0) return 'Seluruh satker<br><span class="note">usulan: semua unit</span>';
-    if (hak.indexOf('usulan')>=0) return 'Seluruh satker<br><span class="note">usulan: '+(u[2]?esc(u[2])+(u[3]?' › '+esc(u[3]):' (semua)'):'semua unit')+'</span>';
+    if (hak.indexOf('usulan')>=0||hak.indexOf('periksa')>=0) return 'Seluruh satker<br><span class="note">'+(hak.indexOf('usulan')>=0?'usulan':'periksa')+': '+(u[2]?esc(u[2])+(u[3]?' › '+esc(u[3]):' (semua)'):'semua unit')+'</span>';
     return 'Seluruh satker <span class="note">(baca)</span>'; };
   var hakUser=function(u){ var p=String(u[1]).toUpperCase(), hak=u[8]||[];
-    if (p==='SUPERADMIN') return '<br><span class="note">Semua hak</span>';
+    if (u[9]) return '<br><span class="pill st-info ag-bl"><i></i>Disposisi: '+esc(namaTahap(u[9]))+'</span>'+(p==='PERENCANAAN'&&hak.length?'<br><span class="note">'+hak.map(function(h){ return HAK_PENDEK[h]||h; }).join(' · ')+'</span>':'');
+    if (p==='SUPERADMIN') return '<br><span class="note">Semua hak · persetujuan usulan</span>';
     if (p!=='PERENCANAAN'&&p!=='ADMIN') return p==='PIMPINAN'?'<br><span class="note">Baca saja</span>':'';
     return '<br><span class="note">'+(hak.length?hak.map(function(h){ return HAK_PENDEK[h]||h; }).join(' · '):'Baca saja')+'</span>'; };
   var emailSaya=sess().email;
@@ -220,11 +221,12 @@ export function renderKelolaUser(){
     '<label class="f" for="uPassword" id="uPasswordWrap"><span id="uPwLabel">Kata sandi awal</span><span class="pw-wrap"><input type="password" id="uPassword" placeholder="Minimal 8 karakter" autocomplete="new-password">'+
       '<button type="button" class="icon pw-eye" id="uPwEye" aria-label="Tampilkan kata sandi" aria-pressed="false" title="Tampilkan kata sandi">'+IC_EYE+'</button></span></label>'+
     '<label class="f" for="uPeran">Peran<select id="uPeran"><option value="UNIT">Admin fakultas/unit</option><option value="PERENCANAAN">Admin perencanaan</option><option value="ADMIN">Admin keuangan</option><option value="PIMPINAN">Pimpinan</option></select></label>'+
+    '<label class="f" for="uJab" id="uJabWrap">Jabatan disposisi<select id="uJab"><option value="">— tidak ikut disposisi —</option>'+JABATAN.map(function(j){ return '<option value="'+j[0]+'">'+esc(j[1])+'</option>'; }).join('')+'</select></label>'+
     '<label class="f" for="uKat"><span id="uKatLbl">Kategori</span><select id="uKat"><option value="" id="uKatSemua">Semua unit</option><option value="Fakultas">Fakultas</option><option value="Rektorat">Rektorat</option></select></label>'+
     '<label class="f" for="uUnit">Unit<select id="uUnit"></select></label>'+
     '<fieldset class="u-hak" id="uHakWrap" style="grid-column:1/-1"><legend>Hak akses <span class="note">— tanpa centang = baca saja</span></legend>'+
       HAK.map(function(h){ return '<label class="u-hak-i"><input type="checkbox" data-hak="'+h[0]+'"> '+esc(h[1])+'</label>'; }).join('')+
-      '<p class="note" style="margin:6px 0 0">Cakupan usulan (Kategori/Unit di atas) berlaku untuk hak <b>Membuat &amp; mengedit usulan revisi</b>. Hak <b>Usulan seluruh satker</b> mencakup semua unit. Kelola Pengguna tetap khusus Super admin.</p></fieldset>'+
+      '<p class="note" style="margin:6px 0 0">Cakupan (Kategori/Unit di atas) berlaku untuk hak <b>Membuat usulan</b> dan <b>Memeriksa usulan fakultas</b>: operator hanya menerima usulan dari unit dalam cakupannya (kosong = semua unit). Persetujuan usulan hanya oleh Super admin.</p></fieldset>'+
     '<label class="f" for="uKet">Keterangan<input type="text" id="uKet" placeholder="Jabatan / catatan"></label>'+
     '<p class="note" style="grid-column:1/-1;margin:0" id="uPwNote">Saat mengubah pengguna (tombol <b>Ubah</b>), isi kolom kata sandi hanya bila ingin menggantinya — kosongkan untuk mempertahankan kata sandi lama. Sampaikan kata sandi baru langsung kepada pengguna.</p>'+
     '<div class="tools"><button class="btn primary" type="button" id="btnSaveUser">Buat pengguna baru</button><button class="btn" type="button" id="btnClearUser">Kosongkan</button></div></div><div id="userMsg" class="note" style="margin-top:8px"></div>';
@@ -245,8 +247,9 @@ function bindKelolaUser(units){
   /* UNIT: kategori/unit = cakupan data; Admin perencanaan/keuangan: hak + cakupan usulan; Pimpinan: baca saja */
   var peranChange=function(){
     var p=$('uPeran').value, unit=p==='UNIT', staf=p==='PERENCANAAN'||p==='ADMIN', hak=hakCentang();
-    var cakUsulan=staf && hak.indexOf('usulan')>=0 && hak.indexOf('satker')<0;
+    var cakUsulan=staf && (hak.indexOf('usulan')>=0||hak.indexOf('periksa')>=0) && hak.indexOf('satker')<0;
     $('uHakWrap').hidden=!staf;
+    $('uJabWrap').hidden=!(p==='PIMPINAN'||p==='PERENCANAAN'); if ($('uJabWrap').hidden) $('uJab').value='';
     $('uKatSemua').hidden=unit; $('uKatSemua').disabled=unit;
     if (unit && !$('uKat').value){ $('uKat').value='Fakultas'; fillUnits(''); }
     $('uKatLbl').textContent=unit?'Kategori':'Cakupan usulan';
@@ -274,12 +277,12 @@ function bindKelolaUser(units){
     $('uPassword').placeholder=edit?'Kosongkan bila tidak diganti':'Minimal 8 karakter';
     $('btnSaveUser').textContent=edit?'Simpan perubahan':'Buat pengguna baru';
   };
-  var clear=function(){ $('uRow').value=''; $('uEmail').value=''; $('uPassword').value=''; $('uKet').value=''; $('uPeran').value='UNIT'; $('uKat').value='Fakultas'; aturHak([]); fillUnits(''); peranChange(); mode(); $('uFormTitle').textContent='Tambah pengguna'; };
+  var clear=function(){ $('uRow').value=''; $('uEmail').value=''; $('uPassword').value=''; $('uKet').value=''; $('uJab').value=''; $('uPeran').value='UNIT'; $('uKat').value='Fakultas'; aturHak([]); fillUnits(''); peranChange(); mode(); $('uFormTitle').textContent='Tambah pengguna'; };
   $('btnClearUser').onclick=clear;
   mode();
   [].forEach.call(document.querySelectorAll('[data-edit]'),function(b){ b.onclick=function(){
     var u=S.admin.users.filter(function(x){return String(x[6])===b.dataset.edit;})[0]; if(!u) return;
-    $('uRow').value=u[6]; $('uEmail').value=u[0]; $('uPeran').value=String(u[1]).toUpperCase(); $('uKat').value=u[2]||(String(u[1]).toUpperCase()==='UNIT'?'Fakultas':''); fillUnits(u[3]); $('uKet').value=u[5]; aturHak(u[8]||[]); peranChange(); mode();
+    $('uRow').value=u[6]; $('uEmail').value=u[0]; $('uPeran').value=String(u[1]).toUpperCase(); $('uKat').value=u[2]||(String(u[1]).toUpperCase()==='UNIT'?'Fakultas':''); fillUnits(u[3]); $('uKet').value=u[5]; $('uJab').value=u[9]||''; aturHak(u[8]||[]); peranChange(); mode();
     $('uFormTitle').textContent='Ubah pengguna '+u[0];
   }; });
   [].forEach.call(document.querySelectorAll('[data-act]'),function(b){ b.onclick=function(){
@@ -296,7 +299,7 @@ function bindKelolaUser(units){
     if (edit){
       var id=$('uRow').value, sandiBaru=$('uPasswordWrap').hidden?'':$('uPassword').value;
       if (sandiBaru && sandiBaru.length<8){ gagal(new Error('Kata sandi baru minimal 8 karakter, atau kosongkan bila tidak diganti.')); return; }
-      SB.simpanPengguna(id,$('uPeran').value,kat(),$('uUnit').value,$('uKet').value,hakSimpan()).then(function(r){
+      SB.simpanPengguna(id,$('uPeran').value,kat(),$('uUnit').value,$('uKet').value,hakSimpan(),$('uJab').value).then(function(r){
         if (!sandiBaru) return r;
         $('userMsg').textContent='Mengganti kata sandi…';
         return SB.aturSandi(id,sandiBaru).then(function(){ return { ok:true, pesan:'Pengguna disimpan dan kata sandinya diganti.' }; });
@@ -306,7 +309,7 @@ function bindKelolaUser(units){
     var email=$('uEmail').value.trim(), pass=$('uPassword').value;
     if (!email){ gagal(new Error('Isi email pengguna.')); return; }
     if (pass.length<8){ gagal(new Error('Kata sandi minimal 8 karakter.')); return; }
-    SB.buatPengguna(email,pass,$('uPeran').value,kat(),$('uUnit').value,$('uKet').value,hakSimpan()).then(function(r){ clear(); selesai(r); }).catch(gagal);
+    SB.buatPengguna(email,pass,$('uPeran').value,kat(),$('uUnit').value,$('uKet').value,hakSimpan(),$('uJab').value).then(function(r){ clear(); selesai(r); }).catch(gagal);
   };
 }
 function loginWay(u){
