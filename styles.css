@@ -1628,3 +1628,12 @@ button.btn.rd-perlu-simpan::before{content:'●';color:#f2b632;margin-right:2px;
 .pt-dipa{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);border-left:4px solid var(--accent);background:var(--glass-strong);font-size:13px;margin-bottom:12px}
 .pt-dipa .pt-dipa-t{flex:1 1 260px;min-width:0}
 .pt-dipa.kosong{border-left-color:var(--warn)}
+/* Kelola Fitur & Akses */
+.ft-tbl th.ft-grp{text-align:center}
+.ft-tbl .ft-c{text-align:center;width:1%;white-space:nowrap}
+.ft-tbl th.ft-kunci,.ft-tbl td.ft-kunci{background:color-mix(in srgb, var(--warn) 8%, transparent)}
+.ft-tbl tr.ft-g td{font-weight:700;color:var(--ink2);background:var(--grid-head, var(--glass-strong));font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.ft-tbl tr.ft-terkunci td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
+.ft-tbl .ft-cat{width:100%;min-width:220px}
+.ft-tools{margin-top:12px;justify-content:flex-end}
+.kunci-banner{margin:0 0 12px}

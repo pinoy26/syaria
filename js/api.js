@@ -1,6 +1,6 @@
 /* js/api.js — Lapisan Supabase: autentikasi, baca data, unggah, kelola pengguna */
-import { BOOT } from './state.js?v=202612031108';
-import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612031108';
+import { BOOT } from './state.js?v=202612031220';
+import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612031220';
 
 export var SBC = null; // klien supabase
 export var SB = {};
@@ -40,7 +40,8 @@ SB.boot = function(){
       SBC.from('pengguna_cakupan').select('kategori,unit').eq('user_id', user.id),
       SBC.from('pengaturan').select('kunci,nilai'),
       SBC.from('ref_akun').select('kode,nama'),
-      SBC.from('periode').select('*').order('periode')
+      SBC.from('periode').select('*').order('periode'),
+      SBC.from('modul_akses').select('*')   /* Kelola Fitur & Akses; belum ada tabelnya = aturan bawaan */
     ]).then(function(r){
       var p = r[0].data, cak = r[1].data || [], set = {}, akun = {};
       (r[2].data || []).forEach(function(x){ set[x.kunci] = x.nilai; });
@@ -56,6 +57,7 @@ SB.boot = function(){
       if (sess.all){ sess.cakUsulan = sess.scopes; sess.scopes = []; }
       if (aktif && !sess.all && !sess.scopes.length) { sess.allowed = false; sess.tanpaCakupan = true; }
       return {
+        modul: (function(){ var m = {}; ((r[5] && !r[5].error && r[5].data) || []).forEach(function(x){ m[x.modul] = x; }); return m; })(),
         session: sess, satker: set.NAMA_SATKER || '', kode: set.KODE_SATKER || '', akunNames: akun,
         periods: (r[4].data || []).map(function(x){
           return { periode: x.periode, label: x.label, diunggah: (x.diunggah_pada || '').replace('T', ' ').slice(0, 16),
@@ -331,6 +333,8 @@ SB.disposisiUsulan = function(id, aksi, catatan, izin){ return rpc('disposisi_us
 SB.alurDisposisi = function(){ return rpc('alur_disposisi', {}); };
 SB.aturanRevisi = function(){ return SBC.from('aturan_revisi').select('*').order('urutan').then(function(r){ if (r.error) throw r.error; return r.data || []; }); };
 SB.aturAturan = function(kode, tingkat){ return rpc('atur_aturan_revisi', { p_kode: kode, p_tingkat: tingkat }); };
+SB.simpanModulAkses = function(rows){ return rpc('simpan_modul_akses', { p_rows: rows }); };
+SB.modulAkses = function(){ return SBC.from('modul_akses').select('*').then(function(r){ if (r.error) throw r.error; return r.data || []; }); };
 SB.statusDipaUsulan = function(tahun){ return rpc('status_dipa_usulan', { p_tahun: tahun }); };
 SB.kunciDipaUsulan = function(id){ return rpc('kunci_dipa_usulan', { p_id: id }); };
 SB.bukaKunciDipaUsulan = function(id, catatan){ return rpc('buka_kunci_dipa_usulan', { p_id: id, p_catatan: catatan || '' }); };
