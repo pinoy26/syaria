@@ -1,8 +1,8 @@
 /* js/berita.js — Berita & Pengumuman: tampilan bersama (halaman login, lonceng dasbor, halaman baca berita) */
-import { $, esc, tgl, toast, errMsg } from './utils.js?v=202612031046';
-import { SB } from './api.js?v=202612031046';
-import { sess, antreanSaya, TAHAP_DISPO } from './state.js?v=202612031046';
-import { openModal, closeModal } from './ui-components.js?v=202612031046';
+import { $, esc, tgl, toast, errMsg } from './utils.js?v=202612031053';
+import { SB } from './api.js?v=202612031053';
+import { sess, antreanSaya, TAHAP_DISPO, namaTahap } from './state.js?v=202612031053';
+import { openModal, closeModal } from './ui-components.js?v=202612031053';
 
 export var JENIS = { info: ['st-info', 'Info'], penting: ['st-crit', 'Penting'], tenggat: ['st-warn', 'Tenggat'] };
 export var IC_BERITA = '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>';
@@ -216,7 +216,7 @@ function bukaDaftar(items, judul, opsi){
                   : (opsi.usulan && opsi.usulan.length ? '' : '<div class="empty">Belum ada berita.</div>')) +
     (adaBaru ? '<div class="tools nw-ft"><button type="button" class="btn" id="nwSemuaBaca">Tandai semua sudah dibaca</button></div>' : ''));
   [].forEach.call($('modal').querySelectorAll('[data-usulan]'), function(el){ el.onclick = function(){
-    var k = el.getAttribute('data-kunci'); if (k){ var p = k.split(':'); tandaiUsulanDilihat(+p[0], p[1]); }
+    var k = el.getAttribute('data-kunci'); if (k){ var p = k.split(':'); tandaiUsulanDilihat(+p[0], p[1], p[2]); }
     closeModal(); document.dispatchEvent(new CustomEvent('buka-usulan', { detail: +el.getAttribute('data-usulan') }));
   }; });
   bindItems($('modal'), items, function(b){
@@ -276,11 +276,20 @@ function notifUsulan(){
     return { id: u.id, teks: 'Usulan #' + u.id + ' dari ' + (u.lintas_unit ? 'lintas unit' : (u.unit || u.kategori || 'seluruh satker')) + (TAHAP_DISPO.indexOf(t) >= 0 ? ' menunggu disposisi Anda' : t === 'VERIF' ? ' terverifikasi, menunggu persetujuan' : ' menunggu pemeriksaan'), judul: u.judul, telaah: u.perlu_telaah, kunci: null }; });
   if (s.role === 'SUPERADMIN') return antre;
   var dilihat = ambilSet(K_USULAN);
-  return antre.concat(USULAN.list.filter(function(u){ return u.dibuat_email === s.email && TEKS_ST[u.status] && dilihat.indexOf(u.id + ':' + u.status) < 0; }).map(function(u){
-    return { id: u.id, teks: 'Usulan #' + u.id + ' ' + TEKS_ST[u.status], judul: u.judul, telaah: false, kunci: u.id + ':' + u.status }; }));
+  return antre.concat(USULAN.list.filter(function(u){ var t = teksPemilik(u); return u.dibuat_email === s.email && t && dilihat.indexOf(kunciNotif(u.id, u.status, u.tahap)) < 0; }).map(function(u){
+    return { id: u.id, teks: 'Usulan #' + u.id + ' ' + teksPemilik(u), judul: u.judul, telaah: false, kunci: kunciNotif(u.id, u.status, u.tahap) }; }));
 }
-export function tandaiUsulanDilihat(id, status){
-  var a = ambilSet(K_USULAN), k = id + ':' + status;
+/* notifikasi pengusul: perubahan status, termasuk perpindahan meja selama disposisi/pemeriksaan
+   (posisi pertama setelah dikirim tidak diberitahukan karena dikirim sendiri) */
+function kunciNotif(id, status, tahap){ return id + ':' + status + (status === 'diajukan' ? ':' + (tahap || 'PERIKSA') : ''); }
+function teksPemilik(u){
+  if (u.status !== 'diajukan') return u.gabungan_id && u.status === 'disetujui' ? 'tergabung dalam DIPA Usulan' : TEKS_ST[u.status] || '';
+  if (u.tahap_sejak && u.diajukan_pada && Math.abs(Date.parse(u.tahap_sejak) - Date.parse(u.diajukan_pada)) < 60000) return '';
+  var t = u.tahap || 'PERIKSA';
+  return TAHAP_DISPO.indexOf(t) >= 0 ? 'diteruskan ke ' + namaTahap(t) : t === 'VERIF' ? 'terverifikasi, menunggu persetujuan Super admin' : 'masuk tahap pemeriksaan';
+}
+export function tandaiUsulanDilihat(id, status, tahap){
+  var a = ambilSet(K_USULAN), k = kunciNotif(id, status, tahap);
   if (a.indexOf(k) < 0){ a.push(k); simpanSet(K_USULAN, a); tampilBel(); document.dispatchEvent(new Event('notif-usulan')); }
 }
 /* angka di menu: Admin perencanaan = menunggu persetujuan; pengusul = usulannya yang dikembalikan */

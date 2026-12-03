@@ -1,6 +1,6 @@
 /* js/api.js — Lapisan Supabase: autentikasi, baca data, unggah, kelola pengguna */
-import { BOOT } from './state.js?v=202612031046';
-import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612031046';
+import { BOOT } from './state.js?v=202612031053';
+import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612031053';
 
 export var SBC = null; // klien supabase
 export var SB = {};
@@ -331,6 +331,7 @@ SB.disposisiUsulan = function(id, aksi, catatan, izin){ return rpc('disposisi_us
 SB.alurDisposisi = function(){ return rpc('alur_disposisi', {}); };
 SB.aturanRevisi = function(){ return SBC.from('aturan_revisi').select('*').order('urutan').then(function(r){ if (r.error) throw r.error; return r.data || []; }); };
 SB.aturAturan = function(kode, tingkat){ return rpc('atur_aturan_revisi', { p_kode: kode, p_tingkat: tingkat }); };
+SB.statusDipaUsulan = function(tahun){ return rpc('status_dipa_usulan', { p_tahun: tahun }); };
 SB.kunciDipaUsulan = function(id){ return rpc('kunci_dipa_usulan', { p_id: id }); };
 SB.bukaKunciDipaUsulan = function(id, catatan){ return rpc('buka_kunci_dipa_usulan', { p_id: id, p_catatan: catatan || '' }); };
 SB.aturPengaturan = function(kunci, nilai){ return SBC.from('pengaturan').update({ nilai: nilai }).eq('kunci', kunci).then(function(r){ if (r.error) throw r.error; return true; }); };

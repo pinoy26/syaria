@@ -2,15 +2,15 @@
    Daftar usulan, editor (pemeriksaan langsung di browser), detail + tindakan per peran,
    Matriks Usulan Revisi (PDF/Excel) dan pencocokan dengan RKK baru setelah diinput ke SAKTI.
    Aturan yang sama diperiksa ulang di database saat disimpan/diajukan/disetujui. */
-import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612031046';
-import { S, DB, ALL, BOOT, FAK_ORDER, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan, TAHAP_DISPO, namaTahap, labelStatus, antreanSaya, bolehVerifikasi } from '../state.js?v=202612031046';
-import { htmlProgres, htmlAntrean, periodeAktif } from './pantau.js?v=202612031046';
-import { card, openModal, closeModal } from '../ui-components.js?v=202612031046';
-import { SB } from '../api.js?v=202612031046';
-import { refresh, keepScroll, daftarSub } from '../nav.js?v=202612031046';
-import { kunciItem } from './anggaran.js?v=202612031046';
-import { muatPdfLib } from './laporan.js?v=202612031046';
-import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202612031046';
+import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612031053';
+import { S, DB, ALL, BOOT, FAK_ORDER, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan, TAHAP_DISPO, namaTahap, labelStatus, antreanSaya, bolehVerifikasi } from '../state.js?v=202612031053';
+import { htmlProgres, htmlAntrean, periodeAktif } from './pantau.js?v=202612031053';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612031053';
+import { SB } from '../api.js?v=202612031053';
+import { refresh, keepScroll, daftarSub } from '../nav.js?v=202612031053';
+import { kunciItem } from './anggaran.js?v=202612031053';
+import { muatPdfLib } from './laporan.js?v=202612031053';
+import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202612031053';
 
 /* dipakai di dua menu: Monev Anggaran → Usulan Revisi (pengusul) dan Admin → Kelola Usulan Revisi (Admin perencanaan) */
 export var HAL_USULAN = ['anggaran-usulan', 'kelola-usulan'];
@@ -309,7 +309,7 @@ function renderDetail(){
   if (!U.detail || U.detail.u.id !== U.id){ muatDetail(U.id); return '<div class="loading">Memuat usulan…</div>'; }
   if (U.detail.u.histori) return renderPengajuanForm();
   var d = U.detail, u = d.u, saya = sess(), pemilik = u.dibuat_email === saya.email, adminP = bisaKelola();
-  if (pemilik) tandaiUsulanDilihat(u.id, u.status);
+  if (pemilik) tandaiUsulanDilihat(u.id, u.status, u.tahap);
   var h = u.hasil_periksa || null, sel = d.baris.reduce(function(a, b){ return a + (b.m_jumlah - b.s_jumlah); }, 0);
   var info = '<div class="us-info"><div><span class="note">Status</span>' + pillSt(u.status) + (u.perlu_telaah ? ' <span class="pill st-warn ag-bl"><i></i>Perlu telaah</span>' : '') + '</div>' +
     '<div><span class="note">Unit</span><b>' + esc(namaUnit(u)) + '</b></div><div><span class="note">TA</span><b>' + u.tahun + '</b></div>' +
@@ -666,7 +666,7 @@ function lampiranHtml(u, jenis, judul, ket, accept, bisa, wajib){
 function renderPengajuanForm(){
   if (U.detail.u.gabungan) return renderGabungan(U.detail);
   var d = U.detail, u = d.u, adminP = bisaKelola(), pemilikU = u.dibuat_email === sess().email, bisa = bisaUbahPj(u), f = formPj(u), wajib = wajibSurat(u);
-  if (pemilikU) tandaiUsulanDilihat(u.id, u.status);
+  if (pemilikU) tandaiUsulanDilihat(u.id, u.status, u.tahap);
   var draf = u.status === 'draf' || u.status === 'dikembalikan';
   if (draf && !U.jenis[u.id]){ U.jenis[u.id] = 'muat'; SB.jenisUsulan(u.id).then(function(j){ U.jenis[u.id] = j; if (HAL_USULAN.indexOf(S.page) >= 0) keepScroll(); }).catch(function(){ U.jenis[u.id] = []; }); }
   if (U.templat === undefined){ U.templat = null; SB.templatSurat().then(function(t){ U.templat = t || false; if (HAL_USULAN.indexOf(S.page) >= 0) keepScroll(); }).catch(function(){ U.templat = false; }); }
@@ -977,14 +977,14 @@ function muatHistori(){
   Promise.all([SB.anggaranVersi(), SB.usulanDaftar()]).then(function(r){
     var v = versiTerakhir(r[0]); U.list = r[1];
     if (!v) throw new Error('Belum ada RKK. Admin perencanaan perlu mengunggah RKK lebih dulu.');
-    return SB.anggaranItem(v.id).then(function(rows){ HS.v = v; HS.rows = rows; HS.units = daftarUnit(rows).filter(function(x){ return sess().role === 'UNIT' || !bolehBuat() || bolehUnitUsulan(x.kat, x.unit); }); });
+    return Promise.all([SB.anggaranItem(v.id), SB.statusDipaUsulan(v.tahun).catch(function(){ return null; })]).then(function(x){ var rows = x[0]; HS.gab = x[1]; HS.v = v; HS.rows = rows; HS.units = daftarUnit(rows).filter(function(x){ return sess().role === 'UNIT' || !bolehBuat() || bolehUnitUsulan(x.kat, x.unit); }); });
   }).then(function(){ HS.memuat = false; if (S.page === 'anggaran-usulan') refresh(); })
     .catch(function(e){ HS.memuat = false; HS.err = errMsg(e); if (S.page === 'anggaran-usulan') refresh(); });
 }
 /* masih berjalan: status aktif, atau sudah diinput ke SAKTI dari DIPA terakhir (RKK hasil revisinya belum diunggah) */
 function masihBerjalan(u){ return AKTIF.indexOf(u.status) >= 0 || (u.status === 'diinput_sakti' && !!HS.v && u.versi_id === HS.v.id); }
 function usulanAktif(tahun, un){
-  return (U.list || []).filter(function(u){ return u.tahun === tahun && kunciUnit(u.kategori, u.unit) === un.k && masihBerjalan(u); })[0] || null;
+  return (U.list || []).filter(function(u){ return !u.gabungan && u.tahun === tahun && kunciUnit(u.kategori, u.unit) === un.k && masihBerjalan(u); })[0] || null;
 }
 function renderHistori(){
   var judulKartu = 'Memilih Status Histori';
@@ -998,8 +998,10 @@ function renderHistori(){
   var un = units.filter(function(x){ return x.k === HS.unit; })[0], aktif = usulanAktif(v.tahun, un);
   var dipa = labelVersi(v) + ' — ' + tgl(v.posisi), noBaru = (v.revisi_ke || 0) + 1;
   var per = infoPeriode(v.tahun, un.kat, un.unit), tutup = !bebasPeriode() && per && !per.buka;
+  /* fakultas: usulan hanya dapat dibentuk bila DIPA Usulan periode ini sudah dibentuk & belum dikunci Super admin */
+  var gabTutup = sess().role === 'UNIT' && un.k !== '|' && !aktif && !!HS.gab && (!HS.gab.ada || HS.gab.dikunci);
   var satkerAktif = un.k !== '|' && !aktif ? usulanAktif(v.tahun, { k: '|' }) : null;
-  var lainAktif = un.k === '|' && !aktif ? (U.list || []).filter(function(u){ return u.tahun === v.tahun && masihBerjalan(u); }) : [];
+  var lainAktif = un.k === '|' && !aktif ? (U.list || []).filter(function(u){ return !u.gabungan && u.tahun === v.tahun && masihBerjalan(u); }) : [];
   var tujuan = aktif ? aktif.judul + ' (' + (ST[aktif.status] || [0, aktif.status])[1] + ')' : 'Usulan Revisi ke ' + noBaru;
   var info = '<dl class="us-hist-info"><dt>Revisi Terakhir</dt><dd>' + esc(aktif ? aktif.judul + ' · ' + (ST[aktif.status] || [0, aktif.status])[1] : dipa) + '</dd>' +
     '<dt>DIPA Terakhir</dt><dd>' + esc(dipa) + ' · TA ' + v.tahun + '</dd><dt>Pagu unit</dt><dd>Rp ' + rp(un.pagu) + '</dd></dl>';
@@ -1007,7 +1009,7 @@ function renderHistori(){
     (units.length > 1 ? '<label class="f" for="usHistUnit">Unit<select id="usHistUnit">' + units.map(function(x){ return '<option value="' + esc(x.k) + '"' + (x.k === HS.unit ? ' selected' : '') + '>' + esc(x.nama + (x.unit && x.kat ? ' (' + x.kat + ')' : '')) + '</option>'; }).join('') + '</select></label>' : '') +
     '<label class="f" for="usHistAwal">Histori Awal<select id="usHistAwal" disabled><option>' + esc(labelVersi(v)) + '</option></select></label>' +
     '<label class="f" for="usHistTujuan">Histori Tujuan<select id="usHistTujuan" disabled><option>' + esc(tujuan) + '</option></select></label>' +
-    (bolehBuat() ? '<div><button class="btn primary" type="button" data-us-histori' + (aktif ? ' disabled title="Unit ini masih memiliki usulan aktif"' : tutup ? ' disabled title="Periode revisi sedang ditutup"' : satkerAktif || lainAktif.length ? ' disabled title="Masih ada usulan aktif yang bertumpuk"' : '') + '>Usulan Revisi</button></div>' : '') + '</div>';
+    (bolehBuat() ? '<div><button class="btn primary" type="button" data-us-histori' + (aktif ? ' disabled title="Unit ini masih memiliki usulan aktif"' : tutup ? ' disabled title="Periode revisi sedang ditutup"' : gabTutup ? ' disabled title="' + (HS.gab.ada ? 'DIPA Usulan periode ini sudah dikunci' : 'DIPA Usulan belum dibentuk') + '"' : satkerAktif || lainAktif.length ? ' disabled title="Masih ada usulan aktif yang bertumpuk"' : '') + '>Usulan Revisi</button></div>' : '') + '</div>';
   var ket;
   if (!aktif && satkerAktif) ket = '<div class="status-box us-telaah"><div>Sedang ada <b>' + esc(satkerAktif.judul) + '</b> untuk seluruh satker (' + (ST[satkerAktif.status] || [0, satkerAktif.status])[1] + '). Usulan unit dapat dibentuk setelah usulan itu selesai atau dibatalkan.' +
     '<div class="tools" style="margin-top:10px"><button class="btn" type="button" data-us-buka="' + satkerAktif.id + '">Buka usulan seluruh satker</button></div></div></div>';
@@ -1022,6 +1024,9 @@ function renderHistori(){
     '<div class="tools" style="margin-top:10px"><button class="btn" type="button" data-us-buka="' + aktif.id + '">Lihat usulan</button></div></div></div>';
   else ket = '<div class="status-box us-telaah"><div><b>' + esc(aktif.judul) + '</b> sedang diproses (' + esc(labelStatus(aktif) || (ST[aktif.status] || [0, aktif.status])[1]) + '). Usulan baru dapat dibentuk setelah usulan itu diinput ke SAKTI dan RKK hasil revisinya diunggah.' +
     '<div class="tools" style="margin-top:10px"><button class="btn" type="button" data-us-buka="' + aktif.id + '">Lihat usulan</button></div></div></div>';
+  if (gabTutup && !tutup) ket = '<div class="status-box us-telaah"><div>' + (HS.gab.ada
+    ? '<b>' + esc(HS.gab.judul) + '</b> sudah dikunci Super admin untuk diinput ke SAKTI. Usulan baru dapat dibentuk pada periode revisi berikutnya.'
+    : 'Periode revisi belum siap: Super admin belum membuka periode revisi (DIPA Usulan belum dibentuk). Tombol <b>Usulan Revisi</b> aktif setelah periode dibuka.') + '</div></div>';
   return '<div class="page-sec grid">' + card('us-hist', judulKartu, 'Bentuk usulan revisi dari DIPA terakhir, seperti menu Memilih Status History di SAKTI.', info + kotakPeriode(per, un.nama) + form + ket, '') + '</div>' + ikat();
 }
 function buatHistori(btn){
