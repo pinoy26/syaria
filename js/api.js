@@ -1,6 +1,6 @@
 /* js/api.js — Lapisan Supabase: autentikasi, baca data, unggah, kelola pengguna */
-import { BOOT } from './state.js?v=202612032307';
-import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612032307';
+import { BOOT } from './state.js?v=202612070356';
+import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612070356';
 
 export var SBC = null; // klien supabase
 export var SB = {};
@@ -336,6 +336,9 @@ SB.aturAturan = function(kode, tingkat){ return rpc('atur_aturan_revisi', { p_ko
 SB.simpanModulAkses = function(rows){ return rpc('simpan_modul_akses', { p_rows: rows }); };
 SB.modulAkses = function(){ return SBC.from('modul_akses').select('*').then(function(r){ if (r.error) throw r.error; return r.data || []; }); };
 SB.statusDipaUsulan = function(tahun){ return rpc('status_dipa_usulan', { p_tahun: tahun }); };
+SB.ambilAlihFakultas = function(id, unit, alasan){ return rpc('ambil_alih_fakultas', { p_id: id, p_unit: unit, p_alasan: alasan || '' }); };
+SB.lepasAlihFakultas = function(id, unit){ return rpc('lepas_alih_fakultas', { p_id: id, p_unit: unit }); };
+SB.alihGabungan = function(id){ return SBC.from('gabungan_alih').select('*').eq('usulan_id', id).then(function(r){ if (r.error) throw r.error; return r.data || []; }); };
 SB.kunciDipaUsulan = function(id){ return rpc('kunci_dipa_usulan', { p_id: id }); };
 SB.bukaKunciDipaUsulan = function(id, catatan){ return rpc('buka_kunci_dipa_usulan', { p_id: id, p_catatan: catatan || '' }); };
 SB.aturPengaturan = function(kunci, nilai){ return SBC.from('pengaturan').update({ nilai: nilai }).eq('kunci', kunci).then(function(r){ if (r.error) throw r.error; return true; }); };

@@ -2,15 +2,15 @@
    Daftar usulan, editor (pemeriksaan langsung di browser), detail + tindakan per peran,
    Matriks Usulan Revisi (PDF/Excel) dan pencocokan dengan RKK baru setelah diinput ke SAKTI.
    Aturan yang sama diperiksa ulang di database saat disimpan/diajukan/disetujui. */
-import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612032307';
-import { S, DB, ALL, BOOT, FAK_ORDER, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan, TAHAP_DISPO, namaTahap, labelStatus, antreanSaya, bolehVerifikasi } from '../state.js?v=202612032307';
-import { htmlProgres, htmlAntrean, periodeAktif } from './pantau.js?v=202612032307';
-import { card, openModal, closeModal } from '../ui-components.js?v=202612032307';
-import { SB } from '../api.js?v=202612032307';
-import { refresh, keepScroll, daftarSub } from '../nav.js?v=202612032307';
-import { kunciItem } from './anggaran.js?v=202612032307';
-import { muatPdfLib } from './laporan.js?v=202612032307';
-import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202612032307';
+import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612070356';
+import { S, DB, ALL, BOOT, FAK_ORDER, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan, TAHAP_DISPO, namaTahap, labelStatus, antreanSaya, bolehVerifikasi } from '../state.js?v=202612070356';
+import { htmlProgres, htmlAntrean, periodeAktif } from './pantau.js?v=202612070356';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612070356';
+import { SB } from '../api.js?v=202612070356';
+import { refresh, keepScroll, daftarSub } from '../nav.js?v=202612070356';
+import { kunciItem } from './anggaran.js?v=202612070356';
+import { muatPdfLib } from './laporan.js?v=202612070356';
+import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202612070356';
 
 /* dipakai di dua menu: Monev Anggaran → Usulan Revisi (pengusul) dan Admin → Kelola Usulan Revisi (Admin perencanaan) */
 export var HAL_USULAN = ['anggaran-usulan', 'kelola-usulan'];
@@ -458,12 +458,34 @@ function bind(){
     else ke('detail', id);
   };
   on('[data-us-kunci]', function(el){
-    var u = U.detail.u, lewat = anggotaGabungan(u).filter(function(x){ return !x.u || (x.u.status !== 'disetujui' && x.u.status !== 'diajukan'); });
+    var u = U.detail.u, lewat = anggotaGabungan(u).filter(function(x){ return !(U.alih || []).some(function(a){ return a.unit === x.unit; }) && (!x.u || (x.u.status !== 'disetujui' && x.u.status !== 'diajukan')); });
     tanya({ judul: 'Selesai & kunci ' + u.judul + '?', pesan: 'Usulan fakultas yang disetujui digabung ke DIPA Usulan, lalu DIPA Usulan dikunci dan siap diinput ke SAKTI.' +
       (lewat.length ? ' Tidak ikut (tetap DIPA asli): ' + lewat.map(function(x){ return x.unit; }).join(', ') + '.' : ''), ya: 'Selesai & Kunci' }).then(function(ya){
       if (!ya) return; el.disabled = true;
       SB.kunciDipaUsulan(u.id).then(function(r){ muatUlang(u.judul + ' dikunci: ' + r.digabung + ' usulan fakultas digabung.', 'DIPA Usulan dikunci'); })
         .catch(function(e){ el.disabled = false; toast(errMsg(e), 'err', 'Belum dapat dikunci'); });
+    });
+  });
+  on('[data-gb-alih]', function(el){
+    var unit = el.getAttribute('data-gb-alih'), g = U.detail.u;
+    openModal('<div class="modal-hd"><div><span class="note">' + esc(g.judul) + '</span><h3>Ambil alih anggaran ' + esc(unit) + '</h3></div><button type="button" class="icon" data-modal-close aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
+      '<form id="gbForm" class="rd-form" novalidate><p class="note" style="margin:0">Anggaran ' + esc(unit) + ' dapat Anda revisi langsung di lembar kerja DIPA Usulan. ' + esc(unit) + ' menerima pemberitahuan berisi alasan ini dan tidak dapat membentuk usulan revisi selama diambil alih.</p>' +
+      '<label class="f" for="gbAlasan">Alasan (wajib)<textarea id="gbAlasan" rows="3" maxlength="1000" placeholder="mis. Arahan pimpinan: efisiensi belanja perjalanan dinas"></textarea></label>' +
+      '<div id="gbMsg" class="status-box s-err" role="alert" hidden></div><div class="tools"><button type="submit" class="btn primary">Ambil alih</button><button type="button" class="btn" data-modal-close>Batal</button></div></form>');
+    [].forEach.call(document.querySelectorAll('#modal [data-modal-close]'), function(x){ x.onclick = closeModal; });
+    $('gbForm').onsubmit = function(e){
+      e.preventDefault(); var a = $('gbAlasan').value.trim(), t = this.querySelector('[type=submit]');
+      if (a.length < 5){ $('gbMsg').textContent = 'Tuliskan alasan (minimal 5 karakter).'; $('gbMsg').hidden = false; return; }
+      t.disabled = true;
+      SB.ambilAlihFakultas(g.id, unit, a).then(function(){ closeModal(); U.alihId = null; toast('Anggaran ' + unit + ' diambil alih. Revisi di Belanja Redesain (DIPA Usulan).', 'ok', 'Ambil alih'); U.detail = null; refresh(); })
+        .catch(function(x){ t.disabled = false; $('gbMsg').textContent = errMsg(x); $('gbMsg').hidden = false; });
+    };
+  });
+  on('[data-gb-lepas]', function(el){
+    var unit = el.getAttribute('data-gb-lepas'), g = U.detail.u;
+    tanya({ judul: 'Lepas ambil alih ' + unit + '?', pesan: 'Semua perubahan Super admin pada anggaran ' + unit + ' di DIPA Usulan dibuang; anggarannya kembali ke DIPA asli dan ' + unit + ' dapat mengajukan usulan lagi.', ya: 'Lepas ambil alih', bahaya: true }).then(function(ya){
+      if (!ya) return; el.disabled = true;
+      SB.lepasAlihFakultas(g.id, unit).then(function(){ U.alihId = null; toast('Ambil alih ' + unit + ' dilepas.', 'ok', 'Ambil alih'); U.detail = null; refresh(); }).catch(function(e){ el.disabled = false; toast(errMsg(e), 'err', 'Gagal melepas'); });
     });
   });
   on('[data-us-bukakunci]', function(el){
@@ -608,6 +630,10 @@ function renderGabungan(d){
   var u = d.u, sa = isSuperAdmin(), buka = u.status === 'draf' || u.status === 'dikembalikan';
   if (!U.list) muatDaftar();
   if (!KT.data && modeKelola() && !KT.memuat) muatPantau();
+  /* fakultas yang anggarannya diambil alih Super admin */
+  if (U.alihId !== u.id){ U.alihId = u.id; U.alih = null; SB.alihGabungan(u.id).then(function(l){ U.alih = l; if (HAL_USULAN.indexOf(S.page) >= 0) keepScroll(); }).catch(function(){ U.alih = []; }); }
+  var alih = {}; (U.alih || []).forEach(function(a){ alih[a.unit] = a; });
+  var AKTIF_F = ['draf', 'diajukan', 'dikembalikan', 'disetujui'];
   var ang = anggotaGabungan(u), tunggu = ang.filter(function(x){ return x.u && x.u.status === 'diajukan'; }), sel = (u.pagu_usulan || 0) - (u.pagu_awal || 0);
   var info = '<div class="us-info"><div><span class="note">Status</span>' + pillU(u) + '</div>' +
     '<div><span class="note">Histori awal</span><b>DIPA – Revisi ke ' + ((u.revisi_ke || 1) - 1) + '</b></div>' +
@@ -617,8 +643,12 @@ function renderGabungan(d){
     (u.no_revisi ? '<div><span class="note">No. Revisi SAKTI</span><b>' + esc(u.no_revisi) + '</b></div>' : '') + '</div>';
   var tabel = '<div class="tbl"><table><thead><tr><th>Fakultas</th><th>Usulan</th><th>Status</th><th class="n">Pagu usulan</th><th>Penggabungan</th><th></th></tr></thead><tbody>' +
     ang.map(function(x){ var f = x.u; return '<tr><td><b>' + esc(x.unit) + '</b></td><td>' + (f ? esc(f.judul) + ' <span class="note">#' + f.id + '</span>' : '—') + '</td><td>' + (f ? pillU(f) : '—') + '</td>' +
-      '<td class="n">' + (f ? rp(f.pagu_usulan) : '—') + '</td><td>' + ikutKunci(x, u) + '</td><td>' + (f ? '<button class="btn" type="button" data-us-buka="' + f.id + '">Buka</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
-  var kartu1 = card('gb-info', esc(u.judul), 'Buku besar revisi seluruh satker periode ini. 🔒 Anggaran fakultas terkunci untuk Super admin: perubahan fakultas masuk dari usulan fakultas yang disetujui saat <b>Selesai &amp; Kunci</b>. Unit non-fakultas direvisi langsung di Belanja Redesain.',
+      '<td class="n">' + (f ? rp(f.pagu_usulan) : '—') + '</td><td>' + (alih[x.unit] ? '<span class="pill st-warn ag-bl"><i></i>✏ Diambil alih Super admin</span><br><span class="note">' + esc(alih[x.unit].alasan) + '</span>' : ikutKunci(x, u)) + '</td>' +
+      '<td class="row-actions">' + (f ? '<button class="btn" type="button" data-us-buka="' + f.id + '">Buka</button>' : '') +
+        (sa && buka && U.alih ? (alih[x.unit] ? '<button class="btn" type="button" data-gb-lepas="' + esc(x.unit) + '">Lepas ambil alih</button>'
+          : f && AKTIF_F.indexOf(f.status) >= 0 ? '' : '<button class="btn" type="button" data-gb-alih="' + esc(x.unit) + '">Ambil alih</button>') : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+    (sa && buka ? '<p class="note" style="margin-top:8px"><b>Ambil alih</b>: Super admin merevisi langsung anggaran fakultas di DIPA Usulan (alasan wajib; fakultas diberi tahu dan tidak dapat mengajukan usulan selama diambil alih). Hanya untuk fakultas yang tidak sedang memiliki usulan; <b>Lepas</b> mengembalikan anggarannya ke DIPA asli.</p>' : '');
+  var kartu1 = card('gb-info', esc(u.judul), 'Buku besar revisi seluruh satker periode ini. 🔒 Anggaran fakultas terkunci untuk Super admin (kecuali yang <b>diambil alih</b>): perubahan fakultas masuk dari usulan fakultas yang disetujui saat <b>Selesai &amp; Kunci</b>. Unit non-fakultas direvisi langsung di Belanja Redesain.',
     info + (u.hasil_periksa && !buka ? kotakPeriksa(u.hasil_periksa, u) : '') +
     '<div class="tools"><button class="btn' + (sa && buka ? ' primary' : '') + '" type="button" data-us-' + (sa && buka ? 'redesain' : 'lihat') + '="' + u.id + '">' + (sa && buka ? 'Revisi di Belanja Redesain' : 'Lihat di Belanja Redesain') + '</button>' +
     '<button class="btn" type="button" data-us-matriks="pdf">Matriks (PDF)</button><button class="btn" type="button" data-us-matriks="xlsx">Matriks (Excel)</button><button class="btn" type="button" data-pj-konsep>Konsep RKK menjadi (Excel)</button></div>',
@@ -999,7 +1029,8 @@ function renderHistori(){
   var dipa = labelVersi(v) + ' — ' + tgl(v.posisi), noBaru = (v.revisi_ke || 0) + 1;
   var per = infoPeriode(v.tahun, un.kat, un.unit), tutup = !bebasPeriode() && per && !per.buka;
   /* fakultas: usulan hanya dapat dibentuk bila DIPA Usulan periode ini sudah dibentuk & belum dikunci Super admin */
-  var gabTutup = sess().role === 'UNIT' && un.k !== '|' && !aktif && !!HS.gab && (!HS.gab.ada || HS.gab.dikunci);
+  var alihSaya = sess().role === 'UNIT' && HS.gab && (HS.gab.alih || []).filter(function(a){ return a.unit === un.unit; })[0];
+  var gabTutup = sess().role === 'UNIT' && un.k !== '|' && !aktif && !!HS.gab && (!HS.gab.ada || HS.gab.dikunci || !!alihSaya);
   var satkerAktif = un.k !== '|' && !aktif ? usulanAktif(v.tahun, { k: '|' }) : null;
   var lainAktif = un.k === '|' && !aktif ? (U.list || []).filter(function(u){ return !u.gabungan && u.tahun === v.tahun && masihBerjalan(u); }) : [];
   var tujuan = aktif ? aktif.judul + ' (' + (ST[aktif.status] || [0, aktif.status])[1] + ')' : 'Usulan Revisi ke ' + noBaru;
@@ -1009,7 +1040,7 @@ function renderHistori(){
     (units.length > 1 ? '<label class="f" for="usHistUnit">Unit<select id="usHistUnit">' + units.map(function(x){ return '<option value="' + esc(x.k) + '"' + (x.k === HS.unit ? ' selected' : '') + '>' + esc(x.nama + (x.unit && x.kat ? ' (' + x.kat + ')' : '')) + '</option>'; }).join('') + '</select></label>' : '') +
     '<label class="f" for="usHistAwal">Histori Awal<select id="usHistAwal" disabled><option>' + esc(labelVersi(v)) + '</option></select></label>' +
     '<label class="f" for="usHistTujuan">Histori Tujuan<select id="usHistTujuan" disabled><option>' + esc(tujuan) + '</option></select></label>' +
-    (bolehBuat() ? '<div><button class="btn primary" type="button" data-us-histori' + (aktif ? ' disabled title="Unit ini masih memiliki usulan aktif"' : tutup ? ' disabled title="Periode revisi sedang ditutup"' : gabTutup ? ' disabled title="' + (HS.gab.ada ? 'DIPA Usulan periode ini sudah dikunci' : 'DIPA Usulan belum dibentuk') + '"' : satkerAktif || lainAktif.length ? ' disabled title="Masih ada usulan aktif yang bertumpuk"' : '') + '>Usulan Revisi</button></div>' : '') + '</div>';
+    (bolehBuat() ? '<div><button class="btn primary" type="button" data-us-histori' + (aktif ? ' disabled title="Unit ini masih memiliki usulan aktif"' : tutup ? ' disabled title="Periode revisi sedang ditutup"' : gabTutup ? ' disabled title="' + (alihSaya ? 'Anggaran unit ini diambil alih Super admin' : HS.gab.ada ? 'DIPA Usulan periode ini sudah dikunci' : 'DIPA Usulan belum dibentuk') + '"' : satkerAktif || lainAktif.length ? ' disabled title="Masih ada usulan aktif yang bertumpuk"' : '') + '>Usulan Revisi</button></div>' : '') + '</div>';
   var ket;
   if (!aktif && satkerAktif) ket = '<div class="status-box us-telaah"><div>Sedang ada <b>' + esc(satkerAktif.judul) + '</b> untuk seluruh satker (' + (ST[satkerAktif.status] || [0, satkerAktif.status])[1] + '). Usulan unit dapat dibentuk setelah usulan itu selesai atau dibatalkan.' +
     '<div class="tools" style="margin-top:10px"><button class="btn" type="button" data-us-buka="' + satkerAktif.id + '">Buka usulan seluruh satker</button></div></div></div>';
@@ -1024,7 +1055,9 @@ function renderHistori(){
     '<div class="tools" style="margin-top:10px"><button class="btn" type="button" data-us-buka="' + aktif.id + '">Lihat usulan</button></div></div></div>';
   else ket = '<div class="status-box us-telaah"><div><b>' + esc(aktif.judul) + '</b> sedang diproses (' + esc(labelStatus(aktif) || (ST[aktif.status] || [0, aktif.status])[1]) + '). Usulan baru dapat dibentuk setelah usulan itu diinput ke SAKTI dan RKK hasil revisinya diunggah.' +
     '<div class="tools" style="margin-top:10px"><button class="btn" type="button" data-us-buka="' + aktif.id + '">Lihat usulan</button></div></div></div>';
-  if (gabTutup && !tutup) ket = '<div class="status-box us-telaah"><div>' + (HS.gab.ada
+  if (gabTutup && !tutup) ket = '<div class="status-box us-telaah"><div>' + (alihSaya
+    ? 'Anggaran <b>' + esc(un.nama) + '</b> pada periode ini sedang direvisi langsung oleh Super admin. Alasan: ' + esc(alihSaya.alasan) + '. Usulan revisi tidak dapat dibentuk selama diambil alih; hubungi Admin perencanaan.'
+    : HS.gab.ada
     ? '<b>' + esc(HS.gab.judul) + '</b> sudah dikunci Super admin untuk diinput ke SAKTI. Usulan baru dapat dibentuk pada periode revisi berikutnya.'
     : 'Periode revisi belum siap: Super admin belum membuka periode revisi (DIPA Usulan belum dibentuk). Tombol <b>Usulan Revisi</b> aktif setelah periode dibuka.') + '</div></div>';
   return '<div class="page-sec grid">' + card('us-hist', judulKartu, 'Bentuk usulan revisi dari DIPA terakhir, seperti menu Memilih Status History di SAKTI.', info + kotakPeriode(per, un.nama) + form + ket, '') + '</div>' + ikat();

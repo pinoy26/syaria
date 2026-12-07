@@ -7,13 +7,13 @@
    → Akun → Header 1 (">") → Header 2 (">>") → Detail. Pilih baris, lalu pakai tombol di bilah alat:
    Rekam Header 1 / Rekam Header 2 / Rekam Detail / Ubah / Hapus. Perubahan disimpan ke database lewat
    simpan_salinan (struktur & item terblokir dijaga di server; aturan revisi diperiksa saat diajukan). */
-import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612032307';
-import { S, sess, isSuperAdmin, punya, KODE_KL, KODE_IND, labelStatus } from '../state.js?v=202612032307';
-import { card, openModal, closeModal } from '../ui-components.js?v=202612032307';
-import { SB } from '../api.js?v=202612032307';
-import { refresh, daftarSub } from '../nav.js?v=202612032307';
-import { bandingRKK } from './anggaran.js?v=202612032307';
-import { lupakanUsulan } from './usulan.js?v=202612032307';
+import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612070356';
+import { S, sess, isSuperAdmin, punya, KODE_KL, KODE_IND, labelStatus } from '../state.js?v=202612070356';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612070356';
+import { SB } from '../api.js?v=202612070356';
+import { refresh, daftarSub } from '../nav.js?v=202612070356';
+import { bandingRKK } from './anggaran.js?v=202612070356';
+import { lupakanUsulan } from './usulan.js?v=202612070356';
 
 var BISA_EDIT = ['draf', 'dikembalikan'], AKTIF = ['draf', 'diajukan', 'dikembalikan', 'disetujui'];
 var R = { lihat: null, cekKey: {}, daftar: null, mode: null, u: null, rows: null, basis: null, bl: {}, rk: {}, bas: [], vs: null, dv: null, sel: null, kotor: false, memuat: false, err: null, simpan: false };
@@ -95,16 +95,19 @@ function muatDrafFakultas(u, r){
   var bisaUbahLagi = BISA_EDIT.indexOf(u.status) >= 0, per = {};
   (R.daftar || []).forEach(function(x){ if (x.histori && !x.gabungan && x.kategori === 'Fakultas' && x.versi_id === u.versi_id && (!per[x.unit] || per[x.unit].id < x.id)) per[x.unit] = x; });
   var pakai = bisaUbahLagi ? Object.keys(per).map(function(k){ return per[k]; }) : [];
-  return Promise.all(pakai.map(function(x){ return SB.salinan(x.id); })).then(function(ds){
-    var adaDraf = {}; pakai.forEach(function(x, i){ adaDraf[x.unit] = ds[i]; });
+  return Promise.all([SB.alihGabungan(u.id).catch(function(){ return []; })].concat(pakai.map(function(x){ return SB.salinan(x.id); }))).then(function(ds){
+    var alih = {}; ds.shift().forEach(function(a){ alih[a.unit] = a; });
+    var adaDraf = {}; pakai.forEach(function(x, i){ if (!alih[x.unit]) adaDraf[x.unit] = ds[i]; });
     var rows = r[0].filter(function(x){ return !(x.kategori === 'Fakultas' && adaDraf[x.unit]); });
     Object.keys(adaDraf).forEach(function(k){ rows = rows.concat(adaDraf[k]); });
     var awal = {}, draf = {};
     r[1].forEach(function(b){ if (b.kategori === 'Fakultas') awal[b.unit] = (awal[b.unit] || 0) + b.jumlah; });
     rows.forEach(function(x){ if (x.kategori !== 'Fakultas') return; var f = per[x.unit];
+      draf[x.unit] = (draf[x.unit] || 0) + x.jumlah;
+      if (alih[x.unit]) return;   /* diambil alih Super admin: dapat diedit di DIPA Usulan */
       x._kunci = { unit: x.unit, teks: f ? f.judul + ' #' + f.id + ' · ' + (labelStatus(f) || ST[f.status] || f.status) : 'belum mengajukan (DIPA asli)' };
-      draf[x.unit] = (draf[x.unit] || 0) + x.jumlah; });
-    R.fak = Object.keys(awal).sort().map(function(k){ return { unit: k, u: per[k] || null, awal: awal[k], draf: draf[k] || 0 }; });
+    });
+    R.fak = Object.keys(awal).sort().map(function(k){ return { unit: k, u: per[k] || null, awal: awal[k], draf: draf[k] || 0, alih: alih[k] || null }; });
     return [rows].concat(r.slice(1));
   });
 }
@@ -121,12 +124,13 @@ function ringGabungan(u, pagu, totBl){
 /* panel ringkas fakultas di kepala lembar kerja DIPA Usulan: pagu awal & draf per fakultas */
 function panelFakultas(u){
   var f = R.fak || []; if (!f.length) return '';
-  var setuju = f.filter(function(x){ return x.u && (x.u.status === 'disetujui' || x.u.gabungan_id === u.id); }).length, proses = f.filter(function(x){ return x.u && x.u.status === 'diajukan'; }).length;
-  return '<details class="rd-fak noprint"><summary>🔒 Fakultas ' + f.length + ' · ' + setuju + ' disetujui · ' + proses + ' dalam proses · ' + (f.length - setuju - proses) + ' draf/belum mengajukan</summary>' +
+  var alih = f.filter(function(x){ return x.alih; }).length, sisa = f.filter(function(x){ return !x.alih; });
+  var setuju = sisa.filter(function(x){ return x.u && (x.u.status === 'disetujui' || x.u.gabungan_id === u.id); }).length, proses = sisa.filter(function(x){ return x.u && x.u.status === 'diajukan'; }).length;
+  return '<details class="rd-fak noprint"><summary>🔒 Fakultas ' + f.length + ' · ' + setuju + ' disetujui · ' + proses + ' dalam proses · ' + (sisa.length - setuju - proses) + ' draf/belum mengajukan' + (alih ? ' · ✏ ' + alih + ' diambil alih' : '') + '</summary>' +
     '<div class="tbl"><table><thead><tr><th>Fakultas</th><th>Usulan</th><th class="n">Pagu awal (DIPA)</th><th class="n">Draf</th><th class="n">Selisih</th></tr></thead><tbody>' +
-    f.map(function(x){ var d = x.draf - x.awal; return '<tr><td><b>' + esc(x.unit) + '</b></td><td>' + (x.u ? esc(x.u.judul + ' #' + x.u.id) + '<br><span class="note">' + esc(labelStatus(x.u) || ST[x.u.status] || x.u.status) + '</span>' : '<span class="note">Belum mengajukan</span>') + '</td>' +
+    f.map(function(x){ var d = x.draf - x.awal; return '<tr><td><b>' + esc(x.unit) + '</b></td><td>' + (x.alih ? '<span class="pill st-warn ag-bl"><i></i>Diambil alih Super admin</span><br><span class="note">' + esc(x.alih.alasan) + '</span>' : x.u ? esc(x.u.judul + ' #' + x.u.id) + '<br><span class="note">' + esc(labelStatus(x.u) || ST[x.u.status] || x.u.status) + '</span>' : '<span class="note">Belum mengajukan</span>') + '</td>' +
       '<td class="n">' + rp(x.awal) + '</td><td class="n">' + rp(x.draf) + '</td><td class="n' + (d ? ' neg' : '') + '">' + (d ? tanda(d) : 'Rp 0') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
-    '<p class="note" style="margin:6px 0 0">Saat <b>Selesai &amp; Kunci</b>, hanya usulan fakultas yang <b>disetujui</b> yang digabung; fakultas lain tetap DIPA asli.</p></details>';
+    '<p class="note" style="margin:6px 0 0">Saat <b>Selesai &amp; Kunci</b>, hanya usulan fakultas yang <b>disetujui</b> yang digabung; fakultas lain tetap DIPA asli. Fakultas yang <b>diambil alih</b> dapat diedit langsung di lembar kerja ini (ambil alih / lepas di Pemeriksaan Revisi → DIPA Usulan).</p></details>';
 }
 /* ---------- DIPA proyeksi: hasil usulan revisi yang sudah disetujui, sebelum RKK resminya diunggah ----------
    Lembar kerja DIPA "bersih" (tanpa tanda ubah/hapus) dari usulan berstatus Disetujui / Diinput SAKTI:
