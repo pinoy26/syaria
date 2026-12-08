@@ -2,15 +2,15 @@
    Daftar usulan, editor (pemeriksaan langsung di browser), detail + tindakan per peran,
    Matriks Usulan Revisi (PDF/Excel) dan pencocokan dengan RKK baru setelah diinput ke SAKTI.
    Aturan yang sama diperiksa ulang di database saat disimpan/diajukan/disetujui. */
-import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612080222';
-import { S, DB, ALL, BOOT, FAK_ORDER, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan, TAHAP_DISPO, namaTahap, labelStatus, antreanSaya, bolehVerifikasi } from '../state.js?v=202612080222';
-import { htmlProgres, htmlAntrean, periodeAktif } from './pantau.js?v=202612080222';
-import { card, openModal, closeModal } from '../ui-components.js?v=202612080222';
-import { SB } from '../api.js?v=202612080222';
-import { refresh, keepScroll, daftarSub } from '../nav.js?v=202612080222';
-import { kunciItem } from './anggaran.js?v=202612080222';
-import { muatPdfLib } from './laporan.js?v=202612080222';
-import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202612080222';
+import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612080241';
+import { S, DB, ALL, BOOT, FAK_ORDER, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan, TAHAP_DISPO, namaTahap, labelStatus, antreanSaya, bolehVerifikasi } from '../state.js?v=202612080241';
+import { htmlProgres, htmlAntrean, periodeAktif } from './pantau.js?v=202612080241';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612080241';
+import { SB } from '../api.js?v=202612080241';
+import { refresh, keepScroll, daftarSub } from '../nav.js?v=202612080241';
+import { kunciItem } from './anggaran.js?v=202612080241';
+import { muatPdfLib } from './laporan.js?v=202612080241';
+import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202612080241';
 
 /* dipakai di dua menu: Monev Anggaran → Usulan Revisi (pengusul) dan Admin → Kelola Usulan Revisi (Admin perencanaan) */
 export var HAL_USULAN = ['anggaran-usulan', 'kelola-usulan'];
@@ -732,9 +732,12 @@ function renderPengajuanForm(){
     'Usulan ini dibentuk Super admin / Admin perencanaan: isian surat boleh dikosongkan. Keterangan / alasan revisi tetap wajib.', isian, '');
   var templat = U.templat ? '<div class="pj-lamp"><div class="pj-lamp-t"><b>Templat surat usulan</b><span class="note">Disediakan Admin perencanaan. Unduh, isi, tanda tangani, lalu unggah sebagai PDF.</span></div><div class="pj-lamp-isi"><button class="btn" type="button" data-pj-lihat="' + esc(U.templat.path) + '" data-nama="' + esc(U.templat.nama) + '">Unduh ' + esc(U.templat.nama) + '</button></div></div>' :
     U.templat === false ? '<div class="pj-lamp"><div class="pj-lamp-t"><b>Templat surat usulan</b><span class="note">Belum disediakan Admin perencanaan.</span></div></div>' : '';
-  var kartu3 = card('pj-lamp', 'Lampiran', (wajib ? 'Surat usulan wajib (PDF, maks. 10 MB).' : 'Surat usulan tidak wajib untuk usulan Super admin / Admin perencanaan.') + ' Dokumen pendukung bila ada (PDF/ZIP, maks. 20 MB).',
-    templat + lampiranHtml(u, 'surat', 'Surat usulan', wajib ? 'PDF · maks. 10 MB · ditandatangani pimpinan unit' : 'Tidak wajib · PDF · maks. 10 MB', '.pdf,application/pdf', bisa, wajib) +
-    lampiranHtml(u, 'pendukung', 'Dokumen pendukung', 'PDF atau ZIP · maks. 20 MB · mis. TOR, RAB, data dukung', '.pdf,.zip,application/pdf,application/zip', bisa, false), '');
+  /* TOR/KAK wajib bila usulan memuat kegiatan baru (sub komponen baru), sama dengan pemeriksaan kirim_usulan */
+  var kegBaru = (jenis || []).indexOf('Penambahan sub komponen baru') >= 0, wajibTor = wajib && kegBaru;
+  var kartu3 = card('pj-lamp', 'Lampiran', (wajib ? 'Surat usulan wajib (PDF, maks. 10 MB).' : 'Surat usulan tidak wajib untuk usulan Super admin / Admin perencanaan.') + ' TOR/KAK wajib untuk kegiatan baru (sub komponen baru). Dokumen pendukung bila ada (PDF/ZIP, maks. 20 MB).',
+    templat + lampiranHtml(u, 'surat', 'Surat usulan', wajib ? 'PDF · maks. 10 MB · ditandatangani Dekan / pimpinan unit' : 'Tidak wajib · PDF · maks. 10 MB', '.pdf,application/pdf', bisa, wajib) +
+    lampiranHtml(u, 'tor', 'TOR / KAK', (wajibTor ? 'Wajib — usulan memuat kegiatan baru (sub komponen baru)' : 'Wajib bila ada kegiatan baru (sub komponen baru)') + ' · PDF · maks. 10 MB', '.pdf,application/pdf', bisa, wajibTor) +
+    lampiranHtml(u, 'pendukung', 'Dokumen pendukung', 'PDF atau ZIP · maks. 20 MB · mis. RAB, rincian harga, data dukung', '.pdf,.zip,application/pdf,application/zip', bisa, false), '');
   var aksi = '';
   if (bisa) aksi = '<p class="note"><b>Validasi</b> memeriksa rincian terhadap aturan revisi. <b>Approve &amp; Kirim</b> (persetujuan Dekan dengan surat bertanda tangan) memeriksa ' + (wajib ? 'isian, surat usulan,' : 'keterangan') + ' dan aturan revisi; bila valid, usulan masuk disposisi pimpinan dan tidak dapat diubah sampai dikembalikan.</p>' +
     '<div class="tools"><button class="btn" type="button" data-us-validasi>Validasi</button><button class="btn" type="button" data-pj-simpan>' + (f.kotor ? 'Simpan isian' : 'Simpan') + '</button>' +
@@ -783,19 +786,19 @@ function bindPengajuan(pg, on){
   [].forEach.call(pg.querySelectorAll('[data-pj-unggah]'), function(el){
     el.onchange = function(){
       var file = el.files && el.files[0], jenis = el.getAttribute('data-pj-unggah'); if (!file) return;
-      var ext = file.name.toLowerCase().split('.').pop(), batas = jenis === 'surat' ? 10 : 20;
-      var bolehExt = jenis === 'surat' ? ['pdf'] : ['pdf', 'zip'];
+      var ext = file.name.toLowerCase().split('.').pop(), batas = jenis === 'pendukung' ? 20 : 10;
+      var bolehExt = jenis === 'pendukung' ? ['pdf', 'zip'] : ['pdf'];
       el.value = '';
-      if (bolehExt.indexOf(ext) < 0){ toast((jenis === 'surat' ? 'Surat usulan harus berformat PDF.' : 'Dokumen pendukung harus berformat PDF atau ZIP.'), 'err', 'Format tidak sesuai'); return; }
+      if (bolehExt.indexOf(ext) < 0){ toast(({ surat: 'Surat usulan harus berformat PDF.', tor: 'TOR/KAK harus berformat PDF.' })[jenis] || 'Dokumen pendukung harus berformat PDF atau ZIP.', 'err', 'Format tidak sesuai'); return; }
       if (file.size > batas * 1048576){ toast('Ukuran ' + file.name + ' ' + ukuran(file.size) + ', melebihi batas ' + batas + ' MB.', 'err', 'Berkas terlalu besar'); return; }
       var lbl = el.parentNode; lbl.classList.add('disabled'); lbl.firstChild.textContent = 'Mengunggah…';
-      SB.unggahBerkasUsulan(U.id, jenis, file).then(function(){ toast(file.name + ' terunggah.', 'ok', jenis === 'surat' ? 'Surat usulan' : 'Dokumen pendukung'); segarkanPj(); })
+      SB.unggahBerkasUsulan(U.id, jenis, file).then(function(){ toast(file.name + ' terunggah.', 'ok', ({ surat: 'Surat usulan', tor: 'TOR / KAK' })[jenis] || 'Dokumen pendukung'); segarkanPj(); })
         .catch(function(e){ lbl.classList.remove('disabled'); lbl.firstChild.textContent = 'Pilih berkas'; toast(errMsg(e), 'err', 'Gagal mengunggah'); });
     };
   });
   on('[data-pj-buang]', function(el){
     var jenis = el.getAttribute('data-pj-buang');
-    tanya({ judul: 'Hapus ' + (jenis === 'surat' ? 'surat usulan' : 'dokumen pendukung') + '?', pesan: 'Berkas dihapus dari usulan ini.', ya: 'Hapus', bahaya: true }).then(function(ya){
+    tanya({ judul: 'Hapus ' + (({ surat: 'surat usulan', tor: 'TOR/KAK' })[jenis] || 'dokumen pendukung') + '?', pesan: 'Berkas dihapus dari usulan ini.', ya: 'Hapus', bahaya: true }).then(function(ya){
       if (!ya) return; el.disabled = true;
       SB.hapusBerkasUsulan(U.id, jenis).then(function(){ toast('Berkas dihapus.', 'ok', 'Lampiran'); segarkanPj(); }).catch(function(e){ el.disabled = false; toast(errMsg(e), 'err', 'Gagal menghapus'); });
     });
