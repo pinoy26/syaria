@@ -1,10 +1,10 @@
 /* js/pages/berita.js — Kelola Berita & Pengumuman (admin keuangan & super admin) */
-import { $, esc, toast, tanya, errMsg } from '../utils.js?v=202612080812';
-import { S, FAK_ORDER, BOOT } from '../state.js?v=202612080812';
-import { card } from '../ui-components.js?v=202612080812';
-import { SB, LAMPIRAN_TIPE, LAMPIRAN_MAKS, FLAYER_MAKS } from '../api.js?v=202612080812';
-import { refresh } from '../nav.js?v=202612080812';
-import { JENIS, pillJenis, tglBerita, tglLokal, ukuran, bukaHalamanBerita, muatBeritaDasbor, durasiGeser } from '../berita.js?v=202612080812';
+import { $, esc, toast, tanya, errMsg } from '../utils.js?v=202612080831';
+import { S, FAK_ORDER, BOOT } from '../state.js?v=202612080831';
+import { card } from '../ui-components.js?v=202612080831';
+import { SB, LAMPIRAN_TIPE, LAMPIRAN_MAKS, FLAYER_MAKS } from '../api.js?v=202612080831';
+import { refresh } from '../nav.js?v=202612080831';
+import { JENIS, pillJenis, tglBerita, tglLokal, ukuran, bukaHalamanBerita, muatBeritaDasbor, durasiGeser } from '../berita.js?v=202612080831';
 
 /* list: semua berita; units: {kategori:[unit…]}; edit: berita yang sedang diubah (null = tulis baru); sasaran: [{kategori,unit}] */
 var K = { list: null, units: null, edit: null, sasaran: [], memuat: false };
@@ -35,9 +35,9 @@ function statusBerita(b){
 }
 function labelSasaran(s){ return s.unit || ('Seluruh ' + s.kategori); }
 function untukSiapa(b){
-  if (b.publik) return '<b>Publik</b><br><span class="note">Halaman login &amp; dasbor</span>';
-  if (!b.sasaran.length) return '<b>Internal</b><br><span class="note">Semua pengguna yang masuk</span>';
-  return '<b>Internal</b><br><span class="note">' + esc(b.sasaran.map(labelSasaran).join(', ')) + '</span>';
+  /* semua berita tampil setelah masuk (dasbor); berita lama berstatus publik = untuk semua pengguna */
+  if (b.publik || !b.sasaran.length) return '<b>Semua pengguna</b><br><span class="note">Dasbor setelah masuk</span>';
+  return '<b>Unit tertentu</b><br><span class="note">' + esc(b.sasaran.map(labelSasaran).join(', ')) + '</span>';
 }
 
 /* ---------- tampilan ---------- */
@@ -46,7 +46,7 @@ export function renderKelolaBerita(){
   setTimeout(bind, 0);
   return '<div class="page-sec grid">' +
     card('b-form', K.edit ? 'Ubah berita' : 'Tulis berita',
-      'Berita <b>publik</b> tampil di halaman login dan bisa dibaca siapa saja — jangan cantumkan data anggaran internal. Berita <b>internal</b> hanya tampil setelah pengguna masuk.', formHtml()) +
+      'Berita tampil di dasbor setelah pengguna masuk (panel berita, flayer, dan lonceng); tidak tampil di halaman depan publik. Pilih sasaran unit bila berita hanya untuk fakultas/unit tertentu.', formHtml()) +
     card('b-list', 'Daftar berita', 'Draf, berita terjadwal, dan berita kedaluwarsa hanya terlihat oleh admin.', listHtml()) +
     card('b-geser', 'Tampilan panel berita', 'Berlaku untuk panel Berita di Ringkasan dasbor saat berita biasa (redaksi) yang tayang lebih dari 3: kartu berputar, yang teratas pindah ke paling bawah. Durasi flayer diatur per flayer di formulir.',
       '<div class="form b-geser-form"><label class="f" for="bDurasiGeser">Durasi setiap pergeseran (detik)<input type="number" id="bDurasiGeser" min="3" max="60" step="1" value="' + durasiGeser() + '"></label>' +
@@ -90,10 +90,8 @@ function formHtml(){
       '<label class="f" for="bDurasi" id="bDurasiWrap">Durasi tampil (detik)<input type="number" id="bDurasi" min="3" max="60" step="1" inputmode="numeric" value="' + (b.durasi || 8) + '"></label>' +
     '</div>' +
     '<fieldset class="b-box"><legend class="eyebrow">Tampil untuk</legend>' +
-      '<label class="chk"><input type="radio" name="bPublik" value="1"' + (b.publik ? ' checked' : '') + '><span><b>Publik</b> — halaman login dan dasbor, bisa dibaca siapa saja</span></label>' +
-      '<label class="chk"><input type="radio" name="bPublik" value="0"' + (!b.publik ? ' checked' : '') + '><span><b>Internal</b> — hanya pengguna yang sudah masuk</span></label>' +
       '<div id="bSasaranWrap" class="b-sasaran">' +
-        '<p class="note">Sasaran unit (opsional). Kosongkan untuk semua pengguna. Pimpinan dan admin selalu melihat semua berita internal.</p>' +
+        '<p class="note">Sasaran unit (opsional). Kosongkan untuk semua pengguna. Pimpinan dan admin selalu melihat semua berita.</p>' +
         '<div class="tools"><select id="bKat" aria-label="Kategori sasaran">' + kat.map(function(k){ return '<option>' + esc(k) + '</option>'; }).join('') + '</select>' +
         '<select id="bUnit" aria-label="Unit sasaran"></select><button type="button" class="btn" id="bTambahSasaran">Tambah sasaran</button></div>' +
         '<div id="bChips" class="b-chips"></div>' +
@@ -169,9 +167,6 @@ function bind(){
       .catch(function(e){ t.disabled = false; toast(errMsg(e), 'err', 'Gagal menyimpan'); });
   };
   if (!$('bForm')) return;
-  var publikChange = function(){ var pub = document.querySelector('input[name=bPublik]:checked').value === '1'; $('bSasaranWrap').hidden = pub; };
-  [].forEach.call(document.querySelectorAll('input[name=bPublik]'), function(r){ r.onchange = publikChange; });
-  publikChange();
   [].forEach.call(document.querySelectorAll('input[name=bBentuk]'), function(r){ r.onchange = bentukChange; });
   if ($('bKat')){ $('bKat').onchange = isiUnit; if ($('bKat').options.length) isiUnit(); }
   tampilChips();
@@ -226,7 +221,7 @@ function bind(){
 function simpan(terbit){
   var judul = $('bJudul').value.trim(), isi = $('bIsi').value.replace(/\s+$/, ''), tautan = $('bTautan').value.trim();
   var mulaiStr = $('bMulai').value, sampaiStr = $('bSampai').value;
-  var publik = document.querySelector('input[name=bPublik]:checked').value === '1';
+  var publik = false;   /* berita tidak lagi tampil di halaman depan publik */
   var p = berkasDipilih();
   if (judul.length < 3){ msg('err', 'Judul minimal 3 karakter.'); $('bJudul').focus(); return; }
   if (!mulaiStr){ msg('err', 'Isi tanggal mulai tayang.'); $('bMulai').focus(); return; }

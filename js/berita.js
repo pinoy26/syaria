@@ -1,8 +1,8 @@
 /* js/berita.js — Berita & Pengumuman: tampilan bersama (halaman login, lonceng dasbor, halaman baca berita) */
-import { $, esc, tgl, toast, errMsg } from './utils.js?v=202612080812';
-import { SB } from './api.js?v=202612080812';
-import { BOOT, sess, antreanSaya, TAHAP_DISPO, namaTahap } from './state.js?v=202612080812';
-import { openModal, closeModal } from './ui-components.js?v=202612080812';
+import { $, esc, tgl, toast, errMsg } from './utils.js?v=202612080831';
+import { SB } from './api.js?v=202612080831';
+import { BOOT, sess, antreanSaya, TAHAP_DISPO, namaTahap } from './state.js?v=202612080831';
+import { openModal, closeModal } from './ui-components.js?v=202612080831';
 
 export var JENIS = { info: ['st-info', 'Info'], penting: ['st-crit', 'Penting'], tenggat: ['st-warn', 'Tenggat'] };
 export var IC_BERITA = '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>';
@@ -228,26 +228,6 @@ function bukaDaftar(items, judul, opsi){
   };
 }
 
-/* ================= beranda publik: 6 berita publik terbaru ================= */
-var BERANDA_BATAS = 6;
-export function muatBeritaBeranda(onAda){
-  /* beranda publik: hanya berita redaksi; flayer tampil di dasbor (setelah masuk) saja */
-  SB.beritaTayang(true, BERANDA_BATAS, 'redaksi').then(function(r){
-    var host = $('lpBerita'), sec = $('lpBeritaSec');
-    if (!host || !sec || !r.items.length) return;
-    host.innerHTML = '<div class="lp-nw">' + r.items.map(function(b){ return itemHtml(b, false); }).join('') + '</div>' +
-      (r.total > r.items.length ? '<div class="tools nw-ft lp-nw-ft"><button type="button" class="btn" id="lpSemua">Lihat semua (' + r.total + ')</button></div>' : '');
-    sec.hidden = false;
-    bindItems(host, r.items, function(b, el){ bukaHalamanBerita(b, el); });
-    if ($('lpSemua')) $('lpSemua').onclick = function(){
-      var t = this; t.disabled = true;
-      SB.beritaTayang(true, null, 'redaksi').then(function(s){ t.disabled = false; bukaDaftar(s.items, 'Semua berita', { asal: t }); })
-        .catch(function(e){ t.disabled = false; toast(errMsg(e), 'err', 'Berita gagal dimuat'); });
-    };
-    if (onAda) onAda();
-  }).catch(function(){ /* berita gagal dimuat: beranda tetap tampil tanpa bagian berita */ });
-}
-
 /* ================= dasbor: lonceng berisi semua berita yang tayang ================= */
 var DASBOR = { items: [], dimuat: false };
 export function muatBeritaDasbor(){
@@ -328,7 +308,8 @@ export function isiPanelBerita(){
 var GRAD = { info: 'linear-gradient(135deg,#194276,#285ea6)', penting: 'linear-gradient(135deg,#7a1d1d,#c0392b)', tenggat: 'linear-gradient(135deg,#8a4b08,#f26b2c)' };
 /* durasi geser panel berita (detik), diatur di Kelola Berita */
 export function durasiGeser(){ return (BOOT && BOOT.durasiBerita) || 6; }
-function pasangGeser(host, items){
+function pasangGeser(host, items, opsi){
+  opsi = opsi || {};
   if (host._geser) host._geser.henti();
   if (!items.length){ host.innerHTML = '<div class="empty rk-kosong">Belum ada berita atau pengumuman.</div>'; return; }
   /* lebih dari 3 berita: berputar — kartu teratas bergeser keluar lalu pindah ke paling bawah, kartu lain naik satu tingkat */
@@ -389,7 +370,7 @@ function pasangGeser(host, items){
     el.classList.remove('baru'); var d = el.querySelector('.nw-dot'); if (d) d.remove();
     bukaHalamanBerita(b, el);
   });
-  if ($('rkSemua')) $('rkSemua').onclick = bukaBeritaDasbor;
+  var tSemua = root.querySelector('.nws-semua'); if (tSemua) tSemua.onclick = function(){ if (opsi.semua) opsi.semua(tSemua); else bukaBeritaDasbor(); };
   /* gambar latar: foto pertama tiap berita (tautan sementara dari Storage privat) */
   /* dipetakan menurut id berita (urutan kartu berubah saat berputar) */
   var foto = {}; items.forEach(function(b){ var l = b.lampiran.filter(isFoto)[0]; if (l) foto[b.id] = l; });
