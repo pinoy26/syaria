@@ -3,11 +3,11 @@
    Catatan per modul: bila diisi, peran yang tidak dicentang tetap melihat menunya dengan 🔒 dan catatan ini;
    bila kosong, menu disembunyikan. Disimpan di tabel modul_akses sebagai peran (melihat menu) & kunci
    (melihat dalam keadaan dikunci); tanpa baris = aturan bawaan (lihatBawaan/kunciBawaan di nav.js). */
-import { $, esc, toast, errMsg } from '../utils.js?v=202612080831';
-import { BOOT } from '../state.js?v=202612080831';
-import { card } from '../ui-components.js?v=202612080831';
-import { SB } from '../api.js?v=202612080831';
-import { PAGES, PERAN_MODUL, MODUL_TETAP, lihatBawaan, kunciBawaan, aturanModul, refresh, renderNav } from '../nav.js?v=202612080831';
+import { $, esc, toast, errMsg } from '../utils.js?v=202612080837';
+import { BOOT } from '../state.js?v=202612080837';
+import { card } from '../ui-components.js?v=202612080837';
+import { SB } from '../api.js?v=202612080837';
+import { PAGES, PERAN_MODUL, MODUL_TETAP, lihatBawaan, kunciBawaan, aturanModul, refresh, renderNav } from '../nav.js?v=202612080837';
 
 var F = { draf: null, kotor: false, simpan: false };
 var HAK_NAMA = { unggah: 'Kelola Data', berita: 'Berita', periksa: 'Periksa', setujui: 'Setujui', sakti: 'SAKTI', periode: 'Periode', usulan: 'Usulan' };
