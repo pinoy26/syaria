@@ -1651,3 +1651,7 @@ button.btn.rd-perlu-simpan::before{content:'●';color:#f2b632;margin-right:2px;
 .lp-hero .lp-logo{justify-content:flex-start;gap:clamp(14px,2vw,28px);padding-block:0 18px}
 .lp-hero .lp-logo .logo-deret-img{height:clamp(36px,3.4vw,54px);filter:drop-shadow(0 2px 6px rgba(0,0,0,.35))}
 .lp-hero .lp-kicker{display:block}
+/* logo Pusaka & Kemenag Berdampak: dibuat putih bersih di latar biru — pinggiran putih (sisa latar asli) dan warna gelap tidak lagi terlihat */
+.lp-hero .lp-logo img[src*="pusaka"],.lp-hero .lp-logo img[src*="berdampak"]{filter:brightness(0) invert(1) drop-shadow(0 2px 6px rgba(0,0,0,.35));opacity:.95}
+/* bagian atas memenuhi sisa tinggi layar: tidak ada ruang kosong di bawah fitur sebelum footer */
+.lp-hero{flex:1 0 auto}
