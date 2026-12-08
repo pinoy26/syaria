@@ -1,12 +1,12 @@
 /* js/pages/kelola.js — Kelola Data & Kelola Pengguna (admin) */
-import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612080837';
-import { S, FAK_ORDER, DB, BOOT, sess, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612080837';
-import { card, openModal } from '../ui-components.js?v=202612080837';
-import { SB } from '../api.js?v=202612080837';
-import { refresh } from '../nav.js?v=202612080837';
-import { reboot, loadData } from '../main.js?v=202612080837';
-import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612080837';
-import { lupakanAnggaran } from './anggaran.js?v=202612080837';
+import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612080840';
+import { S, FAK_ORDER, DB, BOOT, sess, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612080840';
+import { card, openModal } from '../ui-components.js?v=202612080840';
+import { SB } from '../api.js?v=202612080840';
+import { refresh } from '../nav.js?v=202612080840';
+import { reboot, loadData } from '../main.js?v=202612080840';
+import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612080840';
+import { lupakanAnggaran } from './anggaran.js?v=202612080840';
 
 /* ================= data admin bersama (dipakai Kelola Data & Kelola Pengguna) ================= */
 function ensureAdmin(){

@@ -1,10 +1,10 @@
 /* js/auth.js — halaman depan publik (beranda) & halaman masuk.
    Alur: beranda → tombol "Masuk" → halaman masuk (#masuk). Tombol kembali browser/HP kembali ke beranda. */
-import { $, esc, errMsg, perluKonfirmasi } from './utils.js?v=202612080837';
-import { THEME_BTN } from './theme.js?v=202612080837';
-import { SBC } from './api.js?v=202612080837';
-import { mulai, perluMuatUlang } from './main.js?v=202612080837';
-import { tandaiAktif } from './sesi.js?v=202612080837';
+import { $, esc, errMsg, perluKonfirmasi } from './utils.js?v=202612080840';
+import { THEME_BTN } from './theme.js?v=202612080840';
+import { SBC } from './api.js?v=202612080840';
+import { mulai, perluMuatUlang } from './main.js?v=202612080840';
+import { tandaiAktif } from './sesi.js?v=202612080840';
 
 var HASH_MASUK = '#masuk';
 var VIEW = '';
@@ -130,6 +130,7 @@ function halamanBeranda(){
         '<div class="lp-act">' + THEME_BTN + '<button type="button" class="btn primary lp-masuk" data-ke-masuk>Masuk' + IC_PANAH + '</button></div></div></header>' +
       '<section class="lp-hero"><div class="lp-art">' + HERO_ART + '</div>' +
         '<div class="lp-in lp-hero-in">' +
+          LOGO_DERET.replace('class="logo-deret"', 'class="logo-deret lp-logo"') +
           '<span class="lp-kicker">LANTERA · ' + TAGLINE + '</span>' +
           '<h1>Layanan Perencanaan Anggaran Terintegrasi untuk <em>Monitoring</em> Pagu, Realisasi, dan Revisi</h1>' +
           '<p>Data Laporan Ketersediaan Dana dan Rincian Kertas Kerja dari SAKTI diolah menjadi ringkasan yang mudah dibaca pimpinan dan unit kerja IAIN Ternate.</p>' +
@@ -139,7 +140,6 @@ function halamanBeranda(){
       '<section class="lp-fitur" aria-label="Fitur"><div class="lp-in lp-grid">' + FITUR.map(function(f){
           return '<div class="lp-f"><div class="lp-f-hd"><span class="lp-f-ic"><svg viewBox="0 0 24 24">' + f[2] + '</svg></span><h3>' + f[0] + '</h3></div><p>' + f[1] + '</p></div>';
         }).join('') + '</div></section>' +
-      '<section class="lp-mitra"><div class="lp-in">' + LOGO_DERET + '</div></section>' +
       '<footer class="lp-foot"><div class="lp-in"><span>© ' + TAHUN + ' · LANTERA — Layanan Perencanaan Anggaran Terintegrasi · IAIN Ternate</span><span>Data bersumber dari SAKTI</span></div></footer>' +
     '</div>';
   window.scrollTo(0, 0);
