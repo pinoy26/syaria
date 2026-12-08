@@ -1,10 +1,10 @@
 /* js/pages/berita.js — Kelola Berita & Pengumuman (admin keuangan & super admin) */
-import { $, esc, toast, tanya, errMsg } from '../utils.js?v=202612080241';
-import { S, FAK_ORDER } from '../state.js?v=202612080241';
-import { card } from '../ui-components.js?v=202612080241';
-import { SB, LAMPIRAN_TIPE, LAMPIRAN_MAKS, FLAYER_MAKS } from '../api.js?v=202612080241';
-import { refresh } from '../nav.js?v=202612080241';
-import { JENIS, pillJenis, tglBerita, tglLokal, ukuran, bukaHalamanBerita, muatBeritaDasbor } from '../berita.js?v=202612080241';
+import { $, esc, toast, tanya, errMsg } from '../utils.js?v=202612080812';
+import { S, FAK_ORDER, BOOT } from '../state.js?v=202612080812';
+import { card } from '../ui-components.js?v=202612080812';
+import { SB, LAMPIRAN_TIPE, LAMPIRAN_MAKS, FLAYER_MAKS } from '../api.js?v=202612080812';
+import { refresh } from '../nav.js?v=202612080812';
+import { JENIS, pillJenis, tglBerita, tglLokal, ukuran, bukaHalamanBerita, muatBeritaDasbor, durasiGeser } from '../berita.js?v=202612080812';
 
 /* list: semua berita; units: {kategori:[unit…]}; edit: berita yang sedang diubah (null = tulis baru); sasaran: [{kategori,unit}] */
 var K = { list: null, units: null, edit: null, sasaran: [], memuat: false };
@@ -47,7 +47,11 @@ export function renderKelolaBerita(){
   return '<div class="page-sec grid">' +
     card('b-form', K.edit ? 'Ubah berita' : 'Tulis berita',
       'Berita <b>publik</b> tampil di halaman login dan bisa dibaca siapa saja — jangan cantumkan data anggaran internal. Berita <b>internal</b> hanya tampil setelah pengguna masuk.', formHtml()) +
-    card('b-list', 'Daftar berita', 'Draf, berita terjadwal, dan berita kedaluwarsa hanya terlihat oleh admin.', listHtml()) + '</div>';
+    card('b-list', 'Daftar berita', 'Draf, berita terjadwal, dan berita kedaluwarsa hanya terlihat oleh admin.', listHtml()) +
+    card('b-geser', 'Tampilan panel berita', 'Berlaku untuk panel Berita di Ringkasan dasbor saat berita biasa (redaksi) yang tayang lebih dari 3: kartu berputar, yang teratas pindah ke paling bawah. Durasi flayer diatur per flayer di formulir.',
+      '<div class="form b-geser-form"><label class="f" for="bDurasiGeser">Durasi setiap pergeseran (detik)<input type="number" id="bDurasiGeser" min="3" max="60" step="1" value="' + durasiGeser() + '"></label>' +
+      '<div><button class="btn primary" type="button" id="bSimpanGeser">Simpan durasi</button></div></div>' +
+      '<p class="note" style="margin:6px 0 0">3–60 detik. Saat ini setiap ' + durasiGeser() + ' detik.</p>') + '</div>';
 }
 
 function listHtml(){
@@ -157,6 +161,13 @@ function awalHari(s){ var a = s.split('-').map(Number); return new Date(a[0], a[
 function akhirHari(s){ var a = s.split('-').map(Number); return new Date(a[0], a[1] - 1, a[2], 23, 59, 59).toISOString(); }
 
 function bind(){
+  if ($('bSimpanGeser')) $('bSimpanGeser').onclick = function(){
+    var t = this, v = Math.round(+$('bDurasiGeser').value);
+    if (!(v >= 3 && v <= 60)){ toast('Durasi geser berita 3–60 detik.', 'err', 'Durasi tidak sesuai'); $('bDurasiGeser').focus(); return; }
+    t.disabled = true;
+    SB.aturDurasiBerita(v).then(function(){ if (BOOT) BOOT.durasiBerita = v; t.disabled = false; toast('Panel berita bergeser setiap ' + v + ' detik. Pengguna lain mendapatkannya saat memuat ulang halaman.', 'ok', 'Durasi disimpan'); refresh(); })
+      .catch(function(e){ t.disabled = false; toast(errMsg(e), 'err', 'Gagal menyimpan'); });
+  };
   if (!$('bForm')) return;
   var publikChange = function(){ var pub = document.querySelector('input[name=bPublik]:checked').value === '1'; $('bSasaranWrap').hidden = pub; };
   [].forEach.call(document.querySelectorAll('input[name=bPublik]'), function(r){ r.onchange = publikChange; });

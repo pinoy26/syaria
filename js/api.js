@@ -1,6 +1,6 @@
 /* js/api.js — Lapisan Supabase: autentikasi, baca data, unggah, kelola pengguna */
-import { BOOT } from './state.js?v=202612080241';
-import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612080241';
+import { BOOT } from './state.js?v=202612080812';
+import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612080812';
 
 export var SBC = null; // klien supabase
 export var SB = {};
@@ -58,6 +58,7 @@ SB.boot = function(){
       if (aktif && !sess.all && !sess.scopes.length) { sess.allowed = false; sess.tanpaCakupan = true; }
       return {
         modul: (function(){ var m = {}; ((r[5] && !r[5].error && r[5].data) || []).forEach(function(x){ m[x.modul] = x; }); return m; })(),
+        durasiBerita: Math.min(60, Math.max(3, +set.BERITA_DURASI || 6)),
         session: sess, satker: set.NAMA_SATKER || '', kode: set.KODE_SATKER || '', akunNames: akun,
         periods: (r[4].data || []).map(function(x){
           return { periode: x.periode, label: x.label, diunggah: (x.diunggah_pada || '').replace('T', ' ').slice(0, 16),
@@ -339,6 +340,7 @@ SB.statusDipaUsulan = function(tahun){ return rpc('status_dipa_usulan', { p_tahu
 SB.ambilAlihFakultas = function(id, unit, alasan){ return rpc('ambil_alih_fakultas', { p_id: id, p_unit: unit, p_alasan: alasan || '' }); };
 SB.lepasAlihFakultas = function(id, unit){ return rpc('lepas_alih_fakultas', { p_id: id, p_unit: unit }); };
 SB.alihGabungan = function(id){ return SBC.from('gabungan_alih').select('*').eq('usulan_id', id).then(function(r){ if (r.error) throw r.error; return r.data || []; }); };
+SB.aturDurasiBerita = function(detik){ return rpc('atur_durasi_berita', { p_detik: detik }); };
 SB.kunciDipaUsulan = function(id){ return rpc('kunci_dipa_usulan', { p_id: id }); };
 SB.bukaKunciDipaUsulan = function(id, catatan){ return rpc('buka_kunci_dipa_usulan', { p_id: id, p_catatan: catatan || '' }); };
 SB.aturPengaturan = function(kunci, nilai){ return SBC.from('pengaturan').update({ nilai: nilai }).eq('kunci', kunci).then(function(r){ if (r.error) throw r.error; return true; }); };

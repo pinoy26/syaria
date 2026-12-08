@@ -1,8 +1,8 @@
 /* js/berita.js — Berita & Pengumuman: tampilan bersama (halaman login, lonceng dasbor, halaman baca berita) */
-import { $, esc, tgl, toast, errMsg } from './utils.js?v=202612080241';
-import { SB } from './api.js?v=202612080241';
-import { sess, antreanSaya, TAHAP_DISPO, namaTahap } from './state.js?v=202612080241';
-import { openModal, closeModal } from './ui-components.js?v=202612080241';
+import { $, esc, tgl, toast, errMsg } from './utils.js?v=202612080812';
+import { SB } from './api.js?v=202612080812';
+import { BOOT, sess, antreanSaya, TAHAP_DISPO, namaTahap } from './state.js?v=202612080812';
+import { openModal, closeModal } from './ui-components.js?v=202612080812';
 
 export var JENIS = { info: ['st-info', 'Info'], penting: ['st-crit', 'Penting'], tenggat: ['st-warn', 'Tenggat'] };
 export var IC_BERITA = '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>';
@@ -326,10 +326,13 @@ export function isiPanelBerita(){
   pasangGeser(h, pisah.redaksi);
 }
 var GRAD = { info: 'linear-gradient(135deg,#194276,#285ea6)', penting: 'linear-gradient(135deg,#7a1d1d,#c0392b)', tenggat: 'linear-gradient(135deg,#8a4b08,#f26b2c)' };
+/* durasi geser panel berita (detik), diatur di Kelola Berita */
+export function durasiGeser(){ return (BOOT && BOOT.durasiBerita) || 6; }
 function pasangGeser(host, items){
   if (host._geser) host._geser.henti();
   if (!items.length){ host.innerHTML = '<div class="empty rk-kosong">Belum ada berita atau pengumuman.</div>'; return; }
-  var n = items.length, geser = n > GESER_TAMPIL, posMaks = Math.max(0, n - GESER_TAMPIL);
+  /* lebih dari 3 berita: berputar — kartu teratas bergeser keluar lalu pindah ke paling bawah, kartu lain naik satu tingkat */
+  var n = items.length, geser = n > GESER_TAMPIL;
   host.innerHTML = '<div class="nws" role="region" aria-roledescription="carousel" aria-label="Berita dan pengumuman">' +
     '<div class="nws-vp"><div class="nws-track">' + items.map(function(b){
       var baru = !sudahDibaca(b.id);
@@ -338,24 +341,43 @@ function pasangGeser(host, items){
           (b.lampiran.some(function(l){ return !isFoto(l); }) ? '<span class="nws-pdf">PDF</span>' : '') + (baru ? '<span class="nw-dot" aria-label="Belum dibaca"></span>' : '') + '</span>' +
         '<b class="nws-judul">' + esc(b.judul) + '</b></span></button>'; }).join('') + '</div></div>' +
     (geser ? '<div class="nws-nav"><button type="button" class="nws-btn" data-nws="-1" aria-label="Berita sebelumnya">' + IC_KIRI + '</button><div class="nws-titik">' +
-      Array.apply(null, Array(posMaks + 1)).map(function(x, k){ return '<button type="button" data-nws-ke="' + k + '" aria-label="Geser ke berita ' + (k + 1) + '"' + (k ? '' : ' aria-current="true"') + '></button>'; }).join('') +
+      items.map(function(x, k){ return '<button type="button" data-nws-ke="' + k + '" aria-label="Geser ke berita ' + (k + 1) + '"' + (k ? '' : ' aria-current="true"') + '></button>'; }).join('') +
       '</div><button type="button" class="nws-btn" data-nws="1" aria-label="Berita berikutnya">' + IC_KANAN + '</button>' +
       '<button type="button" class="nws-semua" id="rkSemua">Lihat semua (' + n + ')</button></div>' : '') + '</div>';
   var root = host.firstChild, vp = root.querySelector('.nws-vp'), track = root.querySelector('.nws-track'), titik = root.querySelectorAll('[data-nws-ke]');
-  var st = { i: 0, t: null, tahan: 0, aktif: true };
+  var st = { i: 0, t: null, tahan: 0, aktif: true, jalan: false };
   /* tinggi kartu mengikuti tinggi petak: 3 kartu mengisi ruang yang tersedia */
   function ukur(){
     var gap = 10, tinggi = vp.clientHeight, hItem = Math.max(64, (tinggi - gap * (GESER_TAMPIL - 1)) / GESER_TAMPIL);
-    root.style.setProperty('--nh', hItem + 'px'); st.lang = hItem + gap; posisi();
+    root.style.setProperty('--nh', hItem + 'px'); st.lang = hItem + gap;
   }
-  function posisi(){ track.style.transform = 'translateY(' + (-(st.i * (st.lang || 0))) + 'px)';
-    [].forEach.call(titik, function(t, k){ if (k === st.i) t.setAttribute('aria-current', 'true'); else t.removeAttribute('aria-current'); }); }
+  function tandaTitik(){ [].forEach.call(titik, function(t, k){ if (k === st.i) t.setAttribute('aria-current', 'true'); else t.removeAttribute('aria-current'); }); }
+  /* tanpa animasi: pindahkan kartu teratas ke bawah (maju) atau kartu terbawah ke atas (mundur) */
+  function putar(arah){
+    if (arah > 0) track.appendChild(track.firstElementChild); else track.insertBefore(track.lastElementChild, track.firstElementChild);
+    st.i = (st.i + arah + n) % n;
+  }
+  function tanpaTransisi(fn){ track.style.transition = 'none'; fn(); void track.offsetHeight; track.style.transition = ''; }
+  function maju(){
+    if (st.jalan) return; st.jalan = true;
+    if (KURANGI){ putar(1); tandaTitik(); st.jalan = false; jadwal(); return; }
+    track.style.transform = 'translateY(' + (-(st.lang || 0)) + 'px)';
+    setTimeout(function(){ if (!st.aktif) return; tanpaTransisi(function(){ putar(1); track.style.transform = 'translateY(0)'; }); tandaTitik(); st.jalan = false; jadwal(); }, 620);
+  }
+  function mundur(){
+    if (st.jalan) return; st.jalan = true;
+    if (KURANGI){ putar(-1); tandaTitik(); st.jalan = false; jadwal(); return; }
+    tanpaTransisi(function(){ putar(-1); track.style.transform = 'translateY(' + (-(st.lang || 0)) + 'px)'; });
+    track.style.transform = 'translateY(0)'; tandaTitik();
+    setTimeout(function(){ st.jalan = false; jadwal(); }, 620);
+  }
   function jadwal(){ clearTimeout(st.t); st.t = null; if (!geser || KURANGI || st.tahan || document.hidden || !st.aktif) return;
-    st.t = setTimeout(function(){ if (!document.contains(root)){ henti(); return; } ke(st.i + 1); }, 6000); }
-  function ke(k){ st.i = k > posMaks ? 0 : k < 0 ? posMaks : k; posisi(); jadwal(); }
+    st.t = setTimeout(function(){ if (!document.contains(root)){ henti(); return; } maju(); }, durasiGeser() * 1000); }
+  /* titik: langsung ke berita ke-k di posisi teratas */
+  function ke(k){ if (st.jalan) return; var d = (k - st.i + n) % n; if (!d) return; tanpaTransisi(function(){ while (d--) putar(1); }); tandaTitik(); jadwal(); }
   function henti(){ st.aktif = false; clearTimeout(st.t); window.removeEventListener('resize', ukur); document.removeEventListener('visibilitychange', jadwal); host._geser = null; }
   host._geser = { henti: henti };
-  [].forEach.call(root.querySelectorAll('[data-nws]'), function(b){ b.onclick = function(){ ke(st.i + (+b.getAttribute('data-nws'))); }; });
+  [].forEach.call(root.querySelectorAll('[data-nws]'), function(b){ b.onclick = function(){ if (+b.getAttribute('data-nws') > 0) maju(); else mundur(); }; });
   [].forEach.call(titik, function(b){ b.onclick = function(){ ke(+b.getAttribute('data-nws-ke')); }; });
   root.addEventListener('mouseenter', function(){ st.tahan++; jadwal(); });
   root.addEventListener('mouseleave', function(){ st.tahan = Math.max(0, st.tahan - 1); jadwal(); });
@@ -369,12 +391,13 @@ function pasangGeser(host, items){
   });
   if ($('rkSemua')) $('rkSemua').onclick = bukaBeritaDasbor;
   /* gambar latar: foto pertama tiap berita (tautan sementara dari Storage privat) */
-  var foto = items.map(function(b){ return b.lampiran.filter(isFoto)[0]; });
-  var paths = foto.filter(Boolean).map(function(l){ return l.path; });
+  /* dipetakan menurut id berita (urutan kartu berubah saat berputar) */
+  var foto = {}; items.forEach(function(b){ var l = b.lampiran.filter(isFoto)[0]; if (l) foto[b.id] = l; });
+  var paths = Object.keys(foto).map(function(k){ return foto[k].path; });
   if (paths.length) SB.urlLampiran(paths).then(function(m){
     if (!st.aktif) return;
-    [].forEach.call(root.querySelectorAll('.nws-it'), function(el, k){ var l = foto[k], u = l && m[l.path]; if (u) el.querySelector('.nws-bg').style.backgroundImage = 'url("' + u + '")'; });
+    [].forEach.call(root.querySelectorAll('.nws-it'), function(el){ var l = foto[el.getAttribute('data-berita')], u = l && m[l.path]; if (u) el.querySelector('.nws-bg').style.backgroundImage = 'url("' + u + '")'; });
   }).catch(function(){});
-  requestAnimationFrame(ukur); setTimeout(function(){ if (st.aktif) ukur(); }, 400); jadwal();
+  requestAnimationFrame(ukur); setTimeout(function(){ if (st.aktif) ukur(); }, 400); tandaTitik(); jadwal();
 }
 export function bukaBeritaDasbor(){ bukaDaftar(DASBOR.items, 'Berita & pengumuman', { tandaiBaru: true, usulan: notifUsulan(), onBerubah: function(){ tampilBel(); isiPanelBerita(); }, asal: $('btnBerita') }); }
