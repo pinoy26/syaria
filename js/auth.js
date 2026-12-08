@@ -1,10 +1,10 @@
 /* js/auth.js — halaman depan publik (beranda) & halaman masuk.
    Alur: beranda → tombol "Masuk" → halaman masuk (#masuk). Tombol kembali browser/HP kembali ke beranda. */
-import { $, esc, errMsg, perluKonfirmasi } from './utils.js?v=202612080844';
-import { THEME_BTN } from './theme.js?v=202612080844';
-import { SBC } from './api.js?v=202612080844';
-import { mulai, perluMuatUlang } from './main.js?v=202612080844';
-import { tandaiAktif } from './sesi.js?v=202612080844';
+import { $, esc, errMsg, perluKonfirmasi } from './utils.js?v=202612080847';
+import { THEME_BTN } from './theme.js?v=202612080847';
+import { SBC } from './api.js?v=202612080847';
+import { mulai, perluMuatUlang } from './main.js?v=202612080847';
+import { tandaiAktif } from './sesi.js?v=202612080847';
 
 var HASH_MASUK = '#masuk';
 var VIEW = '';
@@ -15,7 +15,7 @@ var BRAND = '<div class="brand lentera">' + MARK + '<div><b>LANTERA</b><small>La
 var TAGLINE = 'Menerangi Perencanaan, Menyatukan Anggaran';
 /* logo instansi: berkas resmi diletakkan di folder assets/ (disembunyikan otomatis bila belum ada) */
 function logo(file, alt, cls){ return '<img class="' + cls + '" src="assets/' + file + '" alt="' + alt + '" onerror="this.hidden=true">'; }
-var LOGO_DERET = '<div class="logo-deret">' + logo('logo-kemenag.png', 'Kementerian Agama', 'logo-deret-img') + logo('logo-iain-ternate.png', 'IAIN Ternate', 'logo-deret-img') + logo('logo-pusaka.png', 'Pusaka Kementerian Agama', 'logo-deret-img') + logo('logo-kemenag-berdampak.png', 'Kemenag Berdampak', 'logo-deret-img') + '</div>';
+var LOGO_DERET = '<div class="logo-deret">' + logo('logo-kemenag.png', 'Kementerian Agama', 'logo-deret-img') + logo('logo-iain-ternate.png', 'IAIN Ternate', 'logo-deret-img') + '</div>';
 var IC_PANAH = '<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 var IC_KEMBALI = '<svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>';
 
