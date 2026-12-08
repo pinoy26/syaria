@@ -1,8 +1,8 @@
 /* js/berita.js — Berita & Pengumuman: tampilan bersama (halaman login, lonceng dasbor, halaman baca berita) */
-import { $, esc, tgl, toast, errMsg } from './utils.js?v=202612070356';
-import { SB } from './api.js?v=202612070356';
-import { sess, antreanSaya, TAHAP_DISPO, namaTahap } from './state.js?v=202612070356';
-import { openModal, closeModal } from './ui-components.js?v=202612070356';
+import { $, esc, tgl, toast, errMsg } from './utils.js?v=202612080222';
+import { SB } from './api.js?v=202612080222';
+import { sess, antreanSaya, TAHAP_DISPO, namaTahap } from './state.js?v=202612080222';
+import { openModal, closeModal } from './ui-components.js?v=202612080222';
 
 export var JENIS = { info: ['st-info', 'Info'], penting: ['st-crit', 'Penting'], tenggat: ['st-warn', 'Tenggat'] };
 export var IC_BERITA = '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>';
@@ -231,15 +231,13 @@ function bukaDaftar(items, judul, opsi){
 /* ================= beranda publik: 6 berita publik terbaru ================= */
 var BERANDA_BATAS = 6;
 export function muatBeritaBeranda(onAda){
-  Promise.all([SB.beritaTayang(true, BERANDA_BATAS, 'redaksi'), SB.beritaTayang(true, null, 'flayer')]).then(function(x){
-    var r = x[0], fl = pisahFlayer(x[1].items).flayer;
+  /* beranda publik: hanya berita redaksi; flayer tampil di dasbor (setelah masuk) saja */
+  SB.beritaTayang(true, BERANDA_BATAS, 'redaksi').then(function(r){
     var host = $('lpBerita'), sec = $('lpBeritaSec');
-    if (!host || !sec || (!r.items.length && !fl.length)) return;
-    host.innerHTML = (fl.length ? '<div class="lp-fl" id="lpFlayer"></div>' : '') +
-      (r.items.length ? '<div class="lp-nw">' + r.items.map(function(b){ return itemHtml(b, false); }).join('') + '</div>' : '') +
+    if (!host || !sec || !r.items.length) return;
+    host.innerHTML = '<div class="lp-nw">' + r.items.map(function(b){ return itemHtml(b, false); }).join('') + '</div>' +
       (r.total > r.items.length ? '<div class="tools nw-ft lp-nw-ft"><button type="button" class="btn" id="lpSemua">Lihat semua (' + r.total + ')</button></div>' : '');
     sec.hidden = false;
-    if (fl.length) pasangFlayer($('lpFlayer'), fl);
     bindItems(host, r.items, function(b, el){ bukaHalamanBerita(b, el); });
     if ($('lpSemua')) $('lpSemua').onclick = function(){
       var t = this; t.disabled = true;
