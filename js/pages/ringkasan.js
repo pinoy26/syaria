@@ -1,8 +1,8 @@
 /* js/pages/ringkasan.js — halaman Ringkasan Realisasi */
-import { $, esc, rp, pc, poin, tgl, tglPendek, blnTahun, yearFrac, endPrevMonth, sum, group, errMsg } from '../utils.js?v=202612090835';
-import { WAKTU, DB, D, S, SRC, FAK_ORDER, FAK_FULL, rows, unitCaption, isUnitUser, A2, status, pill } from '../state.js?v=202612090835';
-import { card, tipAttr, tipOf, track, printHead, IC, bindTips } from '../ui-components.js?v=202612090835';
-import { SB } from '../api.js?v=202612090835';
+import { $, esc, rp, pc, poin, tgl, tglPendek, blnTahun, yearFrac, endPrevMonth, sum, group, errMsg } from '../utils.js?v=202612090841';
+import { WAKTU, DB, D, S, SRC, FAK_ORDER, FAK_FULL, rows, unitCaption, isUnitUser, A2, status, pill } from '../state.js?v=202612090841';
+import { card, tipAttr, tipOf, track, printHead, IC, bindTips } from '../ui-components.js?v=202612090841';
+import { SB } from '../api.js?v=202612090841';
 
 /* ================= RINGKASAN ================= */
 function gauge(p){
@@ -156,8 +156,8 @@ export function renderRingkasan(){
     /* tabel seperti Ringkasan Anggaran: Fakultas, Rektorat (subtotal), Rektorat · PNBP & Rektorat · RM (per sumber dana) */
     var gaya=function(sd){ return sd==='RM'?'var(--rm)':sd==='PNP'?'var(--pnbp)':'var(--real)'; };
     var baris=function(nama,t,cls,sd){
-      return '<tr'+(cls?' class="'+cls+'"':'')+'><td>'+nama+'</td><td class="n">'+rp(t.pagu)+'</td><td class="n'+(t.bl?' ag-u-bl':'')+'">'+(t.bl?rp(t.bl):'–')+'</td>'+
-        '<td class="n">'+rp(t.sd)+'</td><td class="n'+(t.sisa<0?' neg':'')+'">'+rp(t.sisa)+'</td><td class="n ag-u-pct" style="color:'+gaya(sd)+'">'+pc(t.p)+'</td>'+
+      return '<tr'+(cls?' class="'+cls+'"':'')+'><td class="uk-nm">'+nama+'</td><td class="n" data-l="Pagu">'+dua(t.pagu)+'</td><td class="n'+(t.bl?' ag-u-bl':'')+'" data-l="Diblokir">'+(t.bl?dua(t.bl):'–')+'</td>'+
+        '<td class="n" data-l="Realisasi">'+dua(t.sd)+'</td><td class="n'+(t.sisa<0?' neg':'')+'" data-l="Sisa">'+(t.sisa<0?'−':'')+dua(t.sisa)+'</td><td class="n ag-u-pct" style="color:'+gaya(sd)+'">'+pc(t.p)+'</td>'+
         '<td class="ag-u-bar">'+track(t.p,gaya(sd))+'</td></tr>';
     };
     var isiKel=function(gs,sd){ return gs.map(function(g){ var rs=sd?g.rows.filter(function(r){return r.sumber===sd;}):g.rows; return baris(esc(g.key.split('|')[1]),sum(rs),sd?'ag-u-sd':'',sd); }).join(''); };

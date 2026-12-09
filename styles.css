@@ -1785,3 +1785,25 @@ button.btn.rd-perlu-simpan::before{content:'●';color:#f2b632;margin-right:2px;
   .rk-hal .rz-v b{font-size:13.5px}
   .rk-hal .rz-lbl{font-size:10.5px;overflow:hidden;text-overflow:ellipsis}
 }
+/* HP: tabel Capaian per unit kerja (Ringkasan) → kartu per unit */
+@media (max-width:640px){
+  .rk-u-tbl{overflow:visible}
+  .rk-u-tbl table,.rk-u-tbl tbody{display:block;width:100%!important;min-width:0!important}
+  .rk-u-tbl colgroup,.rk-u-tbl thead{display:none}
+  .rk-u-tbl tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;row-gap:6px;padding:10px 12px;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;background:var(--glass-strong)}
+  .rk-u-tbl td{display:block;border:0!important;padding:0!important;position:static!important;box-shadow:none!important;background:none!important;text-align:left!important;min-width:0}
+  .rk-u-tbl td.uk-nm{grid-column:1/-1;grid-row:1;padding-right:58px!important;font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:6px}
+  .rk-u-tbl tr{position:relative}
+  .rk-u-tbl td.ag-u-pct{position:absolute!important;top:10px;right:12px;text-align:right!important;font-size:14px;font-weight:700}
+  .rk-u-tbl td.ag-u-bar{grid-column:1/-1;grid-row:2;margin:2px 0 4px}
+  .rk-u-tbl td[data-l]{font-size:13px;font-weight:700;white-space:nowrap}
+  .rk-u-tbl td[data-l="Pagu"]{grid-column:1;grid-row:3} .rk-u-tbl td[data-l="Realisasi"]{grid-column:2;grid-row:3}
+  .rk-u-tbl td[data-l="Sisa"]{grid-column:1;grid-row:4} .rk-u-tbl td[data-l="Diblokir"]{grid-column:2;grid-row:4}
+  .rk-u-tbl td[data-l]::before{content:attr(data-l);display:block;font:600 10.5px var(--sans);color:var(--muted);letter-spacing:0;margin-bottom:1px}
+  .rk-u-tbl td .v-full{display:none}
+  .rk-u-tbl td .v-rk{display:inline}
+  .rk-u-tbl tr.ag-u-sec{background:var(--accent-soft);border-color:transparent}
+  .rk-u-tbl tr.ag-u-sub{background:color-mix(in srgb, var(--accent-soft) 45%, var(--glass-strong))}
+  .rk-u-tbl tr.ag-u-sd,.rk-u-tbl tr:not(.ag-u-sec):not(.ag-u-sub):not(.tot){margin-left:12px}
+  .rk-u-tbl tr.tot{border:1.5px solid var(--accent)}
+}
