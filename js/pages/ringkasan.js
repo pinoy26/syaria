@@ -1,8 +1,8 @@
 /* js/pages/ringkasan.js — halaman Ringkasan Realisasi */
-import { $, esc, rp, pc, poin, tgl, tglPendek, blnTahun, yearFrac, endPrevMonth, sum, group, errMsg } from '../utils.js?v=202612080847';
-import { WAKTU, DB, D, S, SRC, FAK_ORDER, FAK_FULL, rows, unitCaption, isUnitUser, A2, status, pill } from '../state.js?v=202612080847';
-import { card, tipAttr, tipOf, track, printHead, IC, bindTips } from '../ui-components.js?v=202612080847';
-import { SB } from '../api.js?v=202612080847';
+import { $, esc, rp, pc, poin, tgl, tglPendek, blnTahun, yearFrac, endPrevMonth, sum, group, errMsg } from '../utils.js?v=202612090758';
+import { WAKTU, DB, D, S, SRC, FAK_ORDER, FAK_FULL, rows, unitCaption, isUnitUser, A2, status, pill } from '../state.js?v=202612090758';
+import { card, tipAttr, tipOf, track, printHead, IC, bindTips } from '../ui-components.js?v=202612090758';
+import { SB } from '../api.js?v=202612090758';
 
 /* ================= RINGKASAN ================= */
 function gauge(p){
@@ -60,6 +60,15 @@ function kolom3d(gs){
     '<defs><linearGradient id="k3kilau" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient></defs>'+
     '<polygon points="10,'+(base+2)+' '+(10+dx)+','+(base-dy+2)+' '+(W-6)+','+(base-dy+2)+' '+(W-6-dx)+','+(base+2)+'" fill="var(--track)"/>'+s+'</svg>';
 }
+/* angka ringkas untuk HP (51,35 M · 83,75 jt); angka penuh tampil saat petak diketuk */
+function ringkas(v){ var a=Math.abs(v||0), s=v<0?'−':''; return s+(a>=1e9?(a/1e9).toLocaleString('id-ID',{maximumFractionDigits:2})+' M':a>=1e6?(a/1e6).toLocaleString('id-ID',{maximumFractionDigits:2})+' jt':rp(a)); }
+function dua(v){ return '<span class="v-full">'+rp(Math.abs(v))+'</span><span class="v-rk">'+ringkas(Math.abs(v))+'</span>'; }
+/* HP: ketuk petak angka = angka penuh/ringkas; tombol Rincian = buka/tutup baris keterangan */
+document.addEventListener('click',function(e){
+  var h=document.getElementById('c-hero'); if(!h) return;
+  if (e.target.closest('#c-hero .bn-rinci-tg')){ var on=h.classList.toggle('rinci'); e.target.closest('.bn-rinci-tg').setAttribute('aria-expanded',on?'true':'false'); return; }
+  if (e.target.closest('#c-hero .bn-pagu, #c-hero .bn-box') && window.matchMedia('(max-width:640px)').matches) h.classList.toggle('angka-penuh');
+});
 export function renderRingkasan(){
   var R=rows(), t=sum(R);
   var h='<div class="page-sec grid">'+printHead();
@@ -71,16 +80,18 @@ export function renderRingkasan(){
     '<div class="banner">'+
       '<div class="bn-top">'+
         '<div class="bn-pagu"><div class="bn-lbl">Total Pagu '+info+'<span class="bn-cap">'+esc(unitCaption())+'</span></div>'+
-          '<div class="bn-amt"><small>Rp</small>'+rp(t.pagu)+'</div></div>'+
+          '<div class="bn-amt"><small>Rp</small>'+dua(t.pagu)+'</div></div>'+
         '<div class="bn-boxes">'+
-          '<div class="bn-box bn-real"><span>Realisasi Belanja</span><b><small>Rp</small>'+rp(t.sd)+'</b></div>'+
-          '<div class="bn-box bn-sisa"><span>Sisa Pagu</span><b><small>Rp</small>'+(t.sisa<0?'−':'')+rp(Math.abs(t.sisa))+'</b>'+
+          '<div class="bn-box bn-real"><span>Realisasi Belanja</span><b><small>Rp</small>'+dua(t.sd)+'</b></div>'+
+          '<div class="bn-box bn-sisa"><span>Sisa Pagu</span><b><small>Rp</small>'+(t.sisa<0?'−':'')+dua(t.sisa)+'</b>'+
             (t.bl?'<small class="bn-ef">dapat digunakan Rp '+rp(t.sisa-t.bl)+'</small>':'')+'</div>'+
         '</div></div>'+
       '<div class="bn-bar" role="img" aria-label="Realisasi '+pc(t.p)+' dari pagu, sisa '+pc(pSisa)+'"><span class="bn-fill" style="width:'+wBar+'%"><em>'+pc(t.p)+'</em></span>'+
         (pSisa>0?'<span class="bn-sisa-lbl" style="left:'+wBar+'%"><em>'+pc(pSisa)+'</em></span>':'')+
         (t.bl&&t.pagu?'<span class="bn-blk" style="width:'+Math.min(100,t.bl/t.pagu*100).toFixed(2)+'%" title="Pagu diblokir Rp '+rp(t.bl)+'"></span>':'')+'</div>'+
+      '<button type="button" class="bn-rinci-tg" aria-expanded="false">Rincian<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>'+
       '<div class="bn-foot">'+
+        (t.bl?'<span class="bn-leg bn-hp">'+IK_REAL+'<span>Sisa dapat digunakan<br><b><small>Rp</small> '+rp(t.sisa-t.bl)+'</b></span></span>':'')+
         '<span class="bn-leg">'+IK_REAL+'<span>Realisasi periode ini<br><b><small>Rp</small> '+rp(t.ini)+'</b> <span class="bn-sub">'+poin(t.pagu?t.ini/t.pagu:0)+'</span></span></span>'+
         (t.lock?'<span class="bn-leg bn-lock">'+IK_LOCK+'<span>Lock pagu (proses revisi)<br><b><small>Rp</small> '+rp(t.lock)+'</b></span></span>':'')+
         (t.bl?'<span class="bn-leg bn-blok">'+IK_BLOK+'<span>Pagu diblokir (tidak dapat direalisasikan)<br><b><small>Rp</small> '+rp(t.bl)+'</b> <span class="bn-sub">'+pc(t.bl/t.pagu)+' pagu · dari RKK '+tgl(DB.blokir.versi.posisi)+'</span></span></span>':'')+

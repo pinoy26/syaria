@@ -1,22 +1,22 @@
 /* js/nav.js — navigasi: menu horizontal di header (desktop), bottom tab bar & sheet "Lainnya" (mobile), refresh halaman */
-import { $, esc, toast } from './utils.js?v=202612080847';
-import { S, BOOT, DB, EMPTY_F, sess, isAdmin, isSuperAdmin, punyaSalah, NAMA_PERAN, scopeLabel, persist, activeFilterCount, unitCaption } from './state.js?v=202612080847';
-import { bindTips, bindTreeSearch, hideTip, clearPageState, openLevel, openAll, openModal, closeModal } from './ui-components.js?v=202612080847';
-import { THEME_BTN } from './theme.js?v=202612080847';
-import { renderFilters } from './filters.js?v=202612080847';
-import { pdfCard, printCard, printAll } from './export.js?v=202612080847';
-import { renderRingkasan, loadTrend } from './pages/ringkasan.js?v=202612080847';
-import { renderUnit, renderUnitRincian, unitModalHtml, renderSumber, renderJenis, renderDipa } from './pages/analisis.js?v=202612080847';
-import { renderRiwayat, loadCompare } from './pages/riwayat.js?v=202612080847';
-import { renderPerhatian } from './pages/perhatian.js?v=202612080847';
-import { renderKelola, renderKelolaUser } from './pages/kelola.js?v=202612080847';
-import { renderLaporan } from './pages/laporan.js?v=202612080847';
-import { renderAnggaran, renderAnggaranUnit, renderAnggaranRKK, renderAnggaranRevisi, HAL_ANGGARAN } from './pages/anggaran.js?v=202612080847';
-import { renderUsulan, renderKelolaUsulan, renderMonitor } from './pages/usulan.js?v=202612080847';
-import { renderCocok } from './pages/cocok.js?v=202612080847';
-import { renderKelolaFitur } from './pages/fitur.js?v=202612080847';
-import { renderKelolaBerita } from './pages/berita.js?v=202612080847';
-import { IC_BERITA, isiPanelBerita, hitungMenuUsulan, bacaBaruDitutup } from './berita.js?v=202612080847';
+import { $, esc, toast } from './utils.js?v=202612090758';
+import { S, BOOT, DB, EMPTY_F, sess, isAdmin, isSuperAdmin, punyaSalah, NAMA_PERAN, scopeLabel, persist, activeFilterCount, unitCaption } from './state.js?v=202612090758';
+import { bindTips, bindTreeSearch, hideTip, clearPageState, openLevel, openAll, openModal, closeModal } from './ui-components.js?v=202612090758';
+import { THEME_BTN } from './theme.js?v=202612090758';
+import { renderFilters } from './filters.js?v=202612090758';
+import { pdfCard, printCard, printAll } from './export.js?v=202612090758';
+import { renderRingkasan, loadTrend } from './pages/ringkasan.js?v=202612090758';
+import { renderUnit, renderUnitRincian, unitModalHtml, renderSumber, renderJenis, renderDipa } from './pages/analisis.js?v=202612090758';
+import { renderRiwayat, loadCompare } from './pages/riwayat.js?v=202612090758';
+import { renderPerhatian } from './pages/perhatian.js?v=202612090758';
+import { renderKelola, renderKelolaUser } from './pages/kelola.js?v=202612090758';
+import { renderLaporan } from './pages/laporan.js?v=202612090758';
+import { renderAnggaran, renderAnggaranUnit, renderAnggaranRKK, renderAnggaranRevisi, HAL_ANGGARAN } from './pages/anggaran.js?v=202612090758';
+import { renderUsulan, renderKelolaUsulan, renderMonitor } from './pages/usulan.js?v=202612090758';
+import { renderCocok } from './pages/cocok.js?v=202612090758';
+import { renderKelolaFitur } from './pages/fitur.js?v=202612090758';
+import { renderKelolaBerita } from './pages/berita.js?v=202612090758';
+import { IC_BERITA, isiPanelBerita, hitungMenuUsulan, bacaBaruDitutup } from './berita.js?v=202612090758';
 
 /* ================= navigasi ================= */
 export var PAGES=[
@@ -43,6 +43,8 @@ export var PAGES=[
   {id:'kelola-usulan',t:'Pemeriksaan Revisi',g:'Admin',ic:'<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>',r:renderKelolaUsulan,notUnit:true,noData:true}
 ];
 var BOTTOM_MAIN=['ringkasan','anggaran','unit','perhatian'];
+/* label satu kata di bilah menu bawah (HP) */
+var LABEL_BAWAH={ringkasan:'Ringkasan',anggaran:'Anggaran',unit:'Unit',perhatian:'Perhatian'};
 /* ikon kelompok menu di sidebar */
 var GIC={
   'Dasbor':'<path d="M4 13h6V4H4zM14 20h6v-9h-6zM14 4v4h6V4zM4 20h6v-4H4z"/>',
@@ -142,7 +144,7 @@ export function renderNav(){
   var mainPages=BOTTOM_MAIN.map(function(id){ return visible.filter(function(p){return p.id===id;})[0]; }).filter(Boolean);
   var morePages=visible.filter(function(p){ return BOTTOM_MAIN.indexOf(p.id)<0; });
   var moreOn=morePages.some(function(p){ return p.id===S.page; });
-  var bh=mainPages.map(function(p){ return '<button type="button" data-page="'+p.id+'" class="'+(S.page===p.id?'on':'')+'"'+(S.page===p.id?' aria-current="page"':'')+'><svg viewBox="0 0 24 24">'+p.ic+'</svg><span>'+p.t+'</span></button>'; }).join('');
+  var bh=mainPages.map(function(p){ return '<button type="button" data-page="'+p.id+'" class="'+(S.page===p.id?'on':'')+'"'+(S.page===p.id?' aria-current="page"':'')+'><svg viewBox="0 0 24 24">'+p.ic+'</svg><span>'+(LABEL_BAWAH[p.id]||p.t)+'</span></button>'; }).join('');
   bh+='<button type="button" data-more class="'+(moreOn?'on':'')+'" aria-expanded="false"><svg viewBox="0 0 24 24">'+MORE_IC+'</svg><span>Lainnya</span></button>';
   $('bottomnav').innerHTML=bh;
   $('bottomnav').hidden=false;
