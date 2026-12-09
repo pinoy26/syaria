@@ -1,10 +1,10 @@
 /* js/pages/berita.js — Kelola Berita & Pengumuman (admin keuangan & super admin) */
-import { $, esc, toast, tanya, errMsg } from '../utils.js?v=202612090943';
-import { S, FAK_ORDER, BOOT } from '../state.js?v=202612090943';
-import { card } from '../ui-components.js?v=202612090943';
-import { SB, LAMPIRAN_TIPE, LAMPIRAN_MAKS, FLAYER_MAKS } from '../api.js?v=202612090943';
-import { refresh } from '../nav.js?v=202612090943';
-import { JENIS, pillJenis, tglBerita, tglLokal, ukuran, bukaHalamanBerita, muatBeritaDasbor, durasiGeser } from '../berita.js?v=202612090943';
+import { $, esc, toast, tanya, errMsg } from '../utils.js?v=202612090945';
+import { S, FAK_ORDER, BOOT } from '../state.js?v=202612090945';
+import { card } from '../ui-components.js?v=202612090945';
+import { SB, LAMPIRAN_TIPE, LAMPIRAN_MAKS, FLAYER_MAKS } from '../api.js?v=202612090945';
+import { refresh } from '../nav.js?v=202612090945';
+import { JENIS, pillJenis, tglBerita, tglLokal, ukuran, bukaHalamanBerita, muatBeritaDasbor, durasiGeser } from '../berita.js?v=202612090945';
 
 /* list: semua berita; units: {kategori:[unit…]}; edit: berita yang sedang diubah (null = tulis baru); sasaran: [{kategori,unit}] */
 var K = { list: null, units: null, edit: null, sasaran: [], memuat: false };

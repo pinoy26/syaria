@@ -1878,3 +1878,8 @@ label.btn.disabled{opacity:.6;pointer-events:none}
   .tbl-grid th.tg-k,.tbl-grid td.tg-k{width:auto;min-width:118px!important;max-width:none}
   .tbl-grid .tg-kw .code{overflow:visible;text-overflow:clip}
 }
+/* HP: Buka satu tingkat · Buka semua · Tutup semua dalam satu baris */
+@media (max-width:640px){
+  .card:has(.tbl-grid) > .tools{column-gap:5px}
+  .card:has(.tbl-grid) > .tools button.btn{flex:1 1 auto;justify-content:center;padding:4px 6px;font-size:11px;letter-spacing:-.01em}
+}
