@@ -1807,3 +1807,33 @@ button.btn.rd-perlu-simpan::before{content:'●';color:#f2b632;margin-right:2px;
   .rk-u-tbl tr.ag-u-sd,.rk-u-tbl tr:not(.ag-u-sec):not(.ag-u-sub):not(.tot){margin-left:12px}
   .rk-u-tbl tr.tot{border:1.5px solid var(--accent)}
 }
+/* batang realisasi selalu blok (di halaman Sumber Dana sempat tampil sebagai garis waktu saja) */
+.track{display:block}
+/* ================= HP tahap 2C: tabel bertingkat (Rincian Unit Kerja, Sumber Dana, Jenis Belanja, Struktur DIPA) → daftar ================= */
+@media (max-width:640px){
+  .tbl-grid{max-height:none;overflow:visible;border:0;background:none}
+  .tbl-grid table,.tbl-grid tbody{display:block;width:100%;min-width:0}
+  .tbl-grid thead{display:none}
+  .tbl-grid tbody tr{display:flex;flex-wrap:wrap;align-items:center;column-gap:6px;row-gap:4px;padding:8px 10px;border-bottom:1px solid var(--grid-line)}
+  .tbl-grid td{border:0!important;padding:0!important;position:static!important;box-shadow:none!important;min-width:0!important;max-width:none!important;background:none!important}
+  .tbl-grid td.tg-k{flex:none}
+  .tbl-grid td.tg-k:empty{display:none}
+  .tbl-grid td.tg-u{flex:1 1 0;font-size:13px}
+  .tbl-grid td[data-l]{flex:1 1 22%;text-align:left!important;font-size:12px;white-space:nowrap}
+  .tbl-grid td[data-l]::before{content:attr(data-l);display:block;font:600 10px var(--sans);color:var(--muted);letter-spacing:0}
+  .tbl-grid td.tg-ini,.tbl-grid td.tg-bl,.tbl-grid td.stc{display:none}
+  .tbl-grid td.tg-pct .minibar{display:none}
+  .tbl-grid td[data-l]:first-of-type{margin-left:0}
+  .tbl-grid .v-full{display:none}
+  .tbl-grid .v-rk{display:inline}
+  .tbl-grid tr.tot{position:static;border:1.5px solid var(--accent);border-radius:10px;margin-top:6px}
+  .tbl-grid tr.tot td{position:static!important}
+  /* nilai angka baris baru selalu mulai dari kiri, sejajar */
+  .tbl-grid td.tg-k{width:auto!important;min-width:0!important;max-width:none!important}
+  .tbl-grid td.tg-k .tg-kw{gap:2px}
+  .tbl-grid td.tg-k .code{font-size:11px}
+  /* nama di baris pertama; angka selalu turun ke baris kedua (pemecah baris lewat ::after) */
+  .tbl-grid td.tg-u{flex:1 1 0}
+  .tbl-grid tbody tr::after{content:'';order:1;flex-basis:100%;height:0}
+  .tbl-grid td[data-l]{order:2}
+}

@@ -1,6 +1,6 @@
 /* js/ui-components.js — kartu, tooltip, tabel bertingkat (komponen UI umum) */
-import { $, esc, rp, pc, sum, tgl, bukaJendela, tutupJendela } from './utils.js?v=202612090841';
-import { WAKTU, BOOT, DB, D, FAK_ORDER, FAK_FULL, SRC, S, pill, status, A2, A3, KODE_KL, KODE_IND } from './state.js?v=202612090841';
+import { $, esc, rp, pc, sum, tgl, bukaJendela, tutupJendela } from './utils.js?v=202612090854';
+import { WAKTU, BOOT, DB, D, FAK_ORDER, FAK_FULL, SRC, S, pill, status, A2, A3, KODE_KL, KODE_IND } from './state.js?v=202612090854';
 
 /* ================= komponen UI ================= */
 export var IC = {
@@ -132,6 +132,8 @@ var TREES={};
 export function clearPageState(){ TIPS.length=0; TREES={}; }
 /* label tingkat '<b class="code">KODE</b> nama' → [kode, nama] */
 function pisahLabel(l){ var m=String(l||'').match(/^\s*<b class="code">([\s\S]*?)<\/b>\s*([\s\S]*)$/); return m?[m[1],m[2]]:['',l]; }
+/* angka penuh (desktop) + ringkas (HP, mis. 1,38 M · 83,75 jt): yang tampil diatur CSS */
+function dua(v){ var a=Math.abs(v||0); return '<span class="v-full">'+rp(a)+'</span><span class="v-rk">'+(a>=1e9?(a/1e9).toLocaleString('id-ID',{maximumFractionDigits:2})+' M':a>=1e6?(a/1e6).toLocaleString('id-ID',{maximumFractionDigits:2})+' jt':rp(a))+'</span>'; }
 export function tree(id,R,levels){
   var root={id:id,children:[],rows:R};
   (function build(node,depth){
@@ -147,7 +149,7 @@ export function tree(id,R,levels){
   var statusBadge=function(p){ var s=status(p,WAKTU); return '<span class="st-badge '+s[0]+'" title="'+esc(s[1])+'" aria-label="'+esc(s[1])+'">'+ST_ICON[s[0]]+'</span>'; };
   /* kolom Blokir (seperti Monev Anggaran): tampil bila ada pagu diblokir; baris "Pagu diblokir" diberi tanda * */
   var adaBl=sum(R).bl>0;
-  var cols=function(t,blk){ return '<td class="n">'+rp(t.pagu)+'</td>'+(adaBl?'<td class="n tg-bl">'+(t.bl?rp(t.bl)+(blk?'<span class="rd-t" title="Pagu diblokir dari RKK SAKTI (RKK − FA Detail)">*</span>':''):'')+'</td>':'')+'<td class="n">'+rp(t.sd)+'</td><td class="n">'+rp(t.ini)+'</td><td class="n">'+pc(t.p)+'<span class="minibar"><b style="width:'+Math.min(100,t.p*100)+'%;'+(t.p>1.0001?'background:var(--crit)':'')+'"></b></span></td><td class="n'+(t.sisa<0?' neg':'')+'">'+rp(t.sisa)+'</td><td class="stc">'+statusBadge(t.p)+'</td>'; };
+  var cols=function(t,blk){ return '<td class="n" data-l="Pagu">'+dua(t.pagu)+'</td>'+(adaBl?'<td class="n tg-bl" data-l="Blokir">'+(t.bl?rp(t.bl)+(blk?'<span class="rd-t" title="Pagu diblokir dari RKK SAKTI (RKK − FA Detail)">*</span>':''):'')+'</td>':'')+'<td class="n" data-l="Realisasi">'+dua(t.sd)+'</td><td class="n tg-ini" data-l="Periode ini">'+rp(t.ini)+'</td><td class="n tg-pct" data-l="%">'+pc(t.p)+'<span class="minibar"><b style="width:'+Math.min(100,t.p*100)+'%;'+(t.p>1.0001?'background:var(--crit)':'')+'"></b></span></td><td class="n'+(t.sisa<0?' neg':'')+'" data-l="Sisa">'+(t.sisa<0?'−':'')+dua(t.sisa)+'</td><td class="stc">'+statusBadge(t.p)+'</td>'; };
   (function walk(n){
     n.children.forEach(function(c){
       var open=!!S.open[c.id], ind=c.depth*18;

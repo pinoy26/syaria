@@ -5,7 +5,7 @@
       dipakai bersama semua tab dan hilang saat browser ditutup. Sesi tersimpan tanpa cookie ini = browser
       sudah ditutup → sesi diakhiri. Tab baru tidak lagi bergantung pada jawaban tab lain (yang bisa sedang
       ditidurkan browser), sehingga membuka tab baru tidak meminta login ulang. */
-import { SBC } from './api.js?v=202612090841';
+import { SBC } from './api.js?v=202612090854';
 
 export var BATAS_MENIT = 60;
 var BATAS = BATAS_MENIT * 60 * 1000, PERINGATAN = 2 * 60 * 1000;
