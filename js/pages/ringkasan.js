@@ -1,8 +1,8 @@
 /* js/pages/ringkasan.js — halaman Ringkasan Realisasi */
-import { $, esc, rp, pc, poin, tgl, tglPendek, blnTahun, yearFrac, endPrevMonth, sum, group, errMsg } from '../utils.js?v=202612090825';
-import { WAKTU, DB, D, S, SRC, FAK_ORDER, FAK_FULL, rows, unitCaption, isUnitUser, A2, status, pill } from '../state.js?v=202612090825';
-import { card, tipAttr, tipOf, track, printHead, IC, bindTips } from '../ui-components.js?v=202612090825';
-import { SB } from '../api.js?v=202612090825';
+import { $, esc, rp, pc, poin, tgl, tglPendek, blnTahun, yearFrac, endPrevMonth, sum, group, errMsg } from '../utils.js?v=202612090835';
+import { WAKTU, DB, D, S, SRC, FAK_ORDER, FAK_FULL, rows, unitCaption, isUnitUser, A2, status, pill } from '../state.js?v=202612090835';
+import { card, tipAttr, tipOf, track, printHead, IC, bindTips } from '../ui-components.js?v=202612090835';
+import { SB } from '../api.js?v=202612090835';
 
 /* ================= RINGKASAN ================= */
 function gauge(p){
@@ -113,7 +113,7 @@ export function renderRingkasan(){
     tag=tag||'div';
     var v=function(lbl,val,cls){ return '<span class="rz-v"><span class="rz-lbl">'+lbl+' <small>(Rp)</small></span><b'+(cls?' class="'+cls+'"':'')+'>'+(val<0?'−':'')+dua(val)+'</b></span>'; };
     var isi='<span class="rz-hd"><span class="nm">'+nm+'</span>'+(kanan?'':'<span class="rz-pct">'+pc(g.p)+' <small>terealisasi</small></span>')+'</span>'+
-      '<span class="rz-vals">'+v('Pagu',g.pagu)+v('Realisasi',g.sd)+v('Sisa anggaran',g.sisa,g.sisa<0?'neg':'')+'</span>';
+      '<span class="rz-vals">'+v('Pagu',g.pagu)+v('Realisasi',g.sd)+v('Sisa<span class="lbl-pjg"> anggaran</span>',g.sisa,g.sisa<0?'neg':'')+'</span>';
     return '<'+tag+' class="rz-row'+(kanan?' rz-kanan':'')+'"'+(attrs||'')+'>'+(kanan?'<span class="rz-kiri">'+isi+'</span><span class="rz-graf">'+kanan+'</span>':isi)+'</'+tag+'>';
   };
   var srcBody='<div class="rz-list">'+bySrc.map(function(s){
