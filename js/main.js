@@ -1,14 +1,14 @@
 /* js/main.js — titik masuk: memuat data, mengikat event top-level, boot aplikasi */
-import { $, tgl, blnTahun, esc, errMsg, toast, yearFrac } from './utils.js?v=202612090902';
-import { S, setDB, setD, setWAKTU, setALL, setBoot, setAK, BOOT, ALL, EMPTY_F } from './state.js?v=202612090902';
-import { SB, SBC, sbInit } from './api.js?v=202612090902';
-import { closeModal } from './ui-components.js?v=202612090902';
-import { refresh, pulihkanDariAlamat, openSheet, closeSheet, sheetOpen, openFilterDrawer, closeFilterDrawer, filterDrawerOpen } from './nav.js?v=202612090902';
-import { tampilMasuk } from './auth.js?v=202612090902';
-import { bukaUbahSandi } from './akun.js?v=202612090902';
-import { rkkUntuk, hitungBlokir, barisBlokir } from './blokir.js?v=202612090902';
-import { muatBeritaDasbor, bukaBeritaDasbor, bukaDariUrl } from './berita.js?v=202612090902';
-import { periksaAwal, pantauAktivitas, pesanKeluar } from './sesi.js?v=202612090902';
+import { $, tgl, blnTahun, esc, errMsg, toast, yearFrac } from './utils.js?v=202612090905';
+import { S, setDB, setD, setWAKTU, setALL, setBoot, setAK, BOOT, ALL, EMPTY_F } from './state.js?v=202612090905';
+import { SB, SBC, sbInit } from './api.js?v=202612090905';
+import { closeModal } from './ui-components.js?v=202612090905';
+import { refresh, pulihkanDariAlamat, openSheet, closeSheet, sheetOpen, openFilterDrawer, closeFilterDrawer, filterDrawerOpen } from './nav.js?v=202612090905';
+import { tampilMasuk } from './auth.js?v=202612090905';
+import { bukaUbahSandi } from './akun.js?v=202612090905';
+import { rkkUntuk, hitungBlokir, barisBlokir } from './blokir.js?v=202612090905';
+import { muatBeritaDasbor, bukaBeritaDasbor, bukaDariUrl } from './berita.js?v=202612090905';
+import { periksaAwal, pantauAktivitas, pesanKeluar } from './sesi.js?v=202612090905';
 
 export function setData(d){
   setDB(d); setD(d.dims); setWAKTU(yearFrac(d.periode));

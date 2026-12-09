@@ -7,13 +7,13 @@
    → Akun → Header 1 (">") → Header 2 (">>") → Detail. Pilih baris, lalu pakai tombol di bilah alat:
    Rekam Header 1 / Rekam Header 2 / Rekam Detail / Ubah / Hapus. Perubahan disimpan ke database lewat
    simpan_salinan (struktur & item terblokir dijaga di server; aturan revisi diperiksa saat diajukan). */
-import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612090902';
-import { S, sess, isSuperAdmin, punya, KODE_KL, KODE_IND, labelStatus } from '../state.js?v=202612090902';
-import { card, openModal, closeModal } from '../ui-components.js?v=202612090902';
-import { SB } from '../api.js?v=202612090902';
-import { refresh, daftarSub } from '../nav.js?v=202612090902';
-import { bandingRKK } from './anggaran.js?v=202612090902';
-import { lupakanUsulan } from './usulan.js?v=202612090902';
+import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612090905';
+import { S, sess, isSuperAdmin, punya, KODE_KL, KODE_IND, labelStatus } from '../state.js?v=202612090905';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612090905';
+import { SB } from '../api.js?v=202612090905';
+import { refresh, daftarSub } from '../nav.js?v=202612090905';
+import { bandingRKK } from './anggaran.js?v=202612090905';
+import { lupakanUsulan } from './usulan.js?v=202612090905';
 
 var BISA_EDIT = ['draf', 'dikembalikan'], AKTIF = ['draf', 'diajukan', 'dikembalikan', 'disetujui'];
 var R = { lihat: null, cekKey: {}, daftar: null, mode: null, u: null, rows: null, basis: null, bl: {}, rk: {}, bas: [], vs: null, dv: null, sel: null, kotor: false, memuat: false, err: null, simpan: false };
@@ -275,6 +275,8 @@ function susunTampil(){
   return baris;
 }
 /* sel kolom Blokir: nilai blokir RKK − FA (*) / manual (M); di usulan, tanda blokir yang baru dipasang atau dibuka ditandai */
+/* angka penuh (desktop) + ringkas (HP) untuk jumlah baris kepala */
+function duaRd(v){ var a = Math.abs(v || 0); return '<span class="v-full">' + rp(v) + '</span><span class="v-rk">' + (v < 0 ? '−' : '') + (a >= 1e9 ? (a / 1e9).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + ' M' : a >= 1e6 ? (a / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + ' jt' : rp(a)) + '</span>'; }
 function selBlokir(r, i, dipa){
   var asal = R.basis[r.anggaran_id], semula = !!(asal && asal.blokir), kini = !!r.blokir;
   if (!dipa && kini !== semula){
@@ -388,7 +390,7 @@ export function renderRedesain(){
     dihapus().forEach(function(b){ tambahSel(jalur(b), -b.jumlah); });
   }
   var selItem = function(r){ var b = R.basis[r.anggaran_id]; return r.jumlah - (b ? b.jumlah : 0); };
-  var selTd = function(n){ return dipa ? '' : '<td class="n rd-sel' + (n > 0 ? ' pos' : n < 0 ? ' neg' : '') + '">' + (n ? tanda(n) : '') + '</td>'; };
+  var selTd = function(n){ return dipa ? '' : '<td' + (n ? ' data-l="Selisih"' : '') + ' class="n rd-sel' + (n > 0 ? ' pos' : n < 0 ? ' neg' : '') + '">' + (n ? tanda(n) : '') + '</td>'; };
   var blK = {}; R.rows.forEach(function(r){ var n = blk(r).blokir; if (n) jalur(r).forEach(function(k){ blK[k] = (blK[k] || 0) + n; }); });
   var IND = 7;
   var grid = '<div class="tbl rd-grid"><table><colgroup><col class="c-kode"><col><col class="c-n"><col class="c-sat"><col class="c-rp"><col class="c-rp">' + (dipa ? '' : '<col class="c-rp">') + (kc ? '<col class="c-rp">' : '') + '<col class="c-rp c-bl"><col class="c-sd">' + (ubah ? '<col class="c-cek">' : '') + '</colgroup>' +
@@ -402,11 +404,11 @@ export function renderRedesain(){
       if (b.hantu) return '<tr class="rd-item rd-hapus" title="Dihapus dari usulan · jumlah DIPA Rp ' + rp(b.r.jumlah) + '"><td class="code"></td><td class="rd-u">- ' + esc(b.r.uraian) + '</td>' +
         '<td class="n"></td><td></td><td class="n"></td><td class="n"></td>' + selTd(-b.r.jumlah) +
         '<td class="n rd-bl"></td><td class="rd-sd">' + sd(b.r.sumber) + '</td>' + (ubah ? '<td class="rd-cek"></td>' : '') + '</tr>';
-      if (b.jenis !== 'item') return '<tr class="rd-' + b.jenis + on + (R.clip && R.clip.key === b.key ? ' rd-dicopy' : '') + '" data-rd-sel="' + esc(b.key) + '" tabindex="0"><td class="code" style="padding-left:' + (KODE_IND[b.jenis] || 6) + 'px">' + esc(b.kode) + '</td><td class="rd-u">' + (b.jenis === 'h1' ? '&gt; ' : b.jenis === 'h2' ? '&gt;&gt; ' : '') + esc(b.n || '') + '</td><td></td><td></td><td></td><td class="n">' + rp(b.j) + '</td>' + selTd(selK[b.key] || 0) + rkkKepala(b) +
-        '<td class="n rd-bl">' + (blK[b.key] ? rp(blK[b.key]) : '') + '</td><td class="rd-sd">' + (b.jenis === 'akun' ? sd(b.r.sumber) : '') + '</td>' + (ubah ? kotak(b) : '') + '</tr>';
+      if (b.jenis !== 'item') return '<tr class="rd-' + b.jenis + on + (R.clip && R.clip.key === b.key ? ' rd-dicopy' : '') + '" data-rd-sel="' + esc(b.key) + '" tabindex="0"><td class="code" style="padding-left:' + (KODE_IND[b.jenis] || 6) + 'px">' + esc(b.kode) + '</td><td class="rd-u">' + (b.jenis === 'h1' ? '&gt; ' : b.jenis === 'h2' ? '&gt;&gt; ' : '') + esc(b.n || '') + '</td><td></td><td></td><td></td><td class="n rd-jml" data-l="Jumlah">' + duaRd(b.j) + '</td>' + selTd(selK[b.key] || 0) + rkkKepala(b) +
+        '<td class="n rd-bl"' + (blK[b.key] ? ' data-l="Blokir"' : '') + '>' + (blK[b.key] ? rp(blK[b.key]) : '') + '</td><td class="rd-sd">' + (b.jenis === 'akun' ? sd(b.r.sumber) : '') + '</td>' + (ubah ? kotak(b) : '') + '</tr>';
       var r = b.r, st = dipa ? '' : statusItem(r), i = blk(r);
       return '<tr class="rd-item' + (st ? ' rd-' + st : '') + (r._kunci ? ' rd-kunci' : '') + ccKelas(r) + on + '" data-rd-sel="' + b.key + '" tabindex="0"' + (r._kunci ? ' title="🔒 ' + esc(r._kunci.unit + ' · ' + r._kunci.teks) + '"' : '') + '><td class="code">' + (st === 'baru' ? 'baru' : st === 'ubah' ? 'ubah' : '') + '</td><td class="rd-u">- ' + esc(r.uraian) + '</td>' +
-        '<td class="n">' + vol(r.volume) + '</td><td>' + esc(r.satuan) + '</td><td class="n">' + (r.harga == null ? '' : rp(r.harga)) + '</td><td class="n"' + (!dipa && R.basis[r.anggaran_id] && R.basis[r.anggaran_id].jumlah !== r.jumlah ? ' title="Jumlah DIPA Rp ' + rp(R.basis[r.anggaran_id].jumlah) + '"' : '') + '>' + rp(r.jumlah) + '</td>' + selTd(dipa ? 0 : selItem(r)) + rkkItem(r) +
+        '<td class="n rd-vol" data-l="Volume">' + vol(r.volume) + (r.satuan ? '<span class="rd-sat-hp"> ' + esc(r.satuan) + '</span>' : '') + '</td><td class="rd-sat">' + esc(r.satuan) + '</td><td class="n rd-hrg" data-l="Harga">' + (r.harga == null ? '' : rp(r.harga)) + '</td><td class="n rd-jml" data-l="Jumlah"' + (!dipa && R.basis[r.anggaran_id] && R.basis[r.anggaran_id].jumlah !== r.jumlah ? ' title="Jumlah DIPA Rp ' + rp(R.basis[r.anggaran_id].jumlah) + '"' : '') + '>' + rp(r.jumlah) + '</td>' + selTd(dipa ? 0 : selItem(r)) + rkkItem(r) +
         selBlokir(r, i, dipa) + '<td class="rd-sd">' + sd(r.sumber) + '</td>' + (ubah ? kotak(b) : '') + '</tr>';
     }).join('') + '</tbody></table></div>';
   var hapus = dipa ? [] : dihapus();

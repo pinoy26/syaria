@@ -1855,3 +1855,33 @@ label.btn.disabled{opacity:.6;pointer-events:none}
   .rd-ring.rd-foot{gap:2px 12px;font-size:11px}
   .rd-ring.rd-foot b{font-size:12px}
 }
+/* satuan di samping volume: hanya di HP (desktop punya kolom Satuan sendiri) */
+.rd-sat-hp{display:none}
+@media (max-width:640px){ .rd-grid .rd-sat-hp{display:inline} }
+/* HP: lembar kerja Belanja Redesain → daftar bertingkat seperti Monev Realisasi (kode + uraian, lalu angka) */
+@media (max-width:640px){
+  .rd-grid{max-height:none!important;overflow:visible!important;border:0;background:none}
+  .rd-grid table,.rd-grid tbody{display:block;width:100%!important;min-width:0!important;table-layout:auto}
+  .rd-grid colgroup,.rd-grid thead{display:none}
+  .rd-grid tbody tr{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;row-gap:3px;padding:7px 8px;border-bottom:1px solid var(--grid-line)}
+  .rd-grid tbody tr::after{content:'';order:1;flex-basis:100%;height:0}
+  .rd-grid td{border:0!important;padding:0!important;position:static!important;box-shadow:none!important;min-width:0!important;width:auto!important;max-width:none!important;white-space:normal}
+  .rd-grid td:empty,.rd-grid td.rd-cek,.rd-grid td.rd-sat{display:none}
+  .rd-grid td.code{flex:none;font-size:11px;padding-left:0!important}
+  .rd-grid td.rd-u{flex:1 1 0;font-size:12.5px}
+  .rd-grid td[data-l],.rd-grid td.rd-sd{order:2;font-size:11.5px;white-space:nowrap;text-align:left!important}
+  .rd-grid td[data-l]{flex:1 1 28%}
+  .rd-grid td[data-l]::before{content:attr(data-l);display:block;font:600 10px var(--sans);color:var(--muted);letter-spacing:0}
+  .rd-grid td.rd-sd{flex:none;align-self:flex-end;font-size:10.5px;color:var(--muted)}
+  .rd-grid .v-full{display:none} .rd-grid .v-rk{display:inline}
+  .rd-grid tr.rd-item td.rd-jml .v-full,.rd-grid tr.rd-item td.rd-jml{font-weight:700}
+  .rd-grid tr.rd-hapus td.rd-u{text-decoration:none}
+}
+@media (max-width:640px){
+  .rd-grid tr.rd-item td.rd-sd{display:none}
+  .rd-grid td{background:none!important}
+  .rd-grid tr.rd-sub{background:color-mix(in srgb, #1565c0 10%, var(--grid-bg))}
+  .rd-grid tr.rd-akun{background:var(--grid-zebra)}
+  .rd-grid tr.sel{background:var(--accent-soft)}
+  .rd-card{padding-bottom:76px}
+}
