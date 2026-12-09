@@ -1718,10 +1718,9 @@ button.btn.rd-perlu-simpan::before{content:'●';color:#f2b632;margin-right:2px;
   .rk-hal .rk-br-sel{order:7} .rk-hal .rk-fl-sel{order:8}
   /* daftar pagu-realisasi per sumber: huruf lebih kecil */
   .rk-hal #c-jenis{font-size:12px}
-  /* pola tabel lebar di semua halaman: geser ke samping, kolom pertama tetap terlihat */
+  /* pola tabel lebar di semua halaman: seluruh tabel digeser ke samping (tanpa kolom yang diam) */
   .tbl:not(.rd-grid):not(.ft-tbl){-webkit-overflow-scrolling:touch}
   .tbl:not(.rd-grid):not(.tbl-grid) table{font-size:12.5px}
-  .tbl:not(.rd-grid):not(.pt-tbl):not(.tbl-grid) th:first-child,.tbl:not(.rd-grid):not(.pt-tbl):not(.tbl-grid) td:first-child{position:sticky;left:0;z-index:1;background:var(--surface);box-shadow:1px 0 0 var(--line)}
   .page-sec{min-width:0}
 }
 /* ================= HP tahap 2B: Pemeriksaan Revisi & disposisi pimpinan ================= */
@@ -1817,6 +1816,9 @@ button.btn.rd-perlu-simpan::before{content:'●';color:#f2b632;margin-right:2px;
   .tbl-grid th.tg-k,.tbl-grid td.tg-k{width:96px;min-width:96px!important;max-width:96px}
   .tbl-grid th.tg-u,.tbl-grid td.tg-u{min-width:170px}
   .tbl-grid .tg-kw .code{font-size:11px}
+  /* semua kolom ikut bergeser (tidak ada kolom yang diam), seperti Belanja Redesain; kepala tabel tetap di atas */
+  .tbl-grid td.tg-k,.tbl-grid td.tg-u,.tbl-grid td:first-child{position:static!important;box-shadow:none!important}
+  .tbl-grid th.tg-k,.tbl-grid th.tg-u,.tbl-grid th:first-child{left:auto!important;box-shadow:none!important}
 }
 /* tombol unggah berkas memakai <label class="btn"> (input file di dalamnya): gaya sama dengan tombol biasa */
 label.btn{font:600 13px var(--sans);display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:9px 16px;border:1px solid var(--line-strong);background:var(--glass-strong);color:var(--ink);cursor:pointer;white-space:nowrap;transition:border-color .15s,background .15s}
