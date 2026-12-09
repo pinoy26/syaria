@@ -1,12 +1,12 @@
 /* js/pages/kelola.js — Kelola Data & Kelola Pengguna (admin) */
-import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612090945';
-import { S, FAK_ORDER, DB, BOOT, sess, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612090945';
-import { card, openModal } from '../ui-components.js?v=202612090945';
-import { SB } from '../api.js?v=202612090945';
-import { refresh } from '../nav.js?v=202612090945';
-import { reboot, loadData } from '../main.js?v=202612090945';
-import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612090945';
-import { lupakanAnggaran } from './anggaran.js?v=202612090945';
+import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612092342';
+import { S, FAK_ORDER, DB, BOOT, sess, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612092342';
+import { card, openModal } from '../ui-components.js?v=202612092342';
+import { SB } from '../api.js?v=202612092342';
+import { refresh } from '../nav.js?v=202612092342';
+import { reboot, loadData } from '../main.js?v=202612092342';
+import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612092342';
+import { lupakanAnggaran } from './anggaran.js?v=202612092342';
 
 /* ================= data admin bersama (dipakai Kelola Data & Kelola Pengguna) ================= */
 function ensureAdmin(){
@@ -98,9 +98,9 @@ function bindKelolaData(){
   }; });
   var today=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
   $('upTgl').value=today;
-  $('upTahun').value=new Date().getFullYear();
+  $('upTahun').value=BOOT.ta||new Date().getFullYear();
   $('upJenis').onchange=function(){ var rkk=this.value==='RKK'; $('upTahunWrap').hidden=!rkk; $('upRevisiWrap').hidden=!rkk; };
-  $('upTgl').addEventListener('change',function(){ if(this.value) $('upTahun').value=this.value.slice(0,4); });
+
   if ($('btnSalinAturan')) $('btnSalinAturan').onclick=function(){
     var b=this, dari=+b.dataset.dari, ke=+b.dataset.ke;
     tanya({ judul:'Salin aturan unit kerja ke TA '+ke+'?', pesan:'Semua aturan unit kerja TA '+dari+' disalin menjadi aturan TA '+ke+'. Setelah itu aturan TA '+ke+' bisa diubah tanpa memengaruhi data TA '+dari+'.', ya:'Salin', bahaya:false }).then(function(ya){
@@ -149,6 +149,9 @@ function doUpload(){
   if (!f){ upStatus('err','Pilih file Excel terlebih dahulu.'); return; }
   if (!tg){ upStatus('err', jenis==='RKK'?'Isi tanggal posisi RKK (tanggal RKK diunduh dari SAKTI).':'Isi tanggal posisi data.'); return; }
   if (jenis==='RKK' && !(tahun>=2000 && tahun<=2100)){ upStatus('err','Isi tahun anggaran RKK, misalnya '+new Date().getFullYear()+'.'); return; }
+  /* Tahun Anggaran sesi: unggahan harus untuk tahun yang sedang dibuka agar data antar tahun tidak tercampur */
+  var thData=jenis==='RKK'?tahun:parseInt(String(tg).slice(0,4),10);
+  if (BOOT.ta && thData!==BOOT.ta){ upStatus('err','Sesi ini dibuka untuk TA '+BOOT.ta+', sedangkan data yang diunggah TA '+thData+'. Ganti tahun anggaran lewat menu akun (Ganti tahun anggaran) lalu unggah lagi.'); return; }
   if (jenis==='RKK' && revisi!=='' && !(/^\d{1,3}$/.test(revisi))){ upStatus('err','Nomor revisi DIPA harus angka 0–999, atau kosongkan agar dihitung otomatis.'); return; }
   if (typeof XLSX==='undefined'){ upGagal('Pembaca Excel gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.'); return; }
   upButton(true); upStatus('busy','Memeriksa usulan revisi yang sedang berjalan…');

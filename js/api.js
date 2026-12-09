@@ -1,6 +1,6 @@
 /* js/api.js — Lapisan Supabase: autentikasi, baca data, unggah, kelola pengguna */
-import { BOOT } from './state.js?v=202612090945';
-import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612090945';
+import { BOOT, taTersimpan } from './state.js?v=202612092342';
+import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612092342';
 
 export var SBC = null; // klien supabase
 export var SB = {};
@@ -41,11 +41,22 @@ SB.boot = function(){
       SBC.from('pengaturan').select('kunci,nilai'),
       SBC.from('ref_akun').select('kode,nama'),
       SBC.from('periode').select('*').order('periode'),
-      SBC.from('modul_akses').select('*')   /* Kelola Fitur & Akses; belum ada tabelnya = aturan bawaan */
+      SBC.from('modul_akses').select('*'),   /* Kelola Fitur & Akses; belum ada tabelnya = aturan bawaan */
+      SBC.from('anggaran_versi').select('tahun')
     ]).then(function(r){
       var p = r[0].data, cak = r[1].data || [], set = {}, akun = {};
       (r[2].data || []).forEach(function(x){ set[x.kunci] = x.nilai; });
       (r[3].data || []).forEach(function(x){ akun[x.kode] = x.nama; });
+      /* tahun anggaran yang punya data (RKK atau realisasi); TA sesi = pilihan saat masuk bila sah */
+      var semuaPos = r[4].data || [], tahunAda = [];
+      semuaPos.forEach(function(x){ var y = +String(x.periode).slice(0, 4); if (tahunAda.indexOf(y) < 0) tahunAda.push(y); });
+      ((r[6] && !r[6].error && r[6].data) || []).forEach(function(x){ if (tahunAda.indexOf(x.tahun) < 0) tahunAda.push(x.tahun); });
+      tahunAda.sort(function(a, b){ return b - a; });
+      var kini = new Date().getFullYear(), pilih = taTersimpan();
+      var boleh = tahunAda.concat([kini]);
+      var adminData = p && p.aktif && (p.peran === 'SUPERADMIN' || ((p.peran === 'PERENCANAAN' || p.peran === 'ADMIN') && (p.hak || []).indexOf('unggah') >= 0));
+      if (adminData) boleh.push((tahunAda[0] || kini) + 1);   /* menyiapkan tahun berikutnya */
+      var ta = boleh.indexOf(pilih) >= 0 ? pilih : (tahunAda[0] || kini);
       var aktif = !!(p && p.aktif);
       var sess = {
         uid: user.id, email: (p && p.email) || user.email, via: 'sandi', allowed: aktif,
@@ -59,8 +70,9 @@ SB.boot = function(){
       return {
         modul: (function(){ var m = {}; ((r[5] && !r[5].error && r[5].data) || []).forEach(function(x){ m[x.modul] = x; }); return m; })(),
         durasiBerita: Math.min(60, Math.max(3, +set.BERITA_DURASI || 6)),
+        tahunAda: tahunAda, ta: ta,
         session: sess, satker: set.NAMA_SATKER || '', kode: set.KODE_SATKER || '', akunNames: akun,
-        periods: (r[4].data || []).map(function(x){
+        periods: semuaPos.filter(function(x){ return +String(x.periode).slice(0, 4) === ta; }).map(function(x){
           return { periode: x.periode, label: x.label, diunggah: (x.diunggah_pada || '').replace('T', ' ').slice(0, 16),
             pengunggah: x.diunggah_oleh, file: x.nama_file, jumlah: x.jumlah_detail, pagu: x.pagu, lock: x.lock_pagu,
             sd: x.realisasi, sisa: x.sisa, persen: x.pagu ? x.realisasi / x.pagu : 0, cekPagu: x.cek_pagu, cekReal: x.cek_realisasi };
@@ -93,8 +105,19 @@ SB.data = function(periode){
 SB.tren = function(){
   return SBC.from('v_tren').select('periode,pagu,realisasi').order('periode').then(function(r){
     if (r.error) throw r.error;
-    return (r.data || []).map(function(x){ return { periode: x.periode, pagu: +x.pagu, sd: +x.realisasi }; });
+    return (r.data || []).filter(function(x){ return !BOOT || !BOOT.ta || +String(x.periode).slice(0, 4) === BOOT.ta; })
+      .map(function(x){ return { periode: x.periode, pagu: +x.pagu, sd: +x.realisasi }; });
   });
+};
+/* daftar tahun anggaran untuk halaman Masuk (sebelum login); tanpa fungsi database = tahun ini & tahun lalu */
+SB.daftarTahun = function(){
+  var kini = new Date().getFullYear(), cadangan = [kini, kini - 1];
+  return SBC.rpc('daftar_tahun_anggaran').then(function(r){
+    var l = (!r.error && r.data) || [];
+    if (!l.length) return cadangan;
+    if (l.indexOf(kini) < 0 && kini > l[0]) l.unshift(kini);   /* tahun berjalan selalu dapat dipilih */
+    return l;
+  }).catch(function(){ return cadangan; });
 };
 
 /* ---------- perbandingan revisi antara dua posisi ---------- */
@@ -292,7 +315,9 @@ var CACHE_AG = { versi: null, item: {} };
 SB.lupakanCacheAnggaran = function(){ CACHE_AG = { versi: null, item: {} }; };
 SB.anggaranVersi = function(){
   if (CACHE_AG.versi) return CACHE_AG.versi;
-  return CACHE_AG.versi = SBC.from('anggaran_versi').select('id,tahun,posisi,revisi_ke,jumlah_item,pagu,item_blokir,pagu_item_blokir').order('posisi').then(function(r){
+  var q = SBC.from('anggaran_versi').select('id,tahun,posisi,revisi_ke,jumlah_item,pagu,item_blokir,pagu_item_blokir').order('posisi');
+  if (BOOT && BOOT.ta) q = q.eq('tahun', BOOT.ta);   /* hanya DIPA Tahun Anggaran sesi */
+  return CACHE_AG.versi = q.then(function(r){
     if (r.error) throw r.error; return r.data || [];
   }).catch(function(e){ CACHE_AG.versi = null; throw e; });
 };
@@ -306,7 +331,9 @@ SB.anggaranItem = function(versiId){
 /* ---------- Usulan revisi anggaran (penulisan selalu lewat fungsi database yang memeriksa aturan) ---------- */
 function rpc(nama, arg){ return SBC.rpc(nama, arg).then(function(r){ if (r.error) throw r.error; return r.data; }); }
 SB.usulanDaftar = function(){
-  return SBC.from('usulan_revisi').select('*').order('diubah_pada', { ascending: false }).then(function(r){ if (r.error) throw r.error; return r.data || []; });
+  var q = SBC.from('usulan_revisi').select('*');
+  if (BOOT && BOOT.ta) q = q.eq('tahun', BOOT.ta);   /* hanya usulan Tahun Anggaran sesi */
+  return q.order('diubah_pada', { ascending: false }).then(function(r){ if (r.error) throw r.error; return r.data || []; });
 };
 SB.usulanDetail = function(id){
   return Promise.all([
@@ -422,7 +449,9 @@ SB.hapusTemplat = function(lama){
 };
 /* ---------- periode revisi fakultas/unit (dibuka & ditutup Super admin) ---------- */
 SB.periodeRevisi = function(){
-  return SBC.from('periode_revisi').select('*').order('mulai', { ascending: false }).then(function(r){ if (r.error) throw r.error; return r.data || []; });
+  var q = SBC.from('periode_revisi').select('*');
+  if (BOOT && BOOT.ta) q = q.eq('tahun', BOOT.ta);
+  return q.order('mulai', { ascending: false }).then(function(r){ if (r.error) throw r.error; return r.data || []; });
 };
 SB.aturPeriode = function(id, data){ return rpc('atur_periode_revisi', { p_id: id || null, p_data: data }); };
 SB.tutupPeriode = function(id){ return rpc('tutup_periode_revisi', { p_id: id }); };

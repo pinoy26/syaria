@@ -1,22 +1,22 @@
 /* js/nav.js — navigasi: menu horizontal di header (desktop), bottom tab bar & sheet "Lainnya" (mobile), refresh halaman */
-import { $, esc, toast } from './utils.js?v=202612090945';
-import { S, BOOT, DB, EMPTY_F, sess, isAdmin, isSuperAdmin, punyaSalah, NAMA_PERAN, scopeLabel, persist, activeFilterCount, unitCaption } from './state.js?v=202612090945';
-import { bindTips, bindTreeSearch, hideTip, clearPageState, openLevel, openAll, openModal, closeModal } from './ui-components.js?v=202612090945';
-import { THEME_BTN } from './theme.js?v=202612090945';
-import { renderFilters } from './filters.js?v=202612090945';
-import { pdfCard, printCard, printAll } from './export.js?v=202612090945';
-import { renderRingkasan, loadTrend } from './pages/ringkasan.js?v=202612090945';
-import { renderUnit, renderUnitRincian, unitModalHtml, renderSumber, renderJenis, renderDipa } from './pages/analisis.js?v=202612090945';
-import { renderRiwayat, loadCompare } from './pages/riwayat.js?v=202612090945';
-import { renderPerhatian } from './pages/perhatian.js?v=202612090945';
-import { renderKelola, renderKelolaUser } from './pages/kelola.js?v=202612090945';
-import { renderLaporan } from './pages/laporan.js?v=202612090945';
-import { renderAnggaran, renderAnggaranUnit, renderAnggaranRKK, renderAnggaranRevisi, HAL_ANGGARAN } from './pages/anggaran.js?v=202612090945';
-import { renderUsulan, renderKelolaUsulan, renderMonitor } from './pages/usulan.js?v=202612090945';
-import { renderCocok } from './pages/cocok.js?v=202612090945';
-import { renderKelolaFitur } from './pages/fitur.js?v=202612090945';
-import { renderKelolaBerita } from './pages/berita.js?v=202612090945';
-import { IC_BERITA, isiPanelBerita, hitungMenuUsulan, bacaBaruDitutup } from './berita.js?v=202612090945';
+import { $, esc, toast } from './utils.js?v=202612092342';
+import { S, BOOT, DB, EMPTY_F, sess, isAdmin, isSuperAdmin, punyaSalah, NAMA_PERAN, scopeLabel, persist, activeFilterCount, unitCaption } from './state.js?v=202612092342';
+import { bindTips, bindTreeSearch, hideTip, clearPageState, openLevel, openAll, openModal, closeModal } from './ui-components.js?v=202612092342';
+import { THEME_BTN } from './theme.js?v=202612092342';
+import { renderFilters } from './filters.js?v=202612092342';
+import { pdfCard, printCard, printAll } from './export.js?v=202612092342';
+import { renderRingkasan, loadTrend } from './pages/ringkasan.js?v=202612092342';
+import { renderUnit, renderUnitRincian, unitModalHtml, renderSumber, renderJenis, renderDipa } from './pages/analisis.js?v=202612092342';
+import { renderRiwayat, loadCompare } from './pages/riwayat.js?v=202612092342';
+import { renderPerhatian } from './pages/perhatian.js?v=202612092342';
+import { renderKelola, renderKelolaUser } from './pages/kelola.js?v=202612092342';
+import { renderLaporan } from './pages/laporan.js?v=202612092342';
+import { renderAnggaran, renderAnggaranUnit, renderAnggaranRKK, renderAnggaranRevisi, HAL_ANGGARAN } from './pages/anggaran.js?v=202612092342';
+import { renderUsulan, renderKelolaUsulan, renderMonitor } from './pages/usulan.js?v=202612092342';
+import { renderCocok } from './pages/cocok.js?v=202612092342';
+import { renderKelolaFitur } from './pages/fitur.js?v=202612092342';
+import { renderKelolaBerita } from './pages/berita.js?v=202612092342';
+import { IC_BERITA, isiPanelBerita, hitungMenuUsulan, bacaBaruDitutup } from './berita.js?v=202612092342';
 
 /* ================= navigasi ================= */
 export var PAGES=[
@@ -125,7 +125,8 @@ export function renderNav(){
   }).join('');
   /* navbar kanan: T.A. & kode satker (seperti SatuDJA) */
   /* pojok kanan navbar: logo IAIN Ternate + kode satker (tanpa T.A.) */
-  $('tbTa').innerHTML='<span class="tb-satker" title="'+esc((BOOT && BOOT.satker) || 'IAIN Ternate')+'"><img src="assets/logo-iain-ternate.png" alt="IAIN Ternate" onerror="this.hidden=true">'+(BOOT && BOOT.kode ? esc(BOOT.kode) : '')+'</span>';
+  $('tbTa').innerHTML=(BOOT && BOOT.ta ? '<button type="button" class="tb-ta-btn" data-ganti-ta title="Tahun anggaran sesi · klik untuk ganti">TA '+BOOT.ta+'</button>' : '')+
+    '<span class="tb-satker" title="'+esc((BOOT && BOOT.satker) || 'IAIN Ternate')+'"><img src="assets/logo-iain-ternate.png" alt="IAIN Ternate" onerror="this.hidden=true">'+(BOOT && BOOT.kode ? esc(BOOT.kode) : '')+'</span>';
   var s=sess(), role=ROLE_NAME[s.role]||'';
   var scopeNote=s.all?'Melihat seluruh data satker.':'Cakupan: '+esc(s.scopes.map(scopeLabel).join(', '))+'.';
   /* menu akun di bagian bawah sidebar (kursor diarahkan → panel: peran, email, cakupan, Ubah sandi, Keluar) */
@@ -136,6 +137,7 @@ export function renderNav(){
       '<div class="sn-fly"><div class="sn-fly-t">'+esc(role)+'</div>'+
         '<div class="sn-uinfo">'+esc(s.email)+'<span>'+scopeNote+'</span></div>'+
         '<div class="sn-fly-l">'+
+          '<button type="button" data-ganti-ta><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg><span>Ganti tahun anggaran</span></button>'+
           '<button type="button" data-pw><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M17 6l3 3M14 9l2 2"/></svg><span>Ubah sandi</span></button>'+
           '<button type="button" data-out><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg><span>Keluar</span></button>'+
         '</div></div></div>';
@@ -152,7 +154,7 @@ export function renderNav(){
   var sh='<div class="sheet-hd"><b>Lainnya</b>'+THEME_BTN+'</div><div class="sheet-list">'+
     morePages.map(function(p){ return '<button type="button" data-page="'+p.id+'" class="'+(S.page===p.id?'on':'')+'"><svg viewBox="0 0 24 24">'+p.ic+'</svg>'+p.t+lencana(p.id,H)+'</button>'; }).join('')+
     '</div><div class="sheet-hd"><b>'+esc(role)+'</b></div><p class="note" style="margin:0 0 12px">'+esc(s.email)+'<br>'+scopeNote+'</p>'+
-    '<div class="tools"><button class="btn" type="button" data-pw>Ubah sandi</button><button class="btn" type="button" data-out>Keluar</button></div>';
+    '<div class="tools"><button class="btn" type="button" data-ganti-ta>TA '+(BOOT&&BOOT.ta||'')+' · Ganti</button><button class="btn" type="button" data-pw>Ubah sandi</button><button class="btn" type="button" data-out>Keluar</button></div>';
   $('moreSheet').innerHTML=sh;
 }
 /* menu turun di header: klik untuk buka/tutup, klik di luar atau Esc menutup */
@@ -175,8 +177,9 @@ export function closeSheet(){ $('moreSheet').classList.remove('open'); $('sheetB
 export function sheetOpen(){ return $('moreSheet').classList.contains('open'); }
 export function refresh(){
   var p=PAGES.filter(function(x){ return x.id===S.page && tampil(x); })[0];
-  if (!p){ p = DB ? PAGES[0] : (punyaSalah(['unggah'])?PAGES.filter(function(x){return x.id==='kelola';})[0]:null); }
-  if (!p){ $('page').innerHTML='<div class="glass card"><h2>Belum ada data</h2><p class="note">Admin keuangan belum mengunggah laporan realisasi.</p></div>'; closeFilterDrawer(); renderNav(); return; }
+  /* tanpa data realisasi di TA sesi: buka Monev Anggaran (bila tersedia) atau Kelola Data untuk pengunggah */
+  if (!p){ p = DB ? PAGES[0] : (PAGES.filter(function(x){ return x.g==='Monev Anggaran' && tampil(x) && !terkunci(x); })[0] || (punyaSalah(['unggah'])?PAGES.filter(function(x){return x.id==='kelola';})[0]:null)); }
+  if (!p){ $('page').innerHTML='<div class="glass card"><h2>Belum ada data realisasi TA '+esc(String((BOOT&&BOOT.ta)||''))+'</h2><p class="note">Laporan realisasi tahun anggaran ini belum diunggah. Menu Monev Anggaran tetap dapat dibuka bila RKK tahun ini sudah ada; tahun lain dapat dibuka lewat menu akun → Ganti tahun anggaran.</p></div>'; closeFilterDrawer(); renderNav(); return; }
   S.page=p.id; persist(); clearPageState(); hideTip();
   renderNav();
   var noF=!DB||HAL_ANGGARAN.indexOf(p.id)>=0||p.id==='kelola'||p.id==='kelola-user'||p.id==='kelola-berita'||p.id==='unit'||p.id==='laporan';

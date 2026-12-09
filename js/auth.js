@@ -1,10 +1,11 @@
 /* js/auth.js — halaman depan publik (beranda) & halaman masuk.
    Alur: beranda → tombol "Masuk" → halaman masuk (#masuk). Tombol kembali browser/HP kembali ke beranda. */
-import { $, esc, errMsg, perluKonfirmasi } from './utils.js?v=202612090945';
-import { THEME_BTN } from './theme.js?v=202612090945';
-import { SBC } from './api.js?v=202612090945';
-import { mulai, perluMuatUlang } from './main.js?v=202612090945';
-import { tandaiAktif } from './sesi.js?v=202612090945';
+import { $, esc, errMsg, perluKonfirmasi } from './utils.js?v=202612092342';
+import { THEME_BTN } from './theme.js?v=202612092342';
+import { SBC, SB } from './api.js?v=202612092342';
+import { mulai, perluMuatUlang } from './main.js?v=202612092342';
+import { simpanTA, taTersimpan } from './state.js?v=202612092342';
+import { tandaiAktif } from './sesi.js?v=202612092342';
 
 var HASH_MASUK = '#masuk';
 var VIEW = '';
@@ -163,6 +164,7 @@ function halamanMasuk(catatan){
             '<form id="loginForm" class="lg-form">' +
               '<label class="f" for="lgId">Email<input type="email" id="lgId" autocomplete="username" required></label>' +
               '<label class="f" for="lgPw">Kata sandi<input type="password" id="lgPw" autocomplete="current-password" required></label>' +
+              '<label class="f" for="lgTa">Tahun anggaran<select id="lgTa"><option value="' + TAHUN + '">' + TAHUN + '</option></select></label>' +
               '<button class="btn primary lg-btn" type="submit" id="lgBtn">Masuk</button>' +
               '<div id="lgMsg" class="note" role="status" aria-live="polite"></div></form>' +
             '<button class="btn lg-lupa" type="button" id="lgLupa">Lupa kata sandi</button>' +
@@ -185,6 +187,7 @@ function halamanMasuk(catatan){
     var b = $('lgBtn'); b.disabled = true; $('lgMsg').textContent = 'Memeriksa…';
     SBC.auth.signInWithPassword({ email: $('lgId').value.trim(), password: $('lgPw').value }).then(function(r){
       if (r.error) throw r.error;
+      simpanTA(+$('lgTa').value);   /* Tahun Anggaran sesi, seperti SAKTI */
       tandaiAktif();
       history.replaceState(null, '', location.pathname + location.search);
       VIEW = '';
@@ -197,5 +200,11 @@ function halamanMasuk(catatan){
       if (perluKonfirmasi(x)) $('lgMsg').textContent = 'Email akun ini belum dikonfirmasi. Minta admin membuka Supabase → Authentication → Users → akun Anda → Confirm email.';
     });
   };
+  /* daftar tahun anggaran yang punya data; bawaan: pilihan terakhir, atau tahun terbaru */
+  SB.daftarTahun().then(function(l){
+    var el = $('lgTa'); if (!el) return;
+    var t = taTersimpan(), pilih = l.indexOf(t) >= 0 ? t : l[0];
+    el.innerHTML = l.map(function(y){ return '<option value="' + y + '"' + (y === pilih ? ' selected' : '') + '>' + y + '</option>'; }).join('');
+  });
   $('lgId').focus();
 }
