@@ -2,15 +2,15 @@
    Daftar usulan, editor (pemeriksaan langsung di browser), detail + tindakan per peran,
    Matriks Usulan Revisi (PDF/Excel) dan pencocokan dengan RKK baru setelah diinput ke SAKTI.
    Aturan yang sama diperiksa ulang di database saat disimpan/diajukan/disetujui. */
-import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612090905';
-import { S, DB, ALL, BOOT, FAK_ORDER, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan, TAHAP_DISPO, namaTahap, labelStatus, antreanSaya, bolehVerifikasi } from '../state.js?v=202612090905';
-import { htmlProgres, htmlAntrean, periodeAktif } from './pantau.js?v=202612090905';
-import { card, openModal, closeModal } from '../ui-components.js?v=202612090905';
-import { SB } from '../api.js?v=202612090905';
-import { refresh, keepScroll, daftarSub } from '../nav.js?v=202612090905';
-import { kunciItem } from './anggaran.js?v=202612090905';
-import { muatPdfLib } from './laporan.js?v=202612090905';
-import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202612090905';
+import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612090908';
+import { S, DB, ALL, BOOT, FAK_ORDER, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan, TAHAP_DISPO, namaTahap, labelStatus, antreanSaya, bolehVerifikasi } from '../state.js?v=202612090908';
+import { htmlProgres, htmlAntrean, periodeAktif } from './pantau.js?v=202612090908';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612090908';
+import { SB } from '../api.js?v=202612090908';
+import { refresh, keepScroll, daftarSub } from '../nav.js?v=202612090908';
+import { kunciItem } from './anggaran.js?v=202612090908';
+import { muatPdfLib } from './laporan.js?v=202612090908';
+import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202612090908';
 
 /* dipakai di dua menu: Monev Anggaran → Usulan Revisi (pengusul) dan Admin → Kelola Usulan Revisi (Admin perencanaan) */
 export var HAL_USULAN = ['anggaran-usulan', 'kelola-usulan'];

@@ -1885,3 +1885,20 @@ label.btn.disabled{opacity:.6;pointer-events:none}
   .rd-grid tr.sel{background:var(--accent-soft)}
   .rd-card{padding-bottom:76px}
 }
+/* HP: halaman Monev Realisasi bertabel bertingkat — kepala kartu ringkas, ruang untuk isi (seperti Belanja Redesain) */
+@media (max-width:640px){
+  .card:has(.tbl-grid){padding:10px 8px}
+  .card:has(.tbl-grid) > .card-h{margin-bottom:6px}
+  .card:has(.tbl-grid) > .card-h h2{font-size:14px}
+  .card:has(.tbl-grid) > .card-h p{display:none}
+  .card:has(.tbl-grid) .seg-row > .note{display:none}
+  .card:has(.tbl-grid) .seg-row{margin-bottom:6px}
+  .card:has(.tbl-grid) .seg button{padding:5px 12px;font-size:12px}
+  /* tombol buka/tutup & cari: satu baris kecil, legenda status disembunyikan */
+  .card:has(.tbl-grid) > .tools{flex-wrap:wrap;gap:6px;margin-bottom:6px!important}
+  .card:has(.tbl-grid) > .tools::-webkit-scrollbar{display:none}
+  .card:has(.tbl-grid) > .tools button.btn{flex:none;padding:5px 10px;font-size:11.5px}
+  .card:has(.tbl-grid) .tree-search{flex:1 1 100%;margin-left:0;padding:3px 8px}
+  .card:has(.tbl-grid) .tree-search input{font-size:12px;min-width:0;width:100%}
+  .card:has(.tbl-grid) .st-legend{display:none}
+}
