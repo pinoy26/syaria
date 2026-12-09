@@ -1866,3 +1866,15 @@ label.btn.disabled{opacity:.6;pointer-events:none}
   #c-hero .bn-box b span{font-size:inherit}
   #c-hero .bn-box .bn-ef{margin-top:-4px}
 }
+/* HP: kontrol posisi data di semua halaman — satu baris (TA · tanggal · ikon Filter), seperti Ringkasan */
+@media (max-width:640px){
+  #pageTools{display:flex;flex-wrap:nowrap;gap:6px;justify-content:flex-start;width:100%;margin-bottom:4px}
+  #pageTools .f{flex:1 1 auto;min-width:0}
+  #pageTools select{width:100%;min-width:0;padding-block:7px;font-size:13px}
+  #btnFilterToggle{flex:none;font-size:0;gap:0;padding:7px 10px}
+  #btnFilterToggle svg{width:18px;height:18px}
+  #btnFilterToggle .fcount{font-size:11px;margin-left:4px}
+  /* kolom Kode cukup lebar agar kode (mis. 2132.BEI.003) tidak terpotong */
+  .tbl-grid th.tg-k,.tbl-grid td.tg-k{width:auto;min-width:118px!important;max-width:none}
+  .tbl-grid .tg-kw .code{overflow:visible;text-overflow:clip}
+}
