@@ -2,15 +2,15 @@
    Daftar usulan, editor (pemeriksaan langsung di browser), detail + tindakan per peran,
    Matriks Usulan Revisi (PDF/Excel) dan pencocokan dengan RKK baru setelah diinput ke SAKTI.
    Aturan yang sama diperiksa ulang di database saat disimpan/diajukan/disetujui. */
-import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612090854';
-import { S, DB, ALL, BOOT, FAK_ORDER, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan, TAHAP_DISPO, namaTahap, labelStatus, antreanSaya, bolehVerifikasi } from '../state.js?v=202612090854';
-import { htmlProgres, htmlAntrean, periodeAktif } from './pantau.js?v=202612090854';
-import { card, openModal, closeModal } from '../ui-components.js?v=202612090854';
-import { SB } from '../api.js?v=202612090854';
-import { refresh, keepScroll, daftarSub } from '../nav.js?v=202612090854';
-import { kunciItem } from './anggaran.js?v=202612090854';
-import { muatPdfLib } from './laporan.js?v=202612090854';
-import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202612090854';
+import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612090858';
+import { S, DB, ALL, BOOT, FAK_ORDER, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan, TAHAP_DISPO, namaTahap, labelStatus, antreanSaya, bolehVerifikasi } from '../state.js?v=202612090858';
+import { htmlProgres, htmlAntrean, periodeAktif } from './pantau.js?v=202612090858';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612090858';
+import { SB } from '../api.js?v=202612090858';
+import { refresh, keepScroll, daftarSub } from '../nav.js?v=202612090858';
+import { kunciItem } from './anggaran.js?v=202612090858';
+import { muatPdfLib } from './laporan.js?v=202612090858';
+import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202612090858';
 
 /* dipakai di dua menu: Monev Anggaran → Usulan Revisi (pengusul) dan Admin → Kelola Usulan Revisi (Admin perencanaan) */
 export var HAL_USULAN = ['anggaran-usulan', 'kelola-usulan'];
@@ -688,7 +688,7 @@ function navAntrean(id){
 }
 function lampiranHtml(u, jenis, judul, ket, accept, bisa, wajib){
   var path = u[jenis + '_path'], nama = u[jenis + '_nama'];
-  return '<div class="pj-lamp"><div class="pj-lamp-t"><b>' + judul + '</b>' + (wajib ? ' <span class="neg" title="Wajib">*</span>' : '') + '<span class="note">' + ket + '</span></div><div class="pj-lamp-isi">' +
+  return '<div class="pj-lamp"><div class="pj-lamp-t"><b>' + judul + (wajib ? ' <span class="neg" title="Wajib">*</span>' : '') + '</b><span class="note">' + ket + '</span></div><div class="pj-lamp-isi">' +
     (path ? '<button class="btn" type="button" data-pj-lihat="' + esc(path) + '" data-nama="' + esc(nama) + '">' + esc(nama || 'Lihat berkas') + ' · ' + ukuran(u[jenis + '_ukuran']) + '</button>' : '<span class="note">Belum ada berkas</span>') +
     (bisa ? '<label class="btn">' + (path ? 'Ganti' : 'Pilih berkas') + '<input type="file" class="sr-only" accept="' + accept + '" data-pj-unggah="' + jenis + '"></label>' + (path ? '<button class="btn" type="button" data-pj-buang="' + jenis + '">Hapus</button>' : '') : '') +
     '</div></div>';
@@ -1118,8 +1118,8 @@ export function renderMonitor(){
   var saring = '<div class="form noprint us-saring">' +
     (thn.length > 1 ? '<label class="f" for="moTahun">Tahun anggaran<select id="moTahun">' + thn.map(function(t){ return '<option value="' + t + '"' + (t === MO.tahun ? ' selected' : '') + '>TA ' + t + '</option>'; }).join('') + '</select></label>' : '') +
     (units.length > 1 ? '<label class="f" for="moUnit">Unit<select id="moUnit">' + units.map(function(x){ return '<option value="' + esc(x.k) + '"' + (x.k === MO.unit ? ' selected' : '') + '>' + esc(x.nama + (x.unit && x.kat ? ' (' + x.kat + ')' : '')) + '</option>'; }).join('') + '</select></label>' : '') + '</div>';
-  var tabel = '<div class="tbl"><table><thead><tr><th>Status-History</th><th>Sumber</th><th>Owner</th><th>Tanggal</th><th class="n">Pagu unit</th><th>Status</th><th></th></tr></thead><tbody>' +
-    baris.map(function(b){ return '<tr><td><b>' + esc(b.h) + '</b></td><td>' + esc(b.asal) + '</td><td>' + esc(b.o) + '</td><td>' + tgl(b.t) + (b.w ? '<br><span class="note">' + esc(b.w) + '</span>' : '') + '</td>' +
-      '<td class="n">' + (b.pagu == null ? '—' : rp(b.pagu)) + '</td><td>' + b.st + '</td><td>' + (b.id ? '<button class="btn" type="button" data-mo-buka="' + b.id + '">Buka</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  var tabel = '<div class="tbl pt-tbl pt-kartu"><table><thead><tr><th>Status-History</th><th>Sumber</th><th>Owner</th><th>Tanggal</th><th class="n">Pagu unit</th><th>Status</th><th></th></tr></thead><tbody>' +
+    baris.map(function(b){ return '<tr><td class="pk-judul"><b>' + esc(b.h) + '</b></td><td data-l="Sumber">' + esc(b.asal) + '</td><td data-l="Owner">' + esc(b.o) + '</td><td data-l="Tanggal"><span>' + tgl(b.t) + (b.w ? ' <span class="note">' + esc(b.w) + '</span>' : '') + '</span></td>' +
+      '<td class="n" data-l="Pagu unit">' + (b.pagu == null ? '—' : rp(b.pagu)) + '</td><td data-l="Status">' + b.st + '</td><td class="pk-aksi">' + (b.id ? '<button class="btn" type="button" data-mo-buka="' + b.id + '">Buka</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
   return '<div class="page-sec grid">' + card('mo', judul, 'Riwayat DIPA dan usulan revisi unit, terbaru di atas. Owner = pihak yang sedang memegang usulan.', saring + tabel, '') + '</div>' + ikat();
 }

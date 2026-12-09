@@ -7,13 +7,13 @@
    → Akun → Header 1 (">") → Header 2 (">>") → Detail. Pilih baris, lalu pakai tombol di bilah alat:
    Rekam Header 1 / Rekam Header 2 / Rekam Detail / Ubah / Hapus. Perubahan disimpan ke database lewat
    simpan_salinan (struktur & item terblokir dijaga di server; aturan revisi diperiksa saat diajukan). */
-import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612090854';
-import { S, sess, isSuperAdmin, punya, KODE_KL, KODE_IND, labelStatus } from '../state.js?v=202612090854';
-import { card, openModal, closeModal } from '../ui-components.js?v=202612090854';
-import { SB } from '../api.js?v=202612090854';
-import { refresh, daftarSub } from '../nav.js?v=202612090854';
-import { bandingRKK } from './anggaran.js?v=202612090854';
-import { lupakanUsulan } from './usulan.js?v=202612090854';
+import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612090858';
+import { S, sess, isSuperAdmin, punya, KODE_KL, KODE_IND, labelStatus } from '../state.js?v=202612090858';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612090858';
+import { SB } from '../api.js?v=202612090858';
+import { refresh, daftarSub } from '../nav.js?v=202612090858';
+import { bandingRKK } from './anggaran.js?v=202612090858';
+import { lupakanUsulan } from './usulan.js?v=202612090858';
 
 var BISA_EDIT = ['draf', 'dikembalikan'], AKTIF = ['draf', 'diajukan', 'dikembalikan', 'disetujui'];
 var R = { lihat: null, cekKey: {}, daftar: null, mode: null, u: null, rows: null, basis: null, bl: {}, rk: {}, bas: [], vs: null, dv: null, sel: null, kotor: false, memuat: false, err: null, simpan: false };
@@ -315,7 +315,9 @@ export function renderRedesain(){
   if (!u){
     if (!R.rows || !R.u || !R.u.dipa || R.u.kunci !== R.dv){ muatDipa(); return '<div class="loading">Memuat Belanja Redesain…</div>'; }
   } else if (!R.rows || !R.u || R.u.id !== u.id){ muatSalinan(u); return '<div class="loading">Memuat ' + esc(u.judul) + '…</div>'; }
-  var dipa = !u, ubah = !dipa && bolehUbah(u), baris = susun(), sel = pilihan(baris), tampil = dipa ? baris : susunTampil();
+  /* HP: lembar kerja hanya dilihat (mengedit ratusan baris di layar kecil rawan salah sentuh) */
+  var hp = window.matchMedia('(max-width:640px)').matches;
+  var dipa = !u, ubah = !dipa && bolehUbah(u) && !hp, baris = susun(), sel = pilihan(baris), tampil = dipa ? baris : susunTampil();
   var adaKey = {}; baris.forEach(function(x){ adaKey[x.key] = 1; }); Object.keys(R.cekKey).forEach(function(k){ if (!adaKey[k]) delete R.cekKey[k]; });
   var pagu = R.rows.reduce(function(a, r){ return a + r.jumlah; }, 0), totBl = R.rows.reduce(function(a, r){ return a + blk(r).blokir; }, 0);
   var ring, alat = '', judul, sub, act = '';
@@ -356,7 +358,7 @@ export function renderRedesain(){
     if (R.lihat === u.id) act = '<div class="tools"><button class="btn" type="button" data-rd-kembali="' + u.id + '">‹ Kembali ke pengajuan</button><button class="btn" type="button" data-rd-tutup>Tutup</button></div>';
     /* daftar kerja operator saat input SAKTI: hanya sub komponen/akun yang berubah, termasuk yang dihapus */
     act += '<label class="rd-ubahsaja noprint" for="rdHanyaUbah"><input type="checkbox" id="rdHanyaUbah"' + (R.hanyaUbah ? ' checked' : '') + '> Hanya yang berubah</label>';
-    alat = !ubah ? '<div class="status-box us-telaah">' + esc(u.judul) + ' berstatus ' + esc(ST[u.status] || u.status) + ': hanya dapat dilihat. Baris kuning = diubah, hijau = baru, merah muda = dihapus.</div>' :
+    alat = !ubah ? '<div class="status-box us-telaah">' + (hp && bolehUbah(u) ? '📱 <b>Mode lihat di HP.</b> Untuk mengedit lembar kerja ' + esc(u.judul) + ', buka LANTERA di komputer/laptop.' : esc(u.judul) + ' berstatus ' + esc(ST[u.status] || u.status) + ': hanya dapat dilihat.') + ' Baris kuning = diubah, hijau = baru, merah muda = dihapus.</div>' :
       '<div class="rd-alat noprint" role="toolbar" aria-label="Alat Belanja Redesain">' +
         '<span class="rd-kiri" id="rdKiri">' + htmlKiri(sel) + '</span><span class="rd-sp"></span>' +
         (R.info ? '<span class="rd-info" role="status">' + esc(R.info) + '</span>' : '') +
