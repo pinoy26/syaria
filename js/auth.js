@@ -1,10 +1,10 @@
 /* js/auth.js — halaman depan publik (beranda) & halaman masuk.
    Alur: beranda → tombol "Masuk" → halaman masuk (#masuk). Tombol kembali browser/HP kembali ke beranda. */
-import { $, esc, errMsg, perluKonfirmasi } from './utils.js?v=202612090932';
-import { THEME_BTN } from './theme.js?v=202612090932';
-import { SBC } from './api.js?v=202612090932';
-import { mulai, perluMuatUlang } from './main.js?v=202612090932';
-import { tandaiAktif } from './sesi.js?v=202612090932';
+import { $, esc, errMsg, perluKonfirmasi } from './utils.js?v=202612090937';
+import { THEME_BTN } from './theme.js?v=202612090937';
+import { SBC } from './api.js?v=202612090937';
+import { mulai, perluMuatUlang } from './main.js?v=202612090937';
+import { tandaiAktif } from './sesi.js?v=202612090937';
 
 var HASH_MASUK = '#masuk';
 var VIEW = '';

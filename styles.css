@@ -1720,8 +1720,8 @@ button.btn.rd-perlu-simpan::before{content:'●';color:#f2b632;margin-right:2px;
   .rk-hal #c-jenis{font-size:12px}
   /* pola tabel lebar di semua halaman: geser ke samping, kolom pertama tetap terlihat */
   .tbl:not(.rd-grid):not(.ft-tbl){-webkit-overflow-scrolling:touch}
-  .tbl:not(.rd-grid) table{font-size:12.5px}
-  .tbl:not(.rd-grid):not(.pt-tbl) th:first-child,.tbl:not(.rd-grid):not(.pt-tbl) td:first-child{position:sticky;left:0;z-index:1;background:var(--surface);box-shadow:1px 0 0 var(--line)}
+  .tbl:not(.rd-grid):not(.tbl-grid) table{font-size:12.5px}
+  .tbl:not(.rd-grid):not(.pt-tbl):not(.tbl-grid) th:first-child,.tbl:not(.rd-grid):not(.pt-tbl):not(.tbl-grid) td:first-child{position:sticky;left:0;z-index:1;background:var(--surface);box-shadow:1px 0 0 var(--line)}
   .page-sec{min-width:0}
 }
 /* ================= HP tahap 2B: Pemeriksaan Revisi & disposisi pimpinan ================= */
@@ -1809,33 +1809,14 @@ button.btn.rd-perlu-simpan::before{content:'●';color:#f2b632;margin-right:2px;
 }
 /* batang realisasi selalu blok (di halaman Sumber Dana sempat tampil sebagai garis waktu saja) */
 .track{display:block}
-/* ================= HP tahap 2C: tabel bertingkat (Rincian Unit Kerja, Sumber Dana, Jenis Belanja, Struktur DIPA) → daftar ================= */
+/* HP: tabel bertingkat Monev Realisasi seperti lembar kerja Belanja Redesain — tabel digeser ke samping, kolom Kode tetap terlihat */
 @media (max-width:640px){
-  .tbl-grid{max-height:none;overflow:visible;border:0;background:none}
-  .tbl-grid table,.tbl-grid tbody{display:block;width:100%;min-width:0}
-  .tbl-grid thead{display:none}
-  .tbl-grid tbody tr{display:flex;flex-wrap:wrap;align-items:center;column-gap:6px;row-gap:4px;padding:8px 10px;border-bottom:1px solid var(--grid-line)}
-  .tbl-grid td{border:0!important;padding:0!important;position:static!important;box-shadow:none!important;min-width:0!important;max-width:none!important;background:none!important}
-  .tbl-grid td.tg-k{flex:none}
-  .tbl-grid td.tg-k:empty{display:none}
-  .tbl-grid td.tg-u{flex:1 1 0;font-size:13px}
-  .tbl-grid td[data-l]{flex:1 1 22%;text-align:left!important;font-size:12px;white-space:nowrap}
-  .tbl-grid td[data-l]::before{content:attr(data-l);display:block;font:600 10px var(--sans);color:var(--muted);letter-spacing:0}
-  .tbl-grid td.tg-ini,.tbl-grid td.tg-bl,.tbl-grid td.stc{display:none}
-  .tbl-grid td.tg-pct .minibar{display:none}
-  .tbl-grid td[data-l]:first-of-type{margin-left:0}
-  .tbl-grid .v-full{display:none}
-  .tbl-grid .v-rk{display:inline}
-  .tbl-grid tr.tot{position:static;border:1.5px solid var(--accent);border-radius:10px;margin-top:6px}
-  .tbl-grid tr.tot td{position:static!important}
-  /* nilai angka baris baru selalu mulai dari kiri, sejajar */
-  .tbl-grid td.tg-k{width:auto!important;min-width:0!important;max-width:none!important}
-  .tbl-grid td.tg-k .tg-kw{gap:2px}
-  .tbl-grid td.tg-k .code{font-size:11px}
-  /* nama di baris pertama; angka selalu turun ke baris kedua (pemecah baris lewat ::after) */
-  .tbl-grid td.tg-u{flex:1 1 0}
-  .tbl-grid tbody tr::after{content:'';order:1;flex-basis:100%;height:0}
-  .tbl-grid td[data-l]{order:2}
+  .tbl-grid{max-height:calc(100vh - 190px)}
+  .tbl-grid table{font-size:11.5px}
+  .tbl-grid th,.tbl-grid td{padding:6px 8px}
+  .tbl-grid th.tg-k,.tbl-grid td.tg-k{width:96px;min-width:96px!important;max-width:96px}
+  .tbl-grid th.tg-u,.tbl-grid td.tg-u{min-width:170px}
+  .tbl-grid .tg-kw .code{font-size:11px}
 }
 /* tombol unggah berkas memakai <label class="btn"> (input file di dalamnya): gaya sama dengan tombol biasa */
 label.btn{font:600 13px var(--sans);display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:9px 16px;border:1px solid var(--line-strong);background:var(--glass-strong);color:var(--ink);cursor:pointer;white-space:nowrap;transition:border-color .15s,background .15s}
