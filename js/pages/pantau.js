@@ -1,7 +1,7 @@
 /* js/pages/pantau.js — Pemeriksaan Revisi (Admin): progres usulan revisi semua fakultas/unit dan antrean tindakan.
    Hanya menyusun HTML; data, tab, dan tombol (data-us-buka, data-pt-*) diatur js/pages/usulan.js. */
-import { esc, rp } from '../utils.js?v=202612090758';
-import { TAHAP_DISPO, labelStatus, namaTahap } from '../state.js?v=202612090758';
+import { esc, rp } from '../utils.js?v=202612090825';
+import { TAHAP_DISPO, labelStatus, namaTahap } from '../state.js?v=202612090825';
 
 var LANGKAH = ['Draf', 'Disposisi', 'Ketua Tim', 'Pemeriksaan', 'Disetujui', 'SAKTI'];
 var NAMA_ST = { draf: 'Draf (belum dikirim)', dikembalikan: 'Dikembalikan ke fakultas', disetujui: 'Disetujui Super admin', diinput_sakti: 'Diinput SAKTI', selesai: 'Selesai', ditolak: 'Ditolak' };
@@ -64,12 +64,12 @@ export function htmlProgres(d, saring){
       else peringat = '<span class="pill st-warn ag-bl"><i></i>' + d.per.sisa + ' hari lagi</span>';
     }
     var sejak = u && u.status === 'diajukan' ? lama(u.tahap_sejak || u.diajukan_pada) : '—';
-    return '<tr><td><b>' + esc(r.x.nama) + '</b>' + (u ? '<br><span class="note">' + esc(u.judul) + '</span>' : '') + '</td>' +
-      '<td>' + jalur(u) + '</td><td>' + esc(teksStatus(u)) + (u && u.no_revisi ? '<br><span class="note">No. ' + esc(u.no_revisi) + '</span>' : '') + '</td>' +
-      '<td>' + (u && u.diajukan_pada ? esc(tglJam(u.diajukan_pada)) : '—') + '</td><td>' + esc(sejak) + '</td>' +
-      '<td class="n">' + (u ? rp(u.pagu_usulan) : '—') + '</td><td>' + penanda(u) + peringat + '</td>' +
-      '<td>' + (u ? '<button class="btn" type="button" data-us-buka="' + u.id + '">Buka</button>' : '') + '</td></tr>'; }).join('');
-  var tabel = '<div class="tbl pt-tbl"><table><thead><tr><th>Unit</th><th>Tahap</th><th>Status</th><th>Dikirim</th><th>Di tahap ini</th><th class="n">Pagu usulan</th><th>Catatan</th><th></th></tr></thead><tbody>' +
+    return '<tr><td class="pk-judul"><b>' + esc(r.x.nama) + '</b>' + (u ? '<br><span class="note">' + esc(u.judul) + '</span>' : '') + '</td>' +
+      '<td class="pk-jalur">' + jalur(u) + '</td><td class="pk-status" data-l="Status">' + esc(teksStatus(u)) + (u && u.no_revisi ? '<br><span class="note">No. ' + esc(u.no_revisi) + '</span>' : '') + '</td>' +
+      '<td data-l="Dikirim">' + (u && u.diajukan_pada ? esc(tglJam(u.diajukan_pada)) : '—') + '</td><td data-l="Di tahap ini">' + esc(sejak) + '</td>' +
+      '<td class="n" data-l="Pagu usulan">' + (u ? rp(u.pagu_usulan) : '—') + '</td><td class="pk-catatan">' + penanda(u) + peringat + '</td>' +
+      '<td class="pk-aksi">' + (u ? '<button class="btn" type="button" data-us-buka="' + u.id + '">Buka</button>' : '') + '</td></tr>'; }).join('');
+  var tabel = '<div class="tbl pt-tbl pt-kartu"><table><thead><tr><th>Unit</th><th>Tahap</th><th>Status</th><th>Dikirim</th><th>Di tahap ini</th><th class="n">Pagu usulan</th><th>Catatan</th><th></th></tr></thead><tbody>' +
     (isi || '<tr><td colspan="8"><div class="empty">Tidak ada unit pada saringan ini.</div></td></tr>') + '</tbody></table></div>';
   var gb = d.gab ? '<div class="pt-dipa"><div class="pt-dipa-t"><b>' + esc(d.gab.judul) + '</b> · ' + esc({ draf: 'disusun', dikembalikan: 'dibuka kembali', disetujui: 'dikunci', diinput_sakti: 'diinput SAKTI', selesai: 'selesai' }[d.gab.status] || d.gab.status) +
       '<br><span class="note">Buku besar revisi seluruh satker · selisih bagian non-fakultas ' + ((d.gab.pagu_usulan - d.gab.pagu_awal) ? 'Rp ' + rp(d.gab.pagu_usulan - d.gab.pagu_awal) : 'Rp 0') + '</span></div>' +
@@ -81,11 +81,11 @@ export function htmlProgres(d, saring){
 /* antrean tindakan pengguna (urut paling lama menunggu) */
 export function htmlAntrean(list, keterangan){
   if (!list.length) return '<div class="empty">Tidak ada usulan yang menunggu tindakan Anda.' + (keterangan ? '<br><span class="note">' + esc(keterangan) + '</span>' : '') + '</div>';
-  return '<div class="tbl pt-tbl"><table><thead><tr><th>#</th><th>Unit</th><th>Usulan</th><th>Tahap</th><th>Sejak</th><th>Menunggu</th><th>Catatan</th><th></th></tr></thead><tbody>' +
+  return '<div class="tbl pt-tbl pt-kartu"><table><thead><tr><th>#</th><th>Unit</th><th>Usulan</th><th>Tahap</th><th>Sejak</th><th>Menunggu</th><th>Catatan</th><th></th></tr></thead><tbody>' +
     list.map(function(u, i){ var nm = u.unit || u.kategori || 'Seluruh satker';
-      return '<tr><td>' + (i + 1) + '</td><td><b>' + esc(nm) + '</b></td><td>' + esc(u.judul) + '<br><span class="note">Pagu usulan Rp ' + rp(u.pagu_usulan) + '</span></td>' +
-        '<td>' + esc(namaTahap(u.tahap || 'PERIKSA')) + '</td><td>' + esc(tglJam(u.tahap_sejak || u.diajukan_pada)) + '</td><td><b>' + esc(lama(u.tahap_sejak || u.diajukan_pada)) + '</b></td>' +
-        '<td>' + penanda(u) + '</td><td><button class="btn primary" type="button" data-us-buka="' + u.id + '" data-antre>Periksa</button></td></tr>'; }).join('') + '</tbody></table></div>';
+      return '<tr><td class="pk-no">' + (i + 1) + '</td><td class="pk-judul"><b>' + esc(nm) + '</b></td><td class="pk-sub">' + esc(u.judul) + '<br><span class="note">Pagu usulan Rp ' + rp(u.pagu_usulan) + '</span></td>' +
+        '<td data-l="Tahap">' + esc(namaTahap(u.tahap || 'PERIKSA')) + '</td><td data-l="Sejak">' + esc(tglJam(u.tahap_sejak || u.diajukan_pada)) + '</td><td data-l="Menunggu"><b>' + esc(lama(u.tahap_sejak || u.diajukan_pada)) + '</b></td>' +
+        '<td class="pk-catatan">' + penanda(u) + '</td><td class="pk-aksi"><button class="btn primary" type="button" data-us-buka="' + u.id + '" data-antre>Periksa</button></td></tr>'; }).join('') + '</tbody></table></div>';
 }
 
 /* periode aktif: triwulan otomatis (1–7 Jan/Apr/Jul/Okt) atau periode khusus untuk semua unit */

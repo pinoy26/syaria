@@ -2,15 +2,15 @@
    Daftar usulan, editor (pemeriksaan langsung di browser), detail + tindakan per peran,
    Matriks Usulan Revisi (PDF/Excel) dan pencocokan dengan RKK baru setelah diinput ke SAKTI.
    Aturan yang sama diperiksa ulang di database saat disimpan/diajukan/disetujui. */
-import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612090758';
-import { S, DB, ALL, BOOT, FAK_ORDER, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan, TAHAP_DISPO, namaTahap, labelStatus, antreanSaya, bolehVerifikasi } from '../state.js?v=202612090758';
-import { htmlProgres, htmlAntrean, periodeAktif } from './pantau.js?v=202612090758';
-import { card, openModal, closeModal } from '../ui-components.js?v=202612090758';
-import { SB } from '../api.js?v=202612090758';
-import { refresh, keepScroll, daftarSub } from '../nav.js?v=202612090758';
-import { kunciItem } from './anggaran.js?v=202612090758';
-import { muatPdfLib } from './laporan.js?v=202612090758';
-import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202612090758';
+import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612090825';
+import { S, DB, ALL, BOOT, FAK_ORDER, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan, TAHAP_DISPO, namaTahap, labelStatus, antreanSaya, bolehVerifikasi } from '../state.js?v=202612090825';
+import { htmlProgres, htmlAntrean, periodeAktif } from './pantau.js?v=202612090825';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612090825';
+import { SB } from '../api.js?v=202612090825';
+import { refresh, keepScroll, daftarSub } from '../nav.js?v=202612090825';
+import { kunciItem } from './anggaran.js?v=202612090825';
+import { muatPdfLib } from './laporan.js?v=202612090825';
+import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202612090825';
 
 /* dipakai di dua menu: Monev Anggaran → Usulan Revisi (pengusul) dan Admin → Kelola Usulan Revisi (Admin perencanaan) */
 export var HAL_USULAN = ['anggaran-usulan', 'kelola-usulan'];
@@ -752,7 +752,7 @@ function renderPengajuanForm(){
   else if (u.status === 'diajukan') aksi = '<p class="note">Usulan sedang <b>' + esc(labelStatus(u)) + '</b>' + (u.tahap_sejak ? ' sejak ' + esc(String(u.tahap_sejak).slice(0, 16).replace('T', ' ')) : '') + '.</p>';
   if (punya('setujui') && u.status === 'diinput_sakti') aksi += kotakTolakDjpb();
   if (u.status === 'diinput_sakti') aksi += cocokRKK(d);
-  return '<div class="page-sec grid">' + kartu1 + kartu2 + kartu3 + lembarDispo(d) +
+  return '<div class="page-sec grid' + (modeKelola() ? ' pj-kelola' : '') + '">' + kartu1 + kartu2 + kartu3 + lembarDispo(d) +
     '<div class="two eq">' + card('us-aksi', 'Tindakan', aksi ? '' : 'Tidak ada tindakan untuk Anda pada status ini.', aksi, '') + card('us-riwayat', 'Riwayat', '', logHtml(d), '') + '</div></div>' + ikat();
 }
 /* muat ulang setelah tindakan; isian yang belum disimpan tetap dipertahankan */

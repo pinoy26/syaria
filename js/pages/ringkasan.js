@@ -1,8 +1,8 @@
 /* js/pages/ringkasan.js — halaman Ringkasan Realisasi */
-import { $, esc, rp, pc, poin, tgl, tglPendek, blnTahun, yearFrac, endPrevMonth, sum, group, errMsg } from '../utils.js?v=202612090758';
-import { WAKTU, DB, D, S, SRC, FAK_ORDER, FAK_FULL, rows, unitCaption, isUnitUser, A2, status, pill } from '../state.js?v=202612090758';
-import { card, tipAttr, tipOf, track, printHead, IC, bindTips } from '../ui-components.js?v=202612090758';
-import { SB } from '../api.js?v=202612090758';
+import { $, esc, rp, pc, poin, tgl, tglPendek, blnTahun, yearFrac, endPrevMonth, sum, group, errMsg } from '../utils.js?v=202612090825';
+import { WAKTU, DB, D, S, SRC, FAK_ORDER, FAK_FULL, rows, unitCaption, isUnitUser, A2, status, pill } from '../state.js?v=202612090825';
+import { card, tipAttr, tipOf, track, printHead, IC, bindTips } from '../ui-components.js?v=202612090825';
+import { SB } from '../api.js?v=202612090825';
 
 /* ================= RINGKASAN ================= */
 function gauge(p){
@@ -71,7 +71,7 @@ document.addEventListener('click',function(e){
 });
 export function renderRingkasan(){
   var R=rows(), t=sum(R);
-  var h='<div class="page-sec grid">'+printHead();
+  var h='<div class="page-sec grid rk-hal">'+printHead();
   /* header: banner Total Pagu / Realisasi / Sisa + batang komposisi, gauge realisasi vs waktu di samping */
   var pSisa=t.pagu?t.sisa/t.pagu:0, wBar=Math.min(100,Math.max(0,t.p*100));
   var tglPanjang=(+DB.periode.split('-')[2])+' '+blnTahun(DB.periode);
@@ -111,7 +111,7 @@ export function renderRingkasan(){
   /* kanan: grafik di sisi kanan baris (gauge); tanpa batang indikator */
   var realRow=function(nm,g,col,attrs,tag,kanan){
     tag=tag||'div';
-    var v=function(lbl,val,cls){ return '<span class="rz-v"><span class="rz-lbl">'+lbl+' <small>(Rp)</small></span><b'+(cls?' class="'+cls+'"':'')+'>'+rp(val)+'</b></span>'; };
+    var v=function(lbl,val,cls){ return '<span class="rz-v"><span class="rz-lbl">'+lbl+' <small>(Rp)</small></span><b'+(cls?' class="'+cls+'"':'')+'>'+(val<0?'−':'')+dua(val)+'</b></span>'; };
     var isi='<span class="rz-hd"><span class="nm">'+nm+'</span>'+(kanan?'':'<span class="rz-pct">'+pc(g.p)+' <small>terealisasi</small></span>')+'</span>'+
       '<span class="rz-vals">'+v('Pagu',g.pagu)+v('Realisasi',g.sd)+v('Sisa anggaran',g.sisa,g.sisa<0?'neg':'')+'</span>';
     return '<'+tag+' class="rz-row'+(kanan?' rz-kanan':'')+'"'+(attrs||'')+'>'+(kanan?'<span class="rz-kiri">'+isi+'</span><span class="rz-graf">'+kanan+'</span>':isi)+'</'+tag+'>';

@@ -1693,3 +1693,80 @@ button.btn.rd-perlu-simpan::before{content:'●';color:#f2b632;margin-right:2px;
   #c-hero .bn-hp{display:flex}
   #c-hero .bn-date{align-self:flex-start}
 }
+/* ================= HP tahap 2A: Ringkasan lanjutan & pola tabel ================= */
+@media (max-width:640px){
+  /* kartu sumber dana / jenis belanja: 3 petak ringkas sebaris, gauge kecil di samping */
+  .rk-hal .rz-row{padding:12px}
+  .rk-hal .rz-vals{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .rk-hal .rz-v{padding:2px 6px}
+  .rk-hal .rz-v:first-child{padding-left:0}
+  .rk-hal .rz-v+.rz-v{border-top:0;border-left:1px solid var(--line-strong)}
+  .rk-hal .rz-lbl{font-size:10.5px}
+  .rk-hal .rz-lbl small{display:none}
+  .rk-hal .rz-v b{font-size:14px}
+  .rk-hal .rz-v .v-full{display:none}
+  .rk-hal .rz-v .v-rk{display:inline}
+  .rk-hal .rz-hd .nm{font-size:13.5px}
+  .rk-hal .rz-pct{font-size:16px}
+  .rk-hal .rz-row.rz-kanan{grid-template-columns:minmax(0,1fr) 92px;gap:8px}
+  .rk-hal .rz-graf svg{width:92px;height:auto}
+  /* urutan kartu: gauge → sumber dana → jenis belanja → rincian → unit → tren → perhatian → berita → flayer */
+  .rk-hal{display:flex;flex-direction:column}
+  .rk-hal .rk-grid,.rk-hal > .two{display:contents}
+  .rk-hal #c-hero{order:0} .rk-hal #c-src{order:1} .rk-hal #c-type{order:2} .rk-hal #c-jenis{order:3}
+  .rk-hal #c-unit{order:4} .rk-hal #c-tren{order:5} .rk-hal #c-alert{order:6}
+  .rk-hal .rk-br-sel{order:7} .rk-hal .rk-fl-sel{order:8}
+  /* daftar pagu-realisasi per sumber: huruf lebih kecil */
+  .rk-hal #c-jenis{font-size:12px}
+  /* pola tabel lebar di semua halaman: geser ke samping, kolom pertama tetap terlihat */
+  .tbl:not(.rd-grid):not(.ft-tbl){-webkit-overflow-scrolling:touch}
+  .tbl:not(.rd-grid) table{font-size:12.5px}
+  .tbl:not(.rd-grid):not(.pt-tbl) th:first-child,.tbl:not(.rd-grid):not(.pt-tbl) td:first-child{position:sticky;left:0;z-index:1;background:var(--surface);box-shadow:1px 0 0 var(--line)}
+  .page-sec{min-width:0}
+}
+/* ================= HP tahap 2B: Pemeriksaan Revisi & disposisi pimpinan ================= */
+@media (max-width:640px){
+  /* tab Pemeriksaan Revisi bisa digeser bila tidak muat */
+  .seg-row .seg{max-width:100%;overflow-x:auto;scrollbar-width:none}
+  .seg-row .seg::-webkit-scrollbar{display:none}
+  /* tabel progres & antrean → kartu per unit/usulan */
+  .pt-kartu{overflow:visible}
+  .pt-kartu table,.pt-kartu tbody,.pt-kartu tr,.pt-kartu td{display:block;width:auto}
+  .pt-kartu thead{display:none}
+  .pt-kartu tr{position:relative;margin-bottom:10px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--glass-strong)}
+  .pt-kartu td{border:0!important;padding:3px 0!important;text-align:left!important;font-size:13px}
+  .pt-kartu td[data-l]{display:flex;justify-content:space-between;gap:10px}
+  .pt-kartu td[data-l]::before{content:attr(data-l);color:var(--muted);font:600 12px var(--sans);letter-spacing:0;flex:none}
+  .pt-kartu td.pk-judul{font-size:14.5px;padding-right:78px!important}
+  .pt-kartu td.pk-no{position:absolute;top:12px;right:12px;font-size:11px;color:var(--muted)}
+  .pt-kartu td.pk-jalur{padding:8px 0 6px!important}
+  .pt-kartu td.pk-jalur .pt-step{min-width:0}
+  .pt-kartu td.pk-catatan:empty{display:none}
+  .pt-kartu td.pk-aksi:empty{display:none}
+  .pt-kartu td.pk-aksi{padding-top:8px!important}
+  .pt-kartu td.pk-aksi .btn{width:100%;justify-content:center}
+  .pt-kartu td[colspan]{padding:0!important}
+  .pt-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .pt-chips::-webkit-scrollbar{display:none}
+  .pt-chips button{flex:none}
+  .pt-per .pt-sisa{margin-left:0}
+  .pt-kepala .btn{width:100%;justify-content:center}
+  .pt-nav{justify-content:space-between;gap:8px}
+  .pt-nav .btn{padding:7px 10px;font-size:12.5px}
+  /* detail usulan (Pemeriksaan Revisi): tindakan disposisi naik tepat setelah ringkasan & lampiran */
+  .pj-kelola{display:flex;flex-direction:column}
+  .pj-kelola > .two{display:contents}
+  .pj-kelola > .pt-nav{order:0} .pj-kelola #pj-info{order:1} .pj-kelola #pj-lamp{order:2} .pj-kelola #us-aksi{order:3}
+  .pj-kelola #us-dispo{order:4} .pj-kelola #us-riwayat{order:5} .pj-kelola #pj-surat{order:6}
+  .pj-kelola #gb-info{order:1} .pj-kelola #gb-fak{order:2}
+  /* tombol tindakan lebar penuh, mudah disentuh */
+  .dp-box{padding:12px}
+  .dp-box .tools,#us-aksi .tools{flex-direction:column;align-items:stretch}
+  .dp-box .tools .btn,#us-aksi .tools .btn{width:100%;justify-content:center;min-height:42px}
+  #us-aksi textarea{min-height:90px}
+  .us-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .pj-lamp{flex-direction:column;align-items:stretch;gap:8px}
+  .pj-lamp > *{flex:0 0 auto}
+  .pj-lamp-isi{flex-wrap:wrap}
+  .pj-lamp-isi .btn{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+}
