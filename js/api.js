@@ -1,6 +1,6 @@
 /* js/api.js — Lapisan Supabase: autentikasi, baca data, unggah, kelola pengguna */
-import { BOOT } from './state.js?v=202612090927';
-import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612090927';
+import { BOOT } from './state.js?v=202612090932';
+import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612090932';
 
 export var SBC = null; // klien supabase
 export var SB = {};
