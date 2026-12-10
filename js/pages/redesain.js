@@ -7,13 +7,13 @@
    → Akun → Header 1 (">") → Header 2 (">>") → Detail. Pilih baris, lalu pakai tombol di bilah alat:
    Rekam Header 1 / Rekam Header 2 / Rekam Detail / Ubah / Hapus. Perubahan disimpan ke database lewat
    simpan_salinan (struktur & item terblokir dijaga di server; aturan revisi diperiksa saat diajukan). */
-import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612100643';
-import { S, sess, isSuperAdmin, punya, KODE_KL, KODE_IND, labelStatus, taTutup } from '../state.js?v=202612100643';
-import { card, openModal, closeModal } from '../ui-components.js?v=202612100643';
-import { SB } from '../api.js?v=202612100643';
-import { refresh, daftarSub } from '../nav.js?v=202612100643';
-import { bandingRKK } from './anggaran.js?v=202612100643';
-import { lupakanUsulan } from './usulan.js?v=202612100643';
+import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612100748';
+import { S, sess, isSuperAdmin, punya, KODE_KL, KODE_IND, labelStatus, taTutup } from '../state.js?v=202612100748';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612100748';
+import { SB } from '../api.js?v=202612100748';
+import { refresh, daftarSub } from '../nav.js?v=202612100748';
+import { bandingRKK } from './anggaran.js?v=202612100748';
+import { lupakanUsulan } from './usulan.js?v=202612100748';
 
 var BISA_EDIT = ['draf', 'dikembalikan'], AKTIF = ['draf', 'diajukan', 'dikembalikan', 'disetujui'];
 var R = { lihat: null, cekKey: {}, daftar: null, mode: null, u: null, rows: null, basis: null, bl: {}, rk: {}, bas: [], vs: null, dv: null, sel: null, kotor: false, memuat: false, err: null, simpan: false };
@@ -137,7 +137,10 @@ function panelFakultas(u){
    usulan seluruh satker = isi usulan; usulan satu unit = DIPA basis unit lain + isi usulan unit itu.
    Hanya untuk dilihat; setelah RKK SAKTI yang lebih baru diunggah, dapat dicocokkan baris per baris. */
 var ST_PROYEKSI = ['disetujui', 'diinput_sakti'];
-function proyeksiDaftar(){ return (R.daftar || []).filter(function(u){ return u.histori && ST_PROYEKSI.indexOf(u.status) >= 0; }); }
+/* proyeksi = DIPA Usulan disetujui/diinput SAKTI yang RKK resminya BELUM diunggah; bila RKK dengan nomor revisi sama
+   (TA sama) sudah ada, proyeksinya disembunyikan walaupun usulannya belum ditandai selesai */
+function proyeksiDaftar(){ return (R.daftar || []).filter(function(u){ return u.histori && ST_PROYEKSI.indexOf(u.status) >= 0 &&
+  !(R.vs || []).some(function(v){ return v.tahun === u.tahun && v.revisi_ke != null && v.revisi_ke === u.revisi_ke; }); }); }
 function labelProyeksi(u){ return 'DIPA – Revisi ke ' + (u.revisi_ke || '?') + ' (proyeksi) · ' + u.judul + (u.unit || u.kategori ? ' · ' + (u.unit || u.kategori) : ''); }
 function muatProyeksi(u, vs){
   var basisV = vs.filter(function(x){ return x.id === u.versi_id; })[0];

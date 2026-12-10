@@ -1,6 +1,6 @@
 /* js/api.js — Lapisan Supabase: autentikasi, baca data, unggah, kelola pengguna */
-import { BOOT, taTersimpan } from './state.js?v=202612100643';
-import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612100643';
+import { BOOT, taTersimpan } from './state.js?v=202612100748';
+import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612100748';
 
 export var SBC = null; // klien supabase
 export var SB = {};
@@ -53,11 +53,11 @@ SB.boot = function(){
       semuaPos.forEach(function(x){ var y = +String(x.periode).slice(0, 4); if (tahunAda.indexOf(y) < 0) tahunAda.push(y); });
       ((r[6] && !r[6].error && r[6].data) || []).forEach(function(x){ if (tahunAda.indexOf(x.tahun) < 0) tahunAda.push(x.tahun); });
       tahunAda.sort(function(a, b){ return b - a; });
-      var kini = new Date().getFullYear(), pilih = taTersimpan();
+      var kini = +new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jayapura', year: 'numeric' }).format(new Date()), pilih = taTersimpan();
       var boleh = tahunAda.concat([kini]);
       var adminData = p && p.aktif && (p.peran === 'SUPERADMIN' || ((p.peran === 'PERENCANAAN' || p.peran === 'ADMIN') && (p.hak || []).indexOf('unggah') >= 0));
       if (adminData) boleh.push((tahunAda[0] || kini) + 1);   /* menyiapkan tahun berikutnya */
-      var ta = boleh.indexOf(pilih) >= 0 ? pilih : (tahunAda[0] || kini);
+      var ta = boleh.indexOf(pilih) >= 0 ? pilih : kini;   /* bawaan = tahun berjalan, bukan tahun terbaru yang punya data */
       var aktif = !!(p && p.aktif);
       /* tutup buku: lewat 31 Desember TA itu (WIT) = ditutup, kecuali dibuka sementara Super admin */
       var hariWIT = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jayapura' }).format(new Date());
