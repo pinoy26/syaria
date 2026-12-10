@@ -7,7 +7,7 @@
      - blokir per ITEM = jumlah item RKK − pagu item FA pasangannya (rincian tampilan).
    Item RKK tidak bernomor dan uraiannya berbeda tipis dari FA ("[7 KALI x 3 HARI]", spasi ganda),
    jadi item dipasangkan per kelompok menurut uraian yang dinormalkan, urut kemunculan. */
-import { SB } from './api.js?v=202612100204';
+import { SB } from './api.js?v=202612100629';
 
 export function kunciKelompok(r){ return [r.prog, r.kro, r.ro, r.sub, r.akun].join('|'); }
 function normal(s){ return String(s || '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
@@ -69,4 +69,25 @@ export function rkkUntuk(periode){
     if (!v) return null;
     return SB.anggaranItem(v.id).then(function(rows){ return { versi: v, rows: rows }; });
   }).catch(function(){ return null; });
+}
+
+/* FA "sezaman" untuk satu versi RKK: posisi realisasi terakhir selama versi itu berlaku (dari posisinya sampai
+   sebelum versi berikutnya di tahun yang sama). Versi lama TIDAK dibandingkan dengan FA terbaru — FA terbaru sudah
+   mengikuti DIPA revisi berikutnya sehingga blokirnya terhitung terlalu besar. Sama dengan fungsi blokir_item. */
+export function periodeSezaman(v, versi, periods){
+  if (!v) return null;
+  var th = v.tahun, ps = (periods || []).map(function(p){ return p.periode || p; }).filter(function(p){ return +String(p).slice(0, 4) === th; }).sort();
+  if (!ps.length) return null;
+  var berikut = (versi || []).filter(function(x){ return x.tahun === th && x.posisi > v.posisi; }).map(function(x){ return x.posisi; }).sort()[0] || null;
+  var sebelumBerikut = ps.filter(function(p){ return !berikut || p < berikut; });
+  var dalam = sebelumBerikut.filter(function(p){ return p >= v.posisi; });
+  return dalam.length ? dalam[dalam.length - 1] : sebelumBerikut.length ? sebelumBerikut[sebelumBerikut.length - 1] : ps[ps.length - 1];
+}
+/* baris FA (bentuk sama dengan ALL di main.js) untuk satu posisi; disimpan sementara per posisi */
+var CACHE_FA = {};
+export function faPosisi(periode){
+  if (CACHE_FA[periode]) return CACHE_FA[periode];
+  return CACHE_FA[periode] = SB.data(periode).then(function(d){
+    return d.items.map(function(a){ return { prog: a[0], keg: String(a[1]), kro: a[2], ro: a[3], komp: String(a[4]), sub: a[5], akun: String(a[6]), sumber: a[7], no: a[8], item: a[9], pagu: a[10], kat: a[16], unit: a[17] }; });
+  }).catch(function(e){ delete CACHE_FA[periode]; throw e; });
 }
