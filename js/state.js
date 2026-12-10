@@ -59,9 +59,11 @@ export var HAK=[
   ['unggah','Kelola Data: unggah RKK/realisasi & pemetaan unit'],
   ['berita','Mengelola berita']
 ];
-export var HAK_AWAL={PERENCANAAN:[],ADMIN:[]};
-export var NAMA_PERAN={SUPERADMIN:'Super admin',PERENCANAAN:'Admin perencanaan',ADMIN:'Admin keuangan',PIMPINAN:'Pimpinan',UNIT:'Admin fakultas/unit'};
-export function punya(h){ var s=sess(); return !!s && (s.role==='SUPERADMIN' || ((s.role==='PERENCANAAN'||s.role==='ADMIN') && (s.hak||[]).indexOf(h)>=0)); }
+export var HAK_AWAL={PERENCANAAN:[],KATIM:[],ADMIN:[]};
+export var NAMA_PERAN={SUPERADMIN:'Super admin',PERENCANAAN:'Admin perencanaan',KATIM:'Ketua Tim Perencanaan',ADMIN:'Admin keuangan',PIMPINAN:'Pimpinan',UNIT:'Admin fakultas/unit'};
+/* peran staf yang haknya diatur per centang di Kelola Pengguna */
+export function perenStaf(r){ return r==='PERENCANAAN'||r==='KATIM'||r==='ADMIN'; }
+export function punya(h){ var s=sess(); return !!s && (s.role==='SUPERADMIN' || (perenStaf(s.role) && (s.hak||[]).indexOf(h)>=0)); }
 export function punyaSalah(l){ return l.some(punya); }
 /* unit yang boleh dibuatkan usulan revisi oleh pengguna ini (sama dengan fn_unit_usulan di database) */
 export function bolehUnitUsulan(kat, unit){

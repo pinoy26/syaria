@@ -1,13 +1,13 @@
 /* js/pages/kelola.js — Kelola Data & Kelola Pengguna (admin) */
-import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612100752';
-import { S, FAK_ORDER, DB, BOOT, sess, isSuperAdmin, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612100752';
-import { card, openModal } from '../ui-components.js?v=202612100752';
-import { SB } from '../api.js?v=202612100752';
-import { refresh } from '../nav.js?v=202612100752';
-import { reboot, loadData } from '../main.js?v=202612100752';
-import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612100752';
-import { periodeSezaman } from '../blokir.js?v=202612100752';
-import { lupakanAnggaran } from './anggaran.js?v=202612100752';
+import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612100821';
+import { S, FAK_ORDER, DB, BOOT, sess, isSuperAdmin, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612100821';
+import { card, openModal } from '../ui-components.js?v=202612100821';
+import { SB } from '../api.js?v=202612100821';
+import { refresh } from '../nav.js?v=202612100821';
+import { reboot, loadData } from '../main.js?v=202612100821';
+import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612100821';
+import { periodeSezaman } from '../blokir.js?v=202612100821';
+import { lupakanAnggaran } from './anggaran.js?v=202612100821';
 
 /* ================= data admin bersama (dipakai Kelola Data & Kelola Pengguna) ================= */
 function ensureAdmin(){
@@ -370,9 +370,9 @@ export function renderKelolaUser(){
     if (hak.indexOf('usulan')>=0||hak.indexOf('periksa')>=0) return 'Seluruh satker<br><span class="note">'+(hak.indexOf('usulan')>=0?'usulan':'periksa')+': '+(u[2]?esc(u[2])+(u[3]?' › '+esc(u[3]):' (semua)'):'semua unit')+'</span>';
     return 'Seluruh satker <span class="note">(baca)</span>'; };
   var hakUser=function(u){ var p=String(u[1]).toUpperCase(), hak=u[8]||[];
-    if (u[9]) return '<br><span class="pill st-info ag-bl"><i></i>Disposisi: '+esc(namaTahap(u[9]))+'</span>'+(p==='PERENCANAAN'&&hak.length?'<br><span class="note">'+hak.map(function(h){ return HAK_PENDEK[h]||h; }).join(' · ')+'</span>':'');
+    if (u[9]) return '<br><span class="pill st-info ag-bl"><i></i>Disposisi: '+esc(namaTahap(u[9]))+'</span>'+((p==='PERENCANAAN'||p==='KATIM')&&hak.length?'<br><span class="note">'+hak.map(function(h){ return HAK_PENDEK[h]||h; }).join(' · ')+'</span>':'');
     if (p==='SUPERADMIN') return '<br><span class="note">Semua hak · persetujuan usulan</span>';
-    if (p!=='PERENCANAAN'&&p!=='ADMIN') return p==='PIMPINAN'?'<br><span class="note">Baca saja</span>':'';
+    if (p!=='PERENCANAAN'&&p!=='KATIM'&&p!=='ADMIN') return p==='PIMPINAN'?'<br><span class="note">Baca saja</span>':'';
     return '<br><span class="note">'+(hak.length?hak.map(function(h){ return HAK_PENDEK[h]||h; }).join(' · '):'Baca saja')+'</span>'; };
   var emailSaya=sess().email;
   var users='<div class="tbl"><table><thead><tr><th>Email / nama pengguna</th><th>Peran</th><th>Cakupan</th><th>Masuk dengan</th><th>Status</th><th>Keterangan</th><th></th></tr></thead><tbody>'+
@@ -385,7 +385,7 @@ export function renderKelolaUser(){
     '<label class="f" for="uEmail">Email pengguna<input type="text" id="uEmail" placeholder="nama@kampus.ac.id"></label>'+
     '<label class="f" for="uPassword" id="uPasswordWrap"><span id="uPwLabel">Kata sandi awal</span><span class="pw-wrap"><input type="password" id="uPassword" placeholder="Minimal 8 karakter" autocomplete="new-password">'+
       '<button type="button" class="icon pw-eye" id="uPwEye" aria-label="Tampilkan kata sandi" aria-pressed="false" title="Tampilkan kata sandi">'+IC_EYE+'</button></span></label>'+
-    '<label class="f" for="uPeran">Peran<select id="uPeran"><option value="UNIT">Admin fakultas/unit</option><option value="PERENCANAAN">Admin perencanaan</option><option value="ADMIN">Admin keuangan</option><option value="PIMPINAN">Pimpinan</option></select></label>'+
+    '<label class="f" for="uPeran">Peran<select id="uPeran"><option value="UNIT">Admin fakultas/unit</option><option value="PERENCANAAN">Admin perencanaan</option><option value="KATIM">Ketua Tim Perencanaan</option><option value="ADMIN">Admin keuangan</option><option value="PIMPINAN">Pimpinan</option></select></label>'+
     '<label class="f" for="uJab" id="uJabWrap">Jabatan disposisi<select id="uJab"><option value="">— tidak ikut disposisi —</option>'+JABATAN.map(function(j){ return '<option value="'+j[0]+'">'+esc(j[1])+'</option>'; }).join('')+'</select></label>'+
     '<label class="f" for="uKat"><span id="uKatLbl">Kategori</span><select id="uKat"><option value="" id="uKatSemua">Semua unit</option><option value="Fakultas">Fakultas</option><option value="Rektorat">Rektorat</option></select></label>'+
     '<label class="f" for="uUnit">Unit<select id="uUnit"></select></label>'+
@@ -396,7 +396,7 @@ export function renderKelolaUser(){
     '<p class="note" style="grid-column:1/-1;margin:0" id="uPwNote">Saat mengubah pengguna (tombol <b>Ubah</b>), isi kolom kata sandi hanya bila ingin menggantinya — kosongkan untuk mempertahankan kata sandi lama. Sampaikan kata sandi baru langsung kepada pengguna.</p>'+
     '<div class="tools"><button class="btn primary" type="button" id="btnSaveUser">Buat pengguna baru</button><button class="btn" type="button" id="btnClearUser">Kosongkan</button></div></div><div id="userMsg" class="note" style="margin-top:8px"></div>';
   setTimeout(function(){ bindKelolaUser(units); },0);
-  return '<div class="page-sec grid">'+card('k-user','Pengguna & hak akses','Admin perencanaan, Admin keuangan, dan Pimpinan membaca seluruh satker; menambah/mengubah data hanya sesuai hak yang dicentang. Admin fakultas/unit hanya melihat dan merevisi unitnya.',users+form)+'</div>';
+  return '<div class="page-sec grid">'+card('k-user','Pengguna & hak akses','Admin perencanaan, Ketua Tim Perencanaan, Admin keuangan, dan Pimpinan membaca seluruh satker; Ketua Tim otomatis memegang tahap disposisi Ketua Tim; menambah/mengubah data hanya sesuai hak yang dicentang. Admin fakultas/unit hanya melihat dan merevisi unitnya.',users+form)+'</div>';
 }
 function bindKelolaUser(units){
   if (!$('uPeran')) return;
@@ -411,10 +411,10 @@ function bindKelolaUser(units){
   var aturHak=function(l){ [].forEach.call(document.querySelectorAll('[data-hak]'),function(x){ x.checked=l.indexOf(x.dataset.hak)>=0; }); };
   /* UNIT: kategori/unit = cakupan data; Admin perencanaan/keuangan: hak + cakupan usulan; Pimpinan: baca saja */
   var peranChange=function(){
-    var p=$('uPeran').value, unit=p==='UNIT', staf=p==='PERENCANAAN'||p==='ADMIN', hak=hakCentang();
+    var p=$('uPeran').value, unit=p==='UNIT', staf=p==='PERENCANAAN'||p==='KATIM'||p==='ADMIN', hak=hakCentang();
     var cakUsulan=staf && (hak.indexOf('usulan')>=0||hak.indexOf('periksa')>=0) && hak.indexOf('satker')<0;
     $('uHakWrap').hidden=!staf;
-    $('uJabWrap').hidden=!(p==='PIMPINAN'||p==='PERENCANAAN'); if ($('uJabWrap').hidden) $('uJab').value='';
+    $('uJabWrap').hidden=!(p==='PIMPINAN'||p==='PERENCANAAN'); if ($('uJabWrap').hidden) $('uJab').value=p==='KATIM'?'KATIM':'';   /* Ketua Tim: tahap disposisi Ketua Tim otomatis */
     $('uKatSemua').hidden=unit; $('uKatSemua').disabled=unit;
     if (unit && !$('uKat').value){ $('uKat').value='Fakultas'; fillUnits(''); }
     $('uKatLbl').textContent=unit?'Kategori':'Cakupan usulan';
@@ -425,7 +425,7 @@ function bindKelolaUser(units){
     if (x.dataset.hak==='usulan' && !x.checked) aturHak(hakCentang().filter(function(h){ return h!=='satker'; }));
     peranChange(); }; });
   $('uKat').onchange=function(){ fillUnits(''); peranChange(); };
-  $('uPeran').onchange=function(){ if (!$('uRow').value){ var p=$('uPeran').value; aturHak(HAK_AWAL[p]||[]); if ((p==='PERENCANAAN'||p==='ADMIN')){ $('uKat').value=''; fillUnits(''); } } peranChange(); };
+  $('uPeran').onchange=function(){ if (!$('uRow').value){ var p=$('uPeran').value; aturHak(HAK_AWAL[p]||[]); if ((p==='PERENCANAAN'||p==='KATIM'||p==='ADMIN')){ $('uKat').value=''; fillUnits(''); } } peranChange(); };
   fillUnits(''); peranChange();
   var lihatSandi=function(on){
     var b=$('uPwEye'); $('uPassword').type=on?'text':'password';
@@ -455,7 +455,7 @@ function bindKelolaUser(units){
   }; });
   /* nilai yang dikirim: kategori kosong = semua unit; hak hanya untuk Admin perencanaan/keuangan */
   var kat=function(){ return $('uKat').disabled?'':$('uKat').value; };
-  var hakSimpan=function(){ var p=$('uPeran').value; return p==='PERENCANAAN'||p==='ADMIN'?hakCentang():[]; };
+  var hakSimpan=function(){ var p=$('uPeran').value; return p==='PERENCANAAN'||p==='KATIM'||p==='ADMIN'?hakCentang():[]; };
   $('btnSaveUser').onclick=function(){
     var btn=this, edit=!!$('uRow').value;
     btn.disabled=true; $('userMsg').textContent=edit?'Menyimpan…':'Membuat akun…';

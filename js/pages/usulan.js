@@ -2,15 +2,15 @@
    Daftar usulan, editor (pemeriksaan langsung di browser), detail + tindakan per peran,
    Matriks Usulan Revisi (PDF/Excel) dan pencocokan dengan RKK baru setelah diinput ke SAKTI.
    Aturan yang sama diperiksa ulang di database saat disimpan/diajukan/disetujui. */
-import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612100752';
-import { S, DB, ALL, BOOT, FAK_ORDER, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan, TAHAP_DISPO, namaTahap, labelStatus, antreanSaya, bolehVerifikasi, taTutup } from '../state.js?v=202612100752';
-import { htmlProgres, htmlAntrean, periodeAktif } from './pantau.js?v=202612100752';
-import { card, openModal, closeModal } from '../ui-components.js?v=202612100752';
-import { SB } from '../api.js?v=202612100752';
-import { refresh, keepScroll, daftarSub } from '../nav.js?v=202612100752';
-import { kunciItem } from './anggaran.js?v=202612100752';
-import { muatPdfLib } from './laporan.js?v=202612100752';
-import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202612100752';
+import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612100821';
+import { S, DB, ALL, BOOT, FAK_ORDER, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan, TAHAP_DISPO, namaTahap, labelStatus, antreanSaya, bolehVerifikasi, taTutup } from '../state.js?v=202612100821';
+import { htmlProgres, htmlAntrean, periodeAktif } from './pantau.js?v=202612100821';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612100821';
+import { SB } from '../api.js?v=202612100821';
+import { refresh, keepScroll, daftarSub } from '../nav.js?v=202612100821';
+import { kunciItem } from './anggaran.js?v=202612100821';
+import { muatPdfLib } from './laporan.js?v=202612100821';
+import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202612100821';
 
 /* dipakai di dua menu: Monev Anggaran → Usulan Revisi (pengusul) dan Admin → Kelola Usulan Revisi (Admin perencanaan) */
 export var HAL_USULAN = ['anggaran-usulan', 'kelola-usulan'];
@@ -555,7 +555,7 @@ var FIELD = [
 /* surat usulan wajib hanya untuk revisi dari fakultas/unit (bukan usulan Super admin / Admin perencanaan) */
 /* nama unit usulan: usulan histori tanpa unit = seluruh satker; usulan lama lintas unit */
 function namaUnit(u){ return u.gabungan ? 'Seluruh satker (DIPA Usulan)' : u.unit || u.kategori || (u.histori ? 'Seluruh satker' : u.lintas_unit ? 'Lintas unit' : '—'); }
-function wajibSurat(u){ return ['SUPERADMIN', 'PERENCANAAN', 'ADMIN'].indexOf(u.pembuat_peran || '') < 0; }
+function wajibSurat(u){ return ['SUPERADMIN', 'PERENCANAAN', 'KATIM', 'ADMIN'].indexOf(u.pembuat_peran || '') < 0; }
 function bisaUbahPj(u){ return !taTutup() && (u.dibuat_email === sess().email || isSuperAdmin()) && (u.status === 'draf' || u.status === 'dikembalikan'); }
 function formPj(u){
   if (!U.form[u.id]){ var f = { kotor: false, alasan: u.alasan || '' }; FIELD.forEach(function(x){ f[x[0]] = u[x[0]] || ''; }); U.form[u.id] = f; }

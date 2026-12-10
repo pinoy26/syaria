@@ -1,14 +1,14 @@
 /* js/main.js — titik masuk: memuat data, mengikat event top-level, boot aplikasi */
-import { $, tgl, blnTahun, esc, errMsg, toast, yearFrac } from './utils.js?v=202612100752';
-import { S, setDB, setD, setWAKTU, setALL, setBoot, setAK, BOOT, ALL, EMPTY_F, simpanTA, urutTahun, tahunKini } from './state.js?v=202612100752';
-import { SB, SBC, sbInit } from './api.js?v=202612100752';
-import { closeModal } from './ui-components.js?v=202612100752';
-import { refresh, pulihkanDariAlamat, openSheet, closeSheet, sheetOpen, openFilterDrawer, closeFilterDrawer, filterDrawerOpen } from './nav.js?v=202612100752';
-import { tampilMasuk } from './auth.js?v=202612100752';
-import { bukaUbahSandi } from './akun.js?v=202612100752';
-import { rkkUntuk, hitungBlokir, barisBlokir } from './blokir.js?v=202612100752';
-import { muatBeritaDasbor, bukaBeritaDasbor, bukaDariUrl } from './berita.js?v=202612100752';
-import { periksaAwal, pantauAktivitas, pesanKeluar } from './sesi.js?v=202612100752';
+import { $, tgl, blnTahun, esc, errMsg, toast, yearFrac } from './utils.js?v=202612100821';
+import { S, setDB, setD, setWAKTU, setALL, setBoot, setAK, BOOT, ALL, EMPTY_F, simpanTA, urutTahun, tahunKini } from './state.js?v=202612100821';
+import { SB, SBC, sbInit } from './api.js?v=202612100821';
+import { closeModal } from './ui-components.js?v=202612100821';
+import { refresh, pulihkanDariAlamat, openSheet, closeSheet, sheetOpen, openFilterDrawer, closeFilterDrawer, filterDrawerOpen } from './nav.js?v=202612100821';
+import { tampilMasuk } from './auth.js?v=202612100821';
+import { bukaUbahSandi } from './akun.js?v=202612100821';
+import { rkkUntuk, hitungBlokir, barisBlokir } from './blokir.js?v=202612100821';
+import { muatBeritaDasbor, bukaBeritaDasbor, bukaDariUrl } from './berita.js?v=202612100821';
+import { periksaAwal, pantauAktivitas, pesanKeluar } from './sesi.js?v=202612100821';
 
 export function setData(d){
   setDB(d); setD(d.dims); setWAKTU(yearFrac(d.periode));
@@ -100,7 +100,7 @@ document.addEventListener('click',function(e){
 function bukaGantiTA(){
   var l=(BOOT.tahunAda||[]).slice(), kini=tahunKini(), s=BOOT.session||{};
   if (l.indexOf(kini)<0) l.push(kini);
-  var adminData=s.role==='SUPERADMIN'||((s.role==='PERENCANAAN'||s.role==='ADMIN')&&(s.hak||[]).indexOf('unggah')>=0);
+  var adminData=s.role==='SUPERADMIN'||((s.role==='PERENCANAAN'||s.role==='KATIM'||s.role==='ADMIN')&&(s.hak||[]).indexOf('unggah')>=0);
   if (adminData){ var y=(BOOT.tahunAda&&BOOT.tahunAda[0]||kini)+1; if (l.indexOf(y)<0) l.push(y); }
   l=urutTahun(l);
   var m=$('modal');
