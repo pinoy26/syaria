@@ -1,22 +1,22 @@
 /* js/nav.js — navigasi: menu horizontal di header (desktop), bottom tab bar & sheet "Lainnya" (mobile), refresh halaman */
-import { $, esc, toast } from './utils.js?v=202612100858';
-import { S, BOOT, DB, EMPTY_F, sess, isAdmin, isSuperAdmin, punyaSalah, NAMA_PERAN, scopeLabel, persist, activeFilterCount, unitCaption } from './state.js?v=202612100858';
-import { bindTips, bindTreeSearch, hideTip, clearPageState, openLevel, openAll, openModal, closeModal } from './ui-components.js?v=202612100858';
-import { THEME_BTN } from './theme.js?v=202612100858';
-import { renderFilters } from './filters.js?v=202612100858';
-import { pdfCard, printCard, printAll } from './export.js?v=202612100858';
-import { renderRingkasan, loadTrend } from './pages/ringkasan.js?v=202612100858';
-import { renderUnit, renderUnitRincian, unitModalHtml, renderSumber, renderJenis, renderDipa } from './pages/analisis.js?v=202612100858';
-import { renderRiwayat, loadCompare } from './pages/riwayat.js?v=202612100858';
-import { renderPerhatian } from './pages/perhatian.js?v=202612100858';
-import { renderKelola, renderKelolaUser } from './pages/kelola.js?v=202612100858';
-import { renderLaporan } from './pages/laporan.js?v=202612100858';
-import { renderAnggaran, renderAnggaranUnit, renderAnggaranRKK, renderAnggaranRevisi, HAL_ANGGARAN } from './pages/anggaran.js?v=202612100858';
-import { renderUsulan, renderKelolaUsulan, renderMonitor } from './pages/usulan.js?v=202612100858';
-import { renderCocok } from './pages/cocok.js?v=202612100858';
-import { renderKelolaFitur } from './pages/fitur.js?v=202612100858';
-import { renderKelolaBerita } from './pages/berita.js?v=202612100858';
-import { IC_BERITA, isiPanelBerita, hitungMenuUsulan, bacaBaruDitutup } from './berita.js?v=202612100858';
+import { $, esc, toast } from './utils.js?v=202612100902';
+import { S, BOOT, DB, EMPTY_F, sess, isAdmin, isSuperAdmin, punyaSalah, NAMA_PERAN, scopeLabel, persist, activeFilterCount, unitCaption } from './state.js?v=202612100902';
+import { bindTips, bindTreeSearch, hideTip, clearPageState, openLevel, openAll, openModal, closeModal } from './ui-components.js?v=202612100902';
+import { THEME_BTN } from './theme.js?v=202612100902';
+import { renderFilters } from './filters.js?v=202612100902';
+import { pdfCard, printCard, printAll } from './export.js?v=202612100902';
+import { renderRingkasan, loadTrend } from './pages/ringkasan.js?v=202612100902';
+import { renderUnit, renderUnitRincian, unitModalHtml, renderSumber, renderJenis, renderDipa } from './pages/analisis.js?v=202612100902';
+import { renderRiwayat, loadCompare } from './pages/riwayat.js?v=202612100902';
+import { renderPerhatian } from './pages/perhatian.js?v=202612100902';
+import { renderKelola, renderKelolaUser } from './pages/kelola.js?v=202612100902';
+import { renderLaporan } from './pages/laporan.js?v=202612100902';
+import { renderAnggaran, renderAnggaranUnit, renderAnggaranRKK, renderAnggaranRevisi, HAL_ANGGARAN } from './pages/anggaran.js?v=202612100902';
+import { renderUsulan, renderKelolaUsulan, renderMonitor } from './pages/usulan.js?v=202612100902';
+import { renderCocok } from './pages/cocok.js?v=202612100902';
+import { renderKelolaFitur } from './pages/fitur.js?v=202612100902';
+import { renderKelolaBerita } from './pages/berita.js?v=202612100902';
+import { IC_BERITA, isiPanelBerita, hitungMenuUsulan, bacaBaruDitutup } from './berita.js?v=202612100902';
 
 /* ================= navigasi ================= */
 export var PAGES=[
@@ -72,7 +72,8 @@ document.addEventListener('notif-usulan',function(){ if($('app') && !$('app').hi
 /* hak tampil menu: hak akses (salah satu), superadmin, sembunyikan dari Super admin (notSuper) atau pengguna unit (notUnit) */
 function tampilBawaan(p){ return (!p.peran||p.peran.indexOf(sess().role)>=0) && (!p.admin||isAdmin()) && (!p.superadmin||isSuperAdmin()) && (!p.notSuper||!isSuperAdmin()) && (!p.notUnit||sess().role!=='UNIT'); }
 /* Super admin: aturan bawaan; peran lain: izin lihat dari Kelola Fitur & Akses (bila sudah diatur). Hak tindakan tetap berlaku. */
-function tampil(p){ var r=sess().role; return (r==='SUPERADMIN'||MODUL_TETAP.indexOf(p.id)>=0 ? tampilBawaan(p) : lihatPeran(p,r)) && (!p.hak||punyaSalah(p.hak)) && (DB||p.noData); }
+/* modul yang tidak diizinkan (tidak dicentang, atau tersimpan sebagai terkunci) TIDAK MUNCUL sama sekali untuk peran itu */
+function tampil(p){ var r=sess().role; return (r==='SUPERADMIN'||MODUL_TETAP.indexOf(p.id)>=0 ? tampilBawaan(p) : (lihatPeran(p,r) && !kunciPeran(p,r))) && (!p.hak||punyaSalah(p.hak)) && (DB||p.noData); }
 /* ================= Kelola Fitur & Akses: izin lihat per peran & kunci dengan catatan =================
    Tanpa baris pengaturan (modul_akses) berlaku aturan bawaan di bawah, sama dengan sebelum fitur ini ada. */
 export var PERAN_MODUL=[['PERENCANAAN','Admin perencanaan'],['KATIM','Ketua Tim'],['ADMIN','Admin keuangan'],['PIMPINAN','Pimpinan'],['UNIT','Fakultas/unit']];
@@ -110,7 +111,7 @@ function bannerKunci(p){
   if (sess().role!=='SUPERADMIN' || MODUL_TETAP.indexOf(p.id)>=0) return '';
   var l=dikunciUntuk(p); if (!l.length) return '';
   var a=aturanModul(p.id);
-  return '<div class="status-box us-telaah kunci-banner noprint"><div>🔒 Modul ini <b>dikunci untuk: '+esc(l.join(', '))+'</b>.'+(a && a.catatan ? ' Catatan: '+esc(a.catatan) : '')+' Atur di Admin → Kelola Fitur &amp; Akses.</div></div>';
+  return '<div class="status-box us-telaah kunci-banner noprint"><div>🔒 Modul ini <b>tidak ditampilkan untuk: '+esc(l.join(', '))+'</b>.'+(a && a.catatan ? ' Catatan: '+esc(a.catatan) : '')+' Atur di Admin → Kelola Fitur &amp; Akses.</div></div>';
 }
 export function renderNav(){
   var H=hitungMenuUsulan();

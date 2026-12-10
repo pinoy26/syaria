@@ -1,13 +1,13 @@
 /* js/pages/fitur.js — Admin → Kelola Fitur & Akses (khusus Super admin)
    Satu kotak centang per peran: dicentang = modul dapat diakses, tidak dicentang = tidak dapat diakses.
-   Catatan per modul: bila diisi, peran yang tidak dicentang tetap melihat menunya dengan 🔒 dan catatan ini;
-   bila kosong, menu disembunyikan. Disimpan di tabel modul_akses sebagai peran (melihat menu) & kunci
-   (melihat dalam keadaan dikunci); tanpa baris = aturan bawaan (lihatBawaan/kunciBawaan di nav.js). */
-import { $, esc, toast, errMsg } from '../utils.js?v=202612100858';
-import { BOOT } from '../state.js?v=202612100858';
-import { card } from '../ui-components.js?v=202612100858';
-import { SB } from '../api.js?v=202612100858';
-import { PAGES, PERAN_MODUL, MODUL_TETAP, lihatBawaan, kunciBawaan, aturanModul, refresh, renderNav } from '../nav.js?v=202612100858';
+   Tidak dicentang = menu & halamannya TIDAK MUNCUL untuk peran itu (tidak ada lagi tampilan "terkunci + catatan").
+   Disimpan di tabel modul_akses per TA sebagai peran (boleh mengakses); kunci & catatan selalu dikosongkan.
+   Tanpa baris = aturan bawaan (lihatBawaan di nav.js). */
+import { $, esc, toast, errMsg } from '../utils.js?v=202612100902';
+import { BOOT } from '../state.js?v=202612100902';
+import { card } from '../ui-components.js?v=202612100902';
+import { SB } from '../api.js?v=202612100902';
+import { PAGES, PERAN_MODUL, MODUL_TETAP, lihatBawaan, kunciBawaan, aturanModul, refresh, renderNav } from '../nav.js?v=202612100902';
 
 var F = { draf: null, kotor: false, simpan: false };
 var HAK_NAMA = { unggah: 'Kelola Data', berita: 'Berita', periksa: 'Periksa', setujui: 'Setujui', sakti: 'SAKTI', periode: 'Periode', usulan: 'Usulan' };
@@ -28,10 +28,10 @@ function siapkan(){
     F.draf[p.id] = { akses: akses, catatan: a ? (kunciAda ? a.catatan || '' : '') : (kunciAda ? 'Fitur ini sedang dalam pengembangan.' : '') };
   });
 }
-/* bentuk simpanan: dengan catatan → peran tanpa akses melihat menu terkunci; tanpa catatan → menu disembunyikan */
+/* bentuk simpanan: hanya peran yang dicentang; peran lain tidak melihat menunya */
 function barisSimpan(p){
-  var d = F.draf[p.id], cat = d.catatan.trim(), tanpa = PERAN_MODUL.map(function(x){ return x[0]; }).filter(function(r){ return d.akses.indexOf(r) < 0; });
-  return { modul: p.id, nama: p.t, peran: cat ? d.akses.concat(tanpa) : d.akses.slice(), kunci: cat ? tanpa : [], catatan: cat };
+  var d = F.draf[p.id];
+  return { modul: p.id, nama: p.t, peran: d.akses.slice(), kunci: [], catatan: '' };
 }
 
 export function renderKelolaFitur(){
@@ -39,17 +39,16 @@ export function renderKelolaFitur(){
   var grup = [], gm = {};
   PAGES.forEach(function(p){ if (MODUL_TETAP.indexOf(p.id) >= 0) return; if (!gm[p.g]){ gm[p.g] = []; grup.push(p.g); } gm[p.g].push(p); });
   var kepala = '<tr><th>Modul</th>' + PERAN_MODUL.map(function(x){ return '<th class="ft-c">' + esc(x[1]) + '</th>'; }).join('') +
-    '<th>Catatan untuk peran yang tidak dicentang <span class="note">(kosong = menu disembunyikan)</span></th></tr>';
+    '</tr>';
   var isi = grup.map(function(g){
-    return '<tr class="ft-g"><td colspan="' + (PERAN_MODUL.length + 2) + '">' + esc(g) + '</td></tr>' + gm[g].map(function(p){
+    return '<tr class="ft-g"><td colspan="' + (PERAN_MODUL.length + 1) + '">' + esc(g) + '</td></tr>' + gm[g].map(function(p){
       var d = F.draf[p.id], tutup = PERAN_MODUL.length - d.akses.length;
       return '<tr class="' + (tutup ? 'ft-terkunci' : '') + '"><td><b>' + esc(p.t) + '</b>' + (p.hak ? '<br><span class="note">perlu hak ' + esc(p.hak.map(function(h){ return HAK_NAMA[h] || h; }).join(' / ')) + '</span>' : '') + '</td>' +
-        PERAN_MODUL.map(function(x){ return '<td class="ft-c"><input type="checkbox" data-ft-akses="' + p.id + '|' + x[0] + '"' + (d.akses.indexOf(x[0]) >= 0 ? ' checked' : '') + ' aria-label="' + esc(p.t + ': akses ' + x[1]) + '"></td>'; }).join('') +
-        '<td><input type="text" class="ft-cat" data-ft-cat="' + p.id + '" maxlength="500" value="' + esc(d.catatan) + '" placeholder="' + (tutup ? 'mis. Fitur ini sedang dalam pengembangan.' : 'Semua peran dapat mengakses') + '"' + (tutup ? '' : ' disabled') + '></td></tr>';
+        PERAN_MODUL.map(function(x){ return '<td class="ft-c"><input type="checkbox" data-ft-akses="' + p.id + '|' + x[0] + '"' + (d.akses.indexOf(x[0]) >= 0 ? ' checked' : '') + ' aria-label="' + esc(p.t + ': akses ' + x[1]) + '"></td>'; }).join('') + '</tr>';
     }).join('');
   }).join('');
   var tabel = '<div class="tbl ft-tbl"><table><thead>' + kepala + '</thead><tbody>' + isi + '</tbody></table></div>';
-  var ket = '<p class="note"><b>Dicentang</b> = peran itu dapat mengakses modul. <b>Tidak dicentang</b> = tidak dapat mengakses: bila catatan diisi, menunya tetap tampil dengan 🔒 dan catatan itu; bila catatan kosong, menunya disembunyikan. ' +
+  var ket = '<p class="note"><b>Dicentang</b> = peran itu melihat dan dapat mengakses modul. <b>Tidak dicentang</b> = menu dan halamannya <b>tidak muncul</b> untuk peran itu. ' +
     'Perubahan data pada modul yang tidak dapat diakses juga ditolak database. Hak tindakan (mis. Kelola Data, Berita) tetap mengikuti centang di Kelola Pengguna. ' +
     'Super admin selalu dapat membuka semua modul; Ringkasan, Kelola Pengguna, dan Kelola Fitur &amp; Akses tidak dapat dikunci.</p>';
   var tombol = '<div class="tools ft-tools"><button class="btn" type="button" data-ft-batal' + (F.kotor ? '' : ' disabled') + '>Batalkan perubahan</button>' +
@@ -108,10 +107,8 @@ function ikat(){
   [].forEach.call(pg.querySelectorAll('[data-ft-akses]'), function(el){ el.onchange = function(){
     var k = el.getAttribute('data-ft-akses').split('|'), d = F.draf[k[0]];
     d.akses = d.akses.filter(function(r){ return r !== k[1]; }); if (el.checked) d.akses.push(k[1]);
-    if (d.akses.length === PERAN_MODUL.length) d.catatan = '';
     F.kotor = true; var y = window.scrollY; refresh(); window.scrollTo(0, y);
   }; });
-  [].forEach.call(pg.querySelectorAll('[data-ft-cat]'), function(el){ el.oninput = function(){ F.draf[el.getAttribute('data-ft-cat')].catatan = el.value; tandaiKotor(); }; });
   var batal = pg.querySelector('[data-ft-batal]'); if (batal) batal.onclick = function(){ F.draf = null; F.kotor = false; refresh(); };
   var simpan = pg.querySelector('[data-ft-simpan]'); if (simpan) simpan.onclick = function(){
     var rows = PAGES.filter(function(p){ return F.draf[p.id]; }).map(barisSimpan);
