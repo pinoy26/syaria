@@ -1,22 +1,22 @@
 /* js/nav.js — navigasi: menu horizontal di header (desktop), bottom tab bar & sheet "Lainnya" (mobile), refresh halaman */
-import { $, esc, toast } from './utils.js?v=202612100629';
-import { S, BOOT, DB, EMPTY_F, sess, isAdmin, isSuperAdmin, punyaSalah, NAMA_PERAN, scopeLabel, persist, activeFilterCount, unitCaption } from './state.js?v=202612100629';
-import { bindTips, bindTreeSearch, hideTip, clearPageState, openLevel, openAll, openModal, closeModal } from './ui-components.js?v=202612100629';
-import { THEME_BTN } from './theme.js?v=202612100629';
-import { renderFilters } from './filters.js?v=202612100629';
-import { pdfCard, printCard, printAll } from './export.js?v=202612100629';
-import { renderRingkasan, loadTrend } from './pages/ringkasan.js?v=202612100629';
-import { renderUnit, renderUnitRincian, unitModalHtml, renderSumber, renderJenis, renderDipa } from './pages/analisis.js?v=202612100629';
-import { renderRiwayat, loadCompare } from './pages/riwayat.js?v=202612100629';
-import { renderPerhatian } from './pages/perhatian.js?v=202612100629';
-import { renderKelola, renderKelolaUser } from './pages/kelola.js?v=202612100629';
-import { renderLaporan } from './pages/laporan.js?v=202612100629';
-import { renderAnggaran, renderAnggaranUnit, renderAnggaranRKK, renderAnggaranRevisi, HAL_ANGGARAN } from './pages/anggaran.js?v=202612100629';
-import { renderUsulan, renderKelolaUsulan, renderMonitor } from './pages/usulan.js?v=202612100629';
-import { renderCocok } from './pages/cocok.js?v=202612100629';
-import { renderKelolaFitur } from './pages/fitur.js?v=202612100629';
-import { renderKelolaBerita } from './pages/berita.js?v=202612100629';
-import { IC_BERITA, isiPanelBerita, hitungMenuUsulan, bacaBaruDitutup } from './berita.js?v=202612100629';
+import { $, esc, toast } from './utils.js?v=202612100643';
+import { S, BOOT, DB, EMPTY_F, sess, isAdmin, isSuperAdmin, punyaSalah, NAMA_PERAN, scopeLabel, persist, activeFilterCount, unitCaption } from './state.js?v=202612100643';
+import { bindTips, bindTreeSearch, hideTip, clearPageState, openLevel, openAll, openModal, closeModal } from './ui-components.js?v=202612100643';
+import { THEME_BTN } from './theme.js?v=202612100643';
+import { renderFilters } from './filters.js?v=202612100643';
+import { pdfCard, printCard, printAll } from './export.js?v=202612100643';
+import { renderRingkasan, loadTrend } from './pages/ringkasan.js?v=202612100643';
+import { renderUnit, renderUnitRincian, unitModalHtml, renderSumber, renderJenis, renderDipa } from './pages/analisis.js?v=202612100643';
+import { renderRiwayat, loadCompare } from './pages/riwayat.js?v=202612100643';
+import { renderPerhatian } from './pages/perhatian.js?v=202612100643';
+import { renderKelola, renderKelolaUser } from './pages/kelola.js?v=202612100643';
+import { renderLaporan } from './pages/laporan.js?v=202612100643';
+import { renderAnggaran, renderAnggaranUnit, renderAnggaranRKK, renderAnggaranRevisi, HAL_ANGGARAN } from './pages/anggaran.js?v=202612100643';
+import { renderUsulan, renderKelolaUsulan, renderMonitor } from './pages/usulan.js?v=202612100643';
+import { renderCocok } from './pages/cocok.js?v=202612100643';
+import { renderKelolaFitur } from './pages/fitur.js?v=202612100643';
+import { renderKelolaBerita } from './pages/berita.js?v=202612100643';
+import { IC_BERITA, isiPanelBerita, hitungMenuUsulan, bacaBaruDitutup } from './berita.js?v=202612100643';
 
 /* ================= navigasi ================= */
 export var PAGES=[

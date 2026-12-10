@@ -1907,3 +1907,4 @@ label.btn.disabled{opacity:.6;pointer-events:none}
 .at-h{ margin:16px 0 8px; font-size:15px; }
 tr.at-lain td{ color:var(--crit, #b42318); font-weight:600; }
 td.at-beda{ font-weight:700; }
+.cb-cell{ min-width:190px; } .cb-msl{ color:var(--warn, #b54708); }

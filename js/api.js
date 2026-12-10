@@ -1,6 +1,6 @@
 /* js/api.js — Lapisan Supabase: autentikasi, baca data, unggah, kelola pengguna */
-import { BOOT, taTersimpan } from './state.js?v=202612100629';
-import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612100629';
+import { BOOT, taTersimpan } from './state.js?v=202612100643';
+import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612100643';
 
 export var SBC = null; // klien supabase
 export var SB = {};
@@ -168,7 +168,7 @@ function bandingBlok(a, b){
 }
 
 /* ---------- unggah file SAKTI ---------- */
-SB.unggah = function(jenis, tanggal, namaFile, rowsX, tahun, revisi, totalSakti){
+SB.unggah = function(jenis, tanggal, namaFile, rowsX, tahun, revisi, totalSakti, periksaFA){
   if (jenis === 'RKK'){
     /* RKK disimpan utuh per versi (Monev Anggaran) + memperbarui pemetaan sumber dana tahun itu.
        RKK SAKTI tidak memuat tahun anggaran: tahun dipilih admin. */
@@ -205,6 +205,14 @@ SB.unggah = function(jenis, tanggal, namaFile, rowsX, tahun, revisi, totalSakti)
     });
   }
   var res = parseRealisasi(rowsX);
+  /* pengaman urutan unggah: pagu FA berubah tanpa RKK revisi baru = tanda DIPA sudah direvisi → konfirmasi dulu */
+  var paguFA = res.items.reduce(function(a, it){ return a + (+it.pagu || 0); }, 0);
+  return (periksaFA ? periksaFA(paguFA) : Promise.resolve(true)).then(function(lanjut){
+    if (!lanjut) return { batal: true };
+    return simpanFA(res, tanggal, namaFile);
+  });
+};
+function simpanFA(res, tanggal, namaFile){
   var cek = res.meta.cek || { selisihPagu: 0, selisihRealisasi: 0 };
   var baris2 = res.items.map(function(it){
     return { prog: it.program, prog_n: it.program_n, keg: it.kegiatan, keg_n: it.kegiatan_n,
@@ -225,7 +233,7 @@ SB.unggah = function(jenis, tanggal, namaFile, rowsX, tahun, revisi, totalSakti)
     if (d.tanpa_sumber) pesan += ' ' + d.tanpa_sumber + ' detail belum punya sumber dana — unggah RKK terbaru lalu terapkan ulang pemetaan.';
     return { ok: true, pesan: pesan, periode: tanggal, peringatan: res.warnings, subBaru: [] };
   });
-};
+}
 
 /* ---------- admin ---------- */
 SB.adminInfo = function(){

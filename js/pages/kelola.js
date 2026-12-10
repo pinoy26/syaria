@@ -1,12 +1,13 @@
 /* js/pages/kelola.js — Kelola Data & Kelola Pengguna (admin) */
-import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612100629';
-import { S, FAK_ORDER, DB, BOOT, sess, isSuperAdmin, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612100629';
-import { card, openModal } from '../ui-components.js?v=202612100629';
-import { SB } from '../api.js?v=202612100629';
-import { refresh } from '../nav.js?v=202612100629';
-import { reboot, loadData } from '../main.js?v=202612100629';
-import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612100629';
-import { lupakanAnggaran } from './anggaran.js?v=202612100629';
+import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612100643';
+import { S, FAK_ORDER, DB, BOOT, sess, isSuperAdmin, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612100643';
+import { card, openModal } from '../ui-components.js?v=202612100643';
+import { SB } from '../api.js?v=202612100643';
+import { refresh } from '../nav.js?v=202612100643';
+import { reboot, loadData } from '../main.js?v=202612100643';
+import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612100643';
+import { periodeSezaman } from '../blokir.js?v=202612100643';
+import { lupakanAnggaran } from './anggaran.js?v=202612100643';
 
 /* ================= data admin bersama (dipakai Kelola Data & Kelola Pengguna) ================= */
 function ensureAdmin(){
@@ -170,12 +171,44 @@ function ikatAturan(){
       .catch(function(e){ b.disabled=false; toast(errMsg(e),'err','Gagal menerapkan aturan'); });
   };
 }
+/* ---------- Cek blokir per versi RKK: blokir hitungan LANTERA harus = pagu RKK − pagu FA sezaman (selisih itu = blokir SAKTI).
+   Mendeteksi FA yang sudah mengikuti revisi berikutnya, versi tanpa FA selama berlaku, atau pasangan item yang meleset. */
+var CB={};
+function cekBlokirHtml(A,x){
+  var vs=(A.rkk||[]).map(function(v){ return { id:v.id, tahun:v.tahun, posisi:v.posisi }; }), v=vs.filter(function(y){ return y.id===x.id; })[0];
+  var p=periodeSezaman(v, vs, A.periods);
+  if (!p) return '<span class="note">belum ada FA TA '+x.tahun+'</span>';
+  var fa=A.periods.filter(function(q){ return q.periode===p; })[0], paguFa=fa?+fa.pagu:0, harap=(+x.pagu||0)-paguFa;
+  var kc=x.id+'|'+p+'|'+paguFa+'|'+x.pagu, c=CB[kc];   /* dihitung ulang bila FA sezaman / pagu berubah */
+  if (c===undefined){ CB[kc]=null; SB.blokirItem(x.id).then(function(m){ CB[kc]=Object.keys(m).reduce(function(a,k){ return a+(m[k].blokir||0); },0); var el=document.querySelector('[data-cekbl="'+x.id+'"]'); if (el) el.innerHTML=cekBlokirHtml(A,x); }).catch(function(){ CB[kc]=-1; var el=document.querySelector('[data-cekbl="'+x.id+'"]'); if (el) el.innerHTML=cekBlokirHtml(A,x); }); }
+  if (c==null) return '<span class="note">menghitung…</span>';
+  if (c<0) return '<span class="note">gagal dihitung</span>';
+  var masalah=p<x.posisi?'tidak ada FA selama versi ini berlaku (memakai FA '+tgl(p)+')':harap<0?'pagu FA '+tgl(p)+' lebih besar dari pagu RKK — FA sudah mengikuti revisi berikutnya':Math.abs(c-harap)>=1?'blokir Rp '+rp(c)+' ≠ RKK − FA Rp '+rp(harap):'';
+  return '<span class="pill '+(masalah?'st-warn':'st-good')+'"><i></i>'+(masalah?'Periksa':'Cocok')+'</span><br><span class="note">Rp '+rp(c)+' · FA '+tgl(p)+'</span>'+(masalah?'<br><span class="note cb-msl">'+esc(masalah)+'</span>':'');
+}
+/* sebelum menyimpan FA: pagu berubah dibanding FA sebelumnya tanpa RKK revisi baru di antaranya → tanya dulu */
+function periksaUrutanFA(tg){
+  return function(paguBaru){
+    var th=+String(tg).slice(0,4), ps=(BOOT.periods||[]).filter(function(p){ return +String(p.periode).slice(0,4)===th && p.periode<tg; });
+    var lalu=ps.length?ps[ps.length-1]:null;
+    return SB.anggaranVersi().then(function(vs){
+      vs=vs.filter(function(v){ return v.tahun===th && v.posisi<=tg; });
+      var rkk=vs.length?vs[vs.length-1]:null;
+      var rkkBaru=lalu && vs.some(function(v){ return v.posisi>lalu.periode; });
+      var alasan='';
+      if (rkk && paguBaru>(+rkk.pagu||0)+0.5) alasan='Pagu FA ini (Rp '+rp(paguBaru)+') lebih besar dari pagu RKK yang berlaku (DIPA – Revisi ke '+(rkk.revisi_ke==null?'?':rkk.revisi_ke)+', Rp '+rp(rkk.pagu)+').';
+      else if (lalu && Math.abs(paguBaru-(+lalu.pagu||0))>0.5 && !rkkBaru) alasan='Pagu FA berubah dari Rp '+rp(lalu.pagu)+' (posisi '+tgl(lalu.periode)+') menjadi Rp '+rp(paguBaru)+', padahal belum ada RKK revisi baru sejak tanggal itu.';
+      if (!alasan) return true;
+      return tanya({ judul:'DIPA tampaknya sudah direvisi', pesan:alasan+' Unggah dulu RKK revisi terbaru dengan tanggal posisi paling lambat '+tgl(tg)+', lalu unggah FA ini. Bila perubahan ini hanya buka/tambah blokir tanpa revisi DIPA, lanjutkan.', ya:'Tetap unggah FA', bahaya:false });
+    }).catch(function(){ return true; });
+  };
+}
 /* daftar versi RKK yang tersimpan */
 function rkkHtml(A){
   var v=(A.rkk||[]).slice().reverse();
   if (!v.length) return '<div class="empty">Belum ada RKK lengkap yang tersimpan. Unggah file "Rincian Kertas Kerja Satker" dari SAKTI lewat formulir di atas.</div>';
-  return '<div class="tbl"><table><thead><tr><th>Revisi DIPA</th><th>Posisi</th><th>TA</th><th>Diunggah</th><th>File</th><th class="n">Item</th><th class="n">Pagu (termasuk blokir)</th><th class="n">Item blokir</th><th></th></tr></thead><tbody>'+
-    v.map(function(x){ return '<tr><td class="nowrap">Revisi ke <input type="number" class="us-in" style="width:64px" min="0" max="999" step="1" inputmode="numeric" value="'+(x.revisi==null?'':x.revisi)+'" data-revrkk="'+x.id+'" aria-label="Nomor revisi DIPA posisi '+tgl(x.posisi)+'"></td><td><b>'+tgl(x.posisi)+'</b></td><td>'+x.tahun+'</td><td>'+esc(x.diunggah)+'<br><span class="note">'+esc(x.pengunggah)+'</span></td><td>'+esc(x.file)+'</td><td class="n">'+rp(x.item)+'</td><td class="n">'+rp(x.pagu)+'</td><td class="n">'+rp(x.blokir)+'</td><td><button class="btn" type="button" data-delrkk="'+x.posisi+'" data-th="'+x.tahun+'">Hapus</button></td></tr>'; }).join('')+
+  return '<div class="tbl"><table><thead><tr><th>Revisi DIPA</th><th>Posisi</th><th>TA</th><th>Diunggah</th><th>File</th><th class="n">Item</th><th class="n">Pagu (termasuk blokir)</th><th class="n">Item blokir</th><th>Cek blokir</th><th></th></tr></thead><tbody>'+
+    v.map(function(x){ return '<tr><td class="nowrap">Revisi ke <input type="number" class="us-in" style="width:64px" min="0" max="999" step="1" inputmode="numeric" value="'+(x.revisi==null?'':x.revisi)+'" data-revrkk="'+x.id+'" aria-label="Nomor revisi DIPA posisi '+tgl(x.posisi)+'"></td><td><b>'+tgl(x.posisi)+'</b></td><td>'+x.tahun+'</td><td>'+esc(x.diunggah)+'<br><span class="note">'+esc(x.pengunggah)+'</span></td><td>'+esc(x.file)+'</td><td class="n">'+rp(x.item)+'</td><td class="n">'+rp(x.pagu)+'</td><td class="n">'+rp(x.blokir)+'</td><td class="cb-cell" data-cekbl="'+x.id+'">'+cekBlokirHtml(A,x)+'</td><td><button class="btn" type="button" data-delrkk="'+x.posisi+'" data-th="'+x.tahun+'">Hapus</button></td></tr>'; }).join('')+
     '</tbody></table></div>';
 }
 /* pratinjau rapikan arsip per tahun anggaran lama (sebelum tahun data terbaru) */
@@ -312,7 +345,8 @@ function bacaDanUnggah(f, jenis, tg, tahun, revisi, totalSakti){
       var wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});
       var rowsX=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''}).map(function(r){ var k=r.length; while(k>0&&r[k-1]==='') k--; return r.slice(0,k); });
       upStatus('busy','Memproses '+rp(rowsX.length)+' baris di server… Mohon tunggu, jangan tutup halaman ini.');
-      SB.unggah(jenis,tg,f.name,rowsX,tahun,jenis==='RKK'?revisi:null,totalSakti).then(function(r){
+      SB.unggah(jenis,tg,f.name,rowsX,tahun,jenis==='RKK'?revisi:null,totalSakti,jenis==='RKK'?null:periksaUrutanFA(tg)).then(function(r){
+        if (r && r.batal){ upButton(false); upStatus('err','Unggahan FA dibatalkan. Unggah RKK revisi terbaru terlebih dahulu, lalu unggah FA ini.'); return; }
         upButton(false); upStatus('ok',r.pesan||'File berhasil diproses.');
         var inp=$('upFile'); if(inp) inp.value='';
         upBerhasil(r, f.name);
