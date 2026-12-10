@@ -1,11 +1,11 @@
 /* js/auth.js — halaman depan publik (beranda) & halaman masuk.
    Alur: beranda → tombol "Masuk" → halaman masuk (#masuk). Tombol kembali browser/HP kembali ke beranda. */
-import { $, esc, errMsg, perluKonfirmasi } from './utils.js?v=202612100748';
-import { THEME_BTN } from './theme.js?v=202612100748';
-import { SBC, SB } from './api.js?v=202612100748';
-import { mulai, perluMuatUlang } from './main.js?v=202612100748';
-import { simpanTA, taTersimpan } from './state.js?v=202612100748';
-import { tandaiAktif } from './sesi.js?v=202612100748';
+import { $, esc, errMsg, perluKonfirmasi } from './utils.js?v=202612100752';
+import { THEME_BTN } from './theme.js?v=202612100752';
+import { SBC, SB } from './api.js?v=202612100752';
+import { mulai, perluMuatUlang } from './main.js?v=202612100752';
+import { simpanTA, taTersimpan, urutTahun, tahunKini } from './state.js?v=202612100752';
+import { tandaiAktif } from './sesi.js?v=202612100752';
 
 var HASH_MASUK = '#masuk';
 var VIEW = '';
@@ -204,7 +204,7 @@ function halamanMasuk(catatan){
      (mis. RKK pagu awal TA depan yang sudah diunggah) hanya dibuka bila dipilih sendiri */
   SB.daftarTahun().then(function(l){
     var el = $('lgTa'); if (!el) return;
-    var kini = +new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jayapura', year: 'numeric' }).format(new Date());
+    var kini = tahunKini(); l = urutTahun(l);
     var t = taTersimpan(), pilih = l.indexOf(t) >= 0 ? t : l.indexOf(kini) >= 0 ? kini : l[0];
     el.innerHTML = l.map(function(y){ return '<option value="' + y + '"' + (y === pilih ? ' selected' : '') + '>' + y + '</option>'; }).join('');
   });

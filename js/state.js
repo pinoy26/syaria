@@ -20,6 +20,13 @@ export function taTersimpan(){ try{ return +localStorage.getItem(TA_KUNCI)||0; }
 export function simpanTA(y){ try{ localStorage.setItem(TA_KUNCI,String(y)); }catch(e){} }
 /* Tutup buku: TA yang sudah lewat 31 Desember (WIT) hanya dapat dilihat, kecuali dibuka sementara oleh Super admin */
 export function taTutup(){ return !!(BOOT && BOOT.taTutup); }
+/* tahun berjalan menurut WIT */
+export function tahunKini(){ return +new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jayapura', year: 'numeric' }).format(new Date()); }
+/* urutan pilihan TA: tahun berjalan paling atas, lalu tahun berikutnya, lalu tahun-tahun lalu (terbaru dulu) */
+export function urutTahun(l){
+  var k = tahunKini();
+  return l.slice().sort(function(a, b){ var ga = a === k ? 0 : a > k ? 1 : 2, gb = b === k ? 0 : b > k ? 1 : 2; return ga - gb || (ga === 1 ? a - b : b - a); });
+}
 export function taAktif(){ return (BOOT && BOOT.ta) || taTersimpan() || new Date().getFullYear(); }
 export function setDB(d){ DB=d; }
 export function setALL(a){ ALL=a; }
