@@ -3,11 +3,11 @@
    Catatan per modul: bila diisi, peran yang tidak dicentang tetap melihat menunya dengan 🔒 dan catatan ini;
    bila kosong, menu disembunyikan. Disimpan di tabel modul_akses sebagai peran (melihat menu) & kunci
    (melihat dalam keadaan dikunci); tanpa baris = aturan bawaan (lihatBawaan/kunciBawaan di nav.js). */
-import { $, esc, toast, errMsg } from '../utils.js?v=202612100040';
-import { BOOT } from '../state.js?v=202612100040';
-import { card } from '../ui-components.js?v=202612100040';
-import { SB } from '../api.js?v=202612100040';
-import { PAGES, PERAN_MODUL, MODUL_TETAP, lihatBawaan, kunciBawaan, aturanModul, refresh, renderNav } from '../nav.js?v=202612100040';
+import { $, esc, toast, errMsg } from '../utils.js?v=202612100050';
+import { BOOT } from '../state.js?v=202612100050';
+import { card } from '../ui-components.js?v=202612100050';
+import { SB } from '../api.js?v=202612100050';
+import { PAGES, PERAN_MODUL, MODUL_TETAP, lihatBawaan, kunciBawaan, aturanModul, refresh, renderNav } from '../nav.js?v=202612100050';
 
 var F = { draf: null, kotor: false, simpan: false };
 var HAK_NAMA = { unggah: 'Kelola Data', berita: 'Berita', periksa: 'Periksa', setujui: 'Setujui', sakti: 'SAKTI', periode: 'Periode', usulan: 'Usulan' };
@@ -55,12 +55,55 @@ export function renderKelolaFitur(){
   var tombol = '<div class="tools ft-tools"><button class="btn" type="button" data-ft-batal' + (F.kotor ? '' : ' disabled') + '>Batalkan perubahan</button>' +
     '<button class="btn primary" type="button" data-ft-simpan' + (F.kotor && !F.simpan ? '' : ' disabled') + '>' + (F.simpan ? 'Menyimpan…' : 'Simpan pengaturan') + '</button></div>';
   setTimeout(ikat, 0);
-  return '<div class="page-sec grid">' + card('ft', 'Kelola Fitur & Akses', 'Centang peran yang dapat mengakses setiap modul.', ket + tabel + tombol, '') + '</div>';
+  return '<div class="page-sec grid">' + card('ft', 'Kelola Fitur & Akses', 'Centang peran yang dapat mengakses setiap modul.', ket + tabel + tombol, '') +
+    card('ftTa', 'Tutup buku Tahun Anggaran', 'Mulai 1 Januari pukul 00.00 WIT, TA sebelumnya otomatis ditutup.', kartuTA(), '') + '</div>';
 }
 
+/* ---------- tutup buku TA: status per tahun & buka sementara (khusus Super admin) ---------- */
+function hariWIT(){ return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jayapura' }).format(new Date()); }
+function waktuWIT(t){ return new Date(t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jayapura' }) + ' WIT'; }
+function kartuTA(){
+  var kini = hariWIT(), th = (BOOT.tahunAda || []).slice();
+  if (th.indexOf(BOOT.ta) < 0) th.push(BOOT.ta);
+  th.sort(function(a, b){ return b - a; });
+  var baris = th.map(function(y){
+    var lewat = kini > y + '-12-31', b = (BOOT.taBuka || []).filter(function(x){ return x.tahun === y; })[0];
+    var st = !lewat ? '<span class="pill st-good"><i></i>Berjalan</span><br><span class="note">ditutup otomatis 1 Jan ' + (y + 1) + ' 00.00 WIT</span>'
+      : b ? '<span class="pill st-warn"><i></i>Dibuka sementara</span><br><span class="note">sampai ' + esc(waktuWIT(b.sampai)) + ' · ' + esc(b.alasan) + ' · ' + esc(b.oleh) + '</span>'
+      : '<span class="pill st-crit"><i></i>Ditutup</span><br><span class="note">hanya dapat dilihat</span>';
+    var aksi = !lewat ? '' : b ? '<button class="btn" type="button" data-ta-tutup="' + y + '">Tutup kembali sekarang</button>'
+      : '<div class="ta-buka-f"><label class="f">Buka sampai<input type="date" data-ta-sampai="' + y + '" min="' + kini + '"></label>' +
+        '<label class="f">Alasan<input type="text" data-ta-alasan="' + y + '" maxlength="300" placeholder="mis. revisi DIPA disahkan 30 Des, input SAKTI terlambat"></label>' +
+        '<button class="btn" type="button" data-ta-buka="' + y + '">Buka sementara</button></div>';
+    return '<tr><td><b>TA ' + y + '</b></td><td>' + st + '</td><td>' + aksi + '</td></tr>';
+  }).join('');
+  return '<p class="note">TA yang sudah ditutup hanya dapat dilihat oleh semua peran: usulan revisi, Belanja Redesain, disposisi, periode revisi/DIPA Usulan, dan ambil alih tidak dapat dibuat atau diubah (dijaga database). ' +
+    'Unggah/hapus data realisasi dan RKK TA itu tetap dapat dilakukan Super admin. Buka sementara paling lama 90 hari; setelah tanggalnya lewat, TA otomatis tertutup lagi.</p>' +
+    '<div class="tbl"><table><thead><tr><th>Tahun</th><th>Status</th><th>Tindakan</th></tr></thead><tbody>' + baris + '</tbody></table></div>';
+}
+function ikatTA(pg){
+  [].forEach.call(pg.querySelectorAll('[data-ta-buka]'), function(el){ el.onclick = function(){
+    var y = el.getAttribute('data-ta-buka'), tg = pg.querySelector('[data-ta-sampai="' + y + '"]').value, al = pg.querySelector('[data-ta-alasan="' + y + '"]').value.trim();
+    if (!tg){ toast('Isi tanggal batas buka sementara.', 'err', 'TA ' + y); return; }
+    if (!al){ toast('Isi alasan membuka TA ' + y + '.', 'err', 'TA ' + y); return; }
+    el.disabled = true;
+    SB.aturBukaTA(y, new Date(tg + 'T23:59:59+09:00').toISOString(), al).then(function(){
+      toast('TA ' + y + ' dibuka sementara sampai ' + tg + ' 23.59 WIT. Halaman dimuat ulang.', 'ok', 'Tutup buku');
+      setTimeout(function(){ location.reload(); }, 900);
+    }).catch(function(e){ el.disabled = false; toast(errMsg(e), 'err', 'Belum dibuka'); });
+  }; });
+  [].forEach.call(pg.querySelectorAll('[data-ta-tutup]'), function(el){ el.onclick = function(){
+    var y = el.getAttribute('data-ta-tutup'); el.disabled = true;
+    SB.aturBukaTA(y, null, '').then(function(){
+      toast('TA ' + y + ' ditutup kembali. Halaman dimuat ulang.', 'ok', 'Tutup buku');
+      setTimeout(function(){ location.reload(); }, 900);
+    }).catch(function(e){ el.disabled = false; toast(errMsg(e), 'err', 'Gagal menutup'); });
+  }; });
+}
 function tandaiKotor(){ if (!F.kotor){ F.kotor = true; var b = document.querySelector('[data-ft-simpan]'), c = document.querySelector('[data-ft-batal]'); if (b) b.disabled = false; if (c) c.disabled = false; } }
 function ikat(){
   var pg = $('page'); if (!pg || !pg.querySelector('.ft-tbl')) return;
+  ikatTA(pg);
   [].forEach.call(pg.querySelectorAll('[data-ft-akses]'), function(el){ el.onchange = function(){
     var k = el.getAttribute('data-ft-akses').split('|'), d = F.draf[k[0]];
     d.akses = d.akses.filter(function(r){ return r !== k[1]; }); if (el.checked) d.akses.push(k[1]);

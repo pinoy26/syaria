@@ -1,6 +1,6 @@
 /* js/api.js — Lapisan Supabase: autentikasi, baca data, unggah, kelola pengguna */
-import { BOOT, taTersimpan } from './state.js?v=202612100040';
-import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612100040';
+import { BOOT, taTersimpan } from './state.js?v=202612100050';
+import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612100050';
 
 export var SBC = null; // klien supabase
 export var SB = {};
@@ -42,7 +42,8 @@ SB.boot = function(){
       SBC.from('ref_akun').select('kode,nama'),
       SBC.from('periode').select('*').order('periode'),
       SBC.from('modul_akses').select('*'),   /* Kelola Fitur & Akses; belum ada tabelnya = aturan bawaan */
-      SBC.from('anggaran_versi').select('tahun')
+      SBC.from('anggaran_versi').select('tahun'),
+      SBC.from('ta_buka').select('*')      /* buka sementara TA yang sudah ditutup; belum ada tabelnya = kosong */
     ]).then(function(r){
       var p = r[0].data, cak = r[1].data || [], set = {}, akun = {};
       (r[2].data || []).forEach(function(x){ set[x.kunci] = x.nilai; });
@@ -58,6 +59,11 @@ SB.boot = function(){
       if (adminData) boleh.push((tahunAda[0] || kini) + 1);   /* menyiapkan tahun berikutnya */
       var ta = boleh.indexOf(pilih) >= 0 ? pilih : (tahunAda[0] || kini);
       var aktif = !!(p && p.aktif);
+      /* tutup buku: lewat 31 Desember TA itu (WIT) = ditutup, kecuali dibuka sementara Super admin */
+      var hariWIT = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jayapura' }).format(new Date());
+      var taBuka = ((r[7] && !r[7].error && r[7].data) || []).filter(function(x){ return new Date(x.sampai) > new Date(); });
+      var bukaIni = taBuka.filter(function(x){ return x.tahun === ta; })[0] || null;
+      var lewat = hariWIT > ta + '-12-31';
       var sess = {
         uid: user.id, email: (p && p.email) || user.email, via: 'sandi', allowed: aktif,
         role: p ? p.peran : '', all: !!p && (p.peran === 'ADMIN' || p.peran === 'SUPERADMIN' || p.peran === 'PIMPINAN' || p.peran === 'PERENCANAAN'),
@@ -70,7 +76,7 @@ SB.boot = function(){
       return {
         modul: (function(){ var m = {}; ((r[5] && !r[5].error && r[5].data) || []).forEach(function(x){ m[x.modul] = x; }); return m; })(),
         durasiBerita: Math.min(60, Math.max(3, +set.BERITA_DURASI || 6)),
-        tahunAda: tahunAda, ta: ta,
+        tahunAda: tahunAda, ta: ta, taLewat: lewat, taTutup: lewat && !bukaIni, taBukaIni: lewat ? bukaIni : null, taBuka: taBuka,
         session: sess, satker: set.NAMA_SATKER || '', kode: set.KODE_SATKER || '', akunNames: akun,
         periods: semuaPos.filter(function(x){ return +String(x.periode).slice(0, 4) === ta; }).map(function(x){
           return { periode: x.periode, label: x.label, diunggah: (x.diunggah_pada || '').replace('T', ' ').slice(0, 16),
@@ -593,3 +599,6 @@ SB.urlLampiran = function(paths){
     var m = {}; (r.data || []).forEach(function(x){ if (x.signedUrl) m[x.path] = x.signedUrl; }); return m;
   });
 };
+
+/* ---------- tutup buku Tahun Anggaran ---------- */
+SB.aturBukaTA = function(tahun, sampai, alasan){ return rpc('atur_buka_ta', { p_tahun: +tahun, p_sampai: sampai || null, p_alasan: alasan || '' }); };

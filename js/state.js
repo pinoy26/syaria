@@ -18,6 +18,8 @@ export function setBoot(b){ BOOT=b; }
 var TA_KUNCI='lantera-ta';
 export function taTersimpan(){ try{ return +localStorage.getItem(TA_KUNCI)||0; }catch(e){ return 0; } }
 export function simpanTA(y){ try{ localStorage.setItem(TA_KUNCI,String(y)); }catch(e){} }
+/* Tutup buku: TA yang sudah lewat 31 Desember (WIT) hanya dapat dilihat, kecuali dibuka sementara oleh Super admin */
+export function taTutup(){ return !!(BOOT && BOOT.taTutup); }
 export function taAktif(){ return (BOOT && BOOT.ta) || taTersimpan() || new Date().getFullYear(); }
 export function setDB(d){ DB=d; }
 export function setALL(a){ ALL=a; }
@@ -83,7 +85,7 @@ export function perluTindakan(u){
   if (s.role==='SUPERADMIN') return true;
   return t==='PERIKSA' && punya('periksa') && cakupPeriksa(u.kategori, u.unit);
 }
-export function bolehVerifikasi(u){ return u.status==='diajukan' && (u.tahap||'PERIKSA')==='PERIKSA' && sess().role!=='SUPERADMIN' && punya('periksa') && cakupPeriksa(u.kategori, u.unit); }
+export function bolehVerifikasi(u){ return !taTutup() && u.status==='diajukan' && (u.tahap||'PERIKSA')==='PERIKSA' && sess().role!=='SUPERADMIN' && punya('periksa') && cakupPeriksa(u.kategori, u.unit); }
 /* antrean: yang paling lama menunggu di depan */
 export function antreanSaya(list){ return (list||[]).filter(perluTindakan).sort(function(a,b){ return String(a.tahap_sejak||a.diajukan_pada||'') < String(b.tahap_sejak||b.diajukan_pada||'') ? -1 : 1; }); }
 export function isSuperAdmin(){ return sess().role==='SUPERADMIN'; }

@@ -1,22 +1,22 @@
 /* js/nav.js — navigasi: menu horizontal di header (desktop), bottom tab bar & sheet "Lainnya" (mobile), refresh halaman */
-import { $, esc, toast } from './utils.js?v=202612100040';
-import { S, BOOT, DB, EMPTY_F, sess, isAdmin, isSuperAdmin, punyaSalah, NAMA_PERAN, scopeLabel, persist, activeFilterCount, unitCaption } from './state.js?v=202612100040';
-import { bindTips, bindTreeSearch, hideTip, clearPageState, openLevel, openAll, openModal, closeModal } from './ui-components.js?v=202612100040';
-import { THEME_BTN } from './theme.js?v=202612100040';
-import { renderFilters } from './filters.js?v=202612100040';
-import { pdfCard, printCard, printAll } from './export.js?v=202612100040';
-import { renderRingkasan, loadTrend } from './pages/ringkasan.js?v=202612100040';
-import { renderUnit, renderUnitRincian, unitModalHtml, renderSumber, renderJenis, renderDipa } from './pages/analisis.js?v=202612100040';
-import { renderRiwayat, loadCompare } from './pages/riwayat.js?v=202612100040';
-import { renderPerhatian } from './pages/perhatian.js?v=202612100040';
-import { renderKelola, renderKelolaUser } from './pages/kelola.js?v=202612100040';
-import { renderLaporan } from './pages/laporan.js?v=202612100040';
-import { renderAnggaran, renderAnggaranUnit, renderAnggaranRKK, renderAnggaranRevisi, HAL_ANGGARAN } from './pages/anggaran.js?v=202612100040';
-import { renderUsulan, renderKelolaUsulan, renderMonitor } from './pages/usulan.js?v=202612100040';
-import { renderCocok } from './pages/cocok.js?v=202612100040';
-import { renderKelolaFitur } from './pages/fitur.js?v=202612100040';
-import { renderKelolaBerita } from './pages/berita.js?v=202612100040';
-import { IC_BERITA, isiPanelBerita, hitungMenuUsulan, bacaBaruDitutup } from './berita.js?v=202612100040';
+import { $, esc, toast } from './utils.js?v=202612100050';
+import { S, BOOT, DB, EMPTY_F, sess, isAdmin, isSuperAdmin, punyaSalah, NAMA_PERAN, scopeLabel, persist, activeFilterCount, unitCaption } from './state.js?v=202612100050';
+import { bindTips, bindTreeSearch, hideTip, clearPageState, openLevel, openAll, openModal, closeModal } from './ui-components.js?v=202612100050';
+import { THEME_BTN } from './theme.js?v=202612100050';
+import { renderFilters } from './filters.js?v=202612100050';
+import { pdfCard, printCard, printAll } from './export.js?v=202612100050';
+import { renderRingkasan, loadTrend } from './pages/ringkasan.js?v=202612100050';
+import { renderUnit, renderUnitRincian, unitModalHtml, renderSumber, renderJenis, renderDipa } from './pages/analisis.js?v=202612100050';
+import { renderRiwayat, loadCompare } from './pages/riwayat.js?v=202612100050';
+import { renderPerhatian } from './pages/perhatian.js?v=202612100050';
+import { renderKelola, renderKelolaUser } from './pages/kelola.js?v=202612100050';
+import { renderLaporan } from './pages/laporan.js?v=202612100050';
+import { renderAnggaran, renderAnggaranUnit, renderAnggaranRKK, renderAnggaranRevisi, HAL_ANGGARAN } from './pages/anggaran.js?v=202612100050';
+import { renderUsulan, renderKelolaUsulan, renderMonitor } from './pages/usulan.js?v=202612100050';
+import { renderCocok } from './pages/cocok.js?v=202612100050';
+import { renderKelolaFitur } from './pages/fitur.js?v=202612100050';
+import { renderKelolaBerita } from './pages/berita.js?v=202612100050';
+import { IC_BERITA, isiPanelBerita, hitungMenuUsulan, bacaBaruDitutup } from './berita.js?v=202612100050';
 
 /* ================= navigasi ================= */
 export var PAGES=[
@@ -97,6 +97,13 @@ function halPengembangan(p){
   return '<div class="glass card dev-card"><div class="card-h"><h2>'+esc(p.t)+'</h2></div>'+
     '<div class="dev-isi"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'+
     '<div><b>'+(a ? 'Fitur ini sedang dikunci' : 'Fitur sedang dalam tahap pengembangan')+'</b><p class="note">'+esc(cat)+'</p></div></div></div>';
+}
+/* tutup buku TA: penanda di atas setiap halaman */
+function bannerTA(){
+  var ta=BOOT.ta, b=BOOT.taBukaIni;
+  if (BOOT.taTutup) return '<div class="status-box ta-banner noprint"><div>🔒 <b>TA '+ta+' sudah ditutup</b> (tutup buku 31 Desember '+ta+') — hanya dapat dilihat. Usulan revisi, Belanja Redesain dan disposisi tidak dapat dibuat atau diubah lagi.'+(sess().role==='SUPERADMIN'?' Unggah data TA ini tetap dapat dilakukan Super admin; buka sementara lewat Admin → Kelola Fitur &amp; Akses.':'')+'</div></div>';
+  if (b) return '<div class="status-box us-telaah ta-banner noprint"><div>🔓 <b>TA '+ta+' dibuka sementara</b> sampai '+esc(new Date(b.sampai).toLocaleString('id-ID',{ dateStyle:'medium', timeStyle:'short', timeZone:'Asia/Jayapura' }))+' WIT. Alasan: '+esc(b.alasan)+'</div></div>';
+  return '';
 }
 /* Super admin membuka modul yang dikunci untuk peran lain: penanda di atas halaman */
 function bannerKunci(p){
@@ -203,7 +210,8 @@ export function refresh(){
     if (el && rumah && !rumah.contains(el)) rumah.appendChild(el);
   });
   var kunci=terkunci(p);
-  $('page').innerHTML=kunci?halPengembangan(p):bannerKunci(p)+p.r();
+  document.body.classList.toggle('ta-tutup', !!BOOT.taTutup);
+  $('page').innerHTML=kunci?halPengembangan(p):bannerTA()+bannerKunci(p)+p.r();
   var pg=$('page');
   var firstHd=pg.querySelector('.card-h');
   if (firstHd && toolsEl) firstHd.appendChild(toolsEl);

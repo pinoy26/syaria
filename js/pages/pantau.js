@@ -1,7 +1,7 @@
 /* js/pages/pantau.js — Pemeriksaan Revisi (Admin): progres usulan revisi semua fakultas/unit dan antrean tindakan.
    Hanya menyusun HTML; data, tab, dan tombol (data-us-buka, data-pt-*) diatur js/pages/usulan.js. */
-import { esc, rp } from '../utils.js?v=202612100040';
-import { TAHAP_DISPO, labelStatus, namaTahap } from '../state.js?v=202612100040';
+import { esc, rp } from '../utils.js?v=202612100050';
+import { TAHAP_DISPO, labelStatus, namaTahap, taTutup, BOOT } from '../state.js?v=202612100050';
 
 var LANGKAH = ['Draf', 'Disposisi', 'Ketua Tim', 'Pemeriksaan', 'Disetujui', 'SAKTI'];
 var NAMA_ST = { draf: 'Draf (belum dikirim)', dikembalikan: 'Dikembalikan ke fakultas', disetujui: 'Disetujui Super admin', diinput_sakti: 'Diinput SAKTI', selesai: 'Selesai', ditolak: 'Ditolak' };
@@ -38,7 +38,7 @@ function penanda(u){
 function kepalaPeriode(per){
   if (!per) return '';
   if (per.buka) return '<div class="pt-per buka"><b>' + esc(per.nama) + '</b><span>sampai ' + esc(tglJam(per.sampai)) + '</span><span class="pt-sisa">' + (per.sisa <= 0 ? 'berakhir hari ini' : 'sisa ' + per.sisa + ' hari') + '</span></div>';
-  return '<div class="pt-per"><b>Periode revisi ditutup</b><span>' + (per.next ? 'berikutnya: ' + esc(per.next) : 'fakultas belum dapat mengirim usulan baru') + '</span></div>';
+  return '<div class="pt-per"><b>Periode revisi ditutup</b><span>' + (per.tutup ? esc(per.ket) : per.next ? 'berikutnya: ' + esc(per.next) : 'fakultas belum dapat mengirim usulan baru') + '</span></div>';
 }
 
 /* d = { units:[{k,nama,kat,unit}], usulan:{k:u}, per, antre:n } */
@@ -91,6 +91,7 @@ export function htmlAntrean(list, keterangan){
 /* periode aktif: triwulan otomatis (1–7 Jan/Apr/Jul/Okt) atau periode khusus untuk semua unit */
 var ROMAWI = ['I', 'II', 'III', 'IV'], BULAN = ['Januari', 'April', 'Juli', 'Oktober'];
 export function periodeAktif(triwulan, daftar){
+  if (taTutup()) return { buka: false, tutup: true, next: '' , ket: 'TA ' + BOOT.ta + ' sudah ditutup (tutup buku)' };
   var now = new Date(), m = now.getMonth(), y = now.getFullYear();
   var sisa = function(t){ return Math.ceil((Date.parse(t) - Date.now()) / 864e5) - 1; };
   if (triwulan && m % 3 === 0 && now.getDate() <= 7){

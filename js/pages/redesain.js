@@ -7,13 +7,13 @@
    → Akun → Header 1 (">") → Header 2 (">>") → Detail. Pilih baris, lalu pakai tombol di bilah alat:
    Rekam Header 1 / Rekam Header 2 / Rekam Detail / Ubah / Hapus. Perubahan disimpan ke database lewat
    simpan_salinan (struktur & item terblokir dijaga di server; aturan revisi diperiksa saat diajukan). */
-import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612100040';
-import { S, sess, isSuperAdmin, punya, KODE_KL, KODE_IND, labelStatus } from '../state.js?v=202612100040';
-import { card, openModal, closeModal } from '../ui-components.js?v=202612100040';
-import { SB } from '../api.js?v=202612100040';
-import { refresh, daftarSub } from '../nav.js?v=202612100040';
-import { bandingRKK } from './anggaran.js?v=202612100040';
-import { lupakanUsulan } from './usulan.js?v=202612100040';
+import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612100050';
+import { S, sess, isSuperAdmin, punya, KODE_KL, KODE_IND, labelStatus, taTutup } from '../state.js?v=202612100050';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612100050';
+import { SB } from '../api.js?v=202612100050';
+import { refresh, daftarSub } from '../nav.js?v=202612100050';
+import { bandingRKK } from './anggaran.js?v=202612100050';
+import { lupakanUsulan } from './usulan.js?v=202612100050';
 
 var BISA_EDIT = ['draf', 'dikembalikan'], AKTIF = ['draf', 'diajukan', 'dikembalikan', 'disetujui'];
 var R = { lihat: null, cekKey: {}, daftar: null, mode: null, u: null, rows: null, basis: null, bl: {}, rk: {}, bas: [], vs: null, dv: null, sel: null, kotor: false, memuat: false, err: null, simpan: false };
@@ -49,7 +49,7 @@ function usulanSaya(){
   /* Super admin: semua usulan unit yang masih dapat diedit; pengguna lain: usulannya sendiri */
   return (R.daftar || []).filter(function(u){ return u.histori && AKTIF.indexOf(u.status) >= 0 && (isSuperAdmin() || u.dibuat_email === me) && bolehUbah(u); });
 }
-function bolehUbah(u){ return !!u && BISA_EDIT.indexOf(u.status) >= 0 && (u.dibuat_email === sess().email || (isSuperAdmin() && u.pembuat_peran !== 'UNIT')); }
+function bolehUbah(u){ return !!u && !taTutup() && BISA_EDIT.indexOf(u.status) >= 0 && (u.dibuat_email === sess().email || (isSuperAdmin() && u.pembuat_peran !== 'UNIT')); }
 /* DIPA Usulan aktif (Super admin langsung membuka lembar kerja ini) */
 function dipaUsulanAktif(){ return (R.daftar || []).filter(function(u){ return u.gabungan && BISA_EDIT.indexOf(u.status) >= 0; })[0] || null; }
 function muatDaftar(){

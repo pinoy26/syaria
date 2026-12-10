@@ -2,15 +2,15 @@
    Daftar usulan, editor (pemeriksaan langsung di browser), detail + tindakan per peran,
    Matriks Usulan Revisi (PDF/Excel) dan pencocokan dengan RKK baru setelah diinput ke SAKTI.
    Aturan yang sama diperiksa ulang di database saat disimpan/diajukan/disetujui. */
-import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612100040';
-import { S, DB, ALL, BOOT, FAK_ORDER, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan, TAHAP_DISPO, namaTahap, labelStatus, antreanSaya, bolehVerifikasi } from '../state.js?v=202612100040';
-import { htmlProgres, htmlAntrean, periodeAktif } from './pantau.js?v=202612100040';
-import { card, openModal, closeModal } from '../ui-components.js?v=202612100040';
-import { SB } from '../api.js?v=202612100040';
-import { refresh, keepScroll, daftarSub } from '../nav.js?v=202612100040';
-import { kunciItem } from './anggaran.js?v=202612100040';
-import { muatPdfLib } from './laporan.js?v=202612100040';
-import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202612100040';
+import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612100050';
+import { S, DB, ALL, BOOT, FAK_ORDER, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan, TAHAP_DISPO, namaTahap, labelStatus, antreanSaya, bolehVerifikasi, taTutup } from '../state.js?v=202612100050';
+import { htmlProgres, htmlAntrean, periodeAktif } from './pantau.js?v=202612100050';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612100050';
+import { SB } from '../api.js?v=202612100050';
+import { refresh, keepScroll, daftarSub } from '../nav.js?v=202612100050';
+import { kunciItem } from './anggaran.js?v=202612100050';
+import { muatPdfLib } from './laporan.js?v=202612100050';
+import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202612100050';
 
 /* dipakai di dua menu: Monev Anggaran → Usulan Revisi (pengusul) dan Admin → Kelola Usulan Revisi (Admin perencanaan) */
 export var HAL_USULAN = ['anggaran-usulan', 'kelola-usulan'];
@@ -40,7 +40,7 @@ function pillSt(s){ var x = ST[s] || ['', s]; return '<span class="pill ' + x[0]
 function pillU(u){
   if (u.gabungan){ var g = { draf: ['st-info', 'Disusun'], dikembalikan: ['st-warn', 'Dibuka kembali'], disetujui: ['st-good', 'Dikunci'] }[u.status]; if (g) return '<span class="pill ' + g[0] + '"><i></i>' + g[1] + '</span>'; }
   var l = labelStatus(u); return l ? '<span class="pill ' + (u.tahap === 'VERIF' ? 'st-good' : 'st-info') + '"><i></i>' + esc(l) + '</span>' : pillSt(u.status); }
-function bolehBuat(){ return sess().role === 'UNIT' || punya('usulan'); }
+function bolehBuat(){ return !taTutup() && (sess().role === 'UNIT' || punya('usulan')); }
 function tanda(n){ return (n > 0 ? '+' : n < 0 ? '−' : '') + rp(Math.abs(n)); }
 function vol(v){ return v == null ? '' : Number(v).toLocaleString('id-ID', { maximumFractionDigits: 2 }); }
 function kunciKel(r){ return [r.prog, r.kro, r.ro, r.sub, r.akun].join('|'); }
@@ -556,7 +556,7 @@ var FIELD = [
 /* nama unit usulan: usulan histori tanpa unit = seluruh satker; usulan lama lintas unit */
 function namaUnit(u){ return u.gabungan ? 'Seluruh satker (DIPA Usulan)' : u.unit || u.kategori || (u.histori ? 'Seluruh satker' : u.lintas_unit ? 'Lintas unit' : '—'); }
 function wajibSurat(u){ return ['SUPERADMIN', 'PERENCANAAN', 'ADMIN'].indexOf(u.pembuat_peran || '') < 0; }
-function bisaUbahPj(u){ return (u.dibuat_email === sess().email || isSuperAdmin()) && (u.status === 'draf' || u.status === 'dikembalikan'); }
+function bisaUbahPj(u){ return !taTutup() && (u.dibuat_email === sess().email || isSuperAdmin()) && (u.status === 'draf' || u.status === 'dikembalikan'); }
 function formPj(u){
   if (!U.form[u.id]){ var f = { kotor: false, alasan: u.alasan || '' }; FIELD.forEach(function(x){ f[x[0]] = u[x[0]] || ''; }); U.form[u.id] = f; }
   return U.form[u.id];
@@ -863,6 +863,7 @@ function waktu(t){ return new Date(t).toLocaleString('id-ID', { day: 'numeric', 
 function infoPeriode(tahun, kat, unit){
   if (PR.list === undefined) muatPeriode();
   if (!PR.list) return null;
+  if (taTutup()) return { buka: false, p: null, next: null, nextTw: '' };
   var milik = PR.list.filter(function(p){ return p.tahun === tahun && untukUnit(p, kat, unit); });
   var b = milik.filter(function(p){ return stPeriode(p) === 'buka'; }).sort(function(a, c){ return a.selesai < c.selesai ? 1 : -1; })[0];
   /* periode triwulan otomatis (tanggal 1–7 awal triwulan) */
@@ -872,6 +873,7 @@ function infoPeriode(tahun, kat, unit){
   return { buka: !!b, p: b || null, next: j || null, nextTw: tw.next || '' };
 }
 function kotakPeriode(per, nama){
+  if (taTutup()) return '<div class="status-box us-telaah">🔒 TA ' + BOOT.ta + ' sudah ditutup (tutup buku 31 Desember ' + BOOT.ta + '). Usulan revisi tidak dapat dibuat, diubah, atau dikirim lagi — hanya dapat dilihat.</div>';
   if (bebasPeriode()) return '<p class="note pr-sa">' + (isSuperAdmin() ? 'Super admin' : 'Admin perencanaan') + ' dapat membentuk, mengedit, dan mengirim usulan kapan saja, di luar periode revisi.</p>';
   if (!per) return '';
   if (per.buka) return '<div class="status-box s-ok">Periode revisi dibuka: <b>' + esc(per.p.nama) + '</b>, sampai ' + esc(waktu(per.p.selesai)) + '.' + (per.p.catatan ? ' ' + esc(per.p.catatan) : '') + '</div>';

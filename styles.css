@@ -1887,3 +1887,17 @@ label.btn.disabled{opacity:.6;pointer-events:none}
 .tb-ta-btn{font:700 13px var(--sans);color:#fff;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:5px 12px;cursor:pointer;white-space:nowrap}
 .tb-ta-btn:hover{background:rgba(255,255,255,.26)}
 @media (max-width:900px){ #tbTa.tb-ta{display:flex;gap:8px;margin-left:auto} #tbTa .tb-satker{display:none} .tb-ta-btn{font-size:12px;padding:4px 10px} .topbar .tb-tools{margin-left:8px} }
+
+/* ---------- Tutup buku TA: TA yang sudah lewat 31 Desember hanya dapat dilihat ---------- */
+.ta-banner{ margin-bottom:12px; }
+.ta-tutup [data-us-baru], .ta-tutup [data-us-edit], .ta-tutup [data-us-ajukan], .ta-tutup [data-us-hapus],
+.ta-tutup [data-us-proses], .ta-tutup [data-us-norev], .ta-tutup [data-us-dispo], .ta-tutup [data-us-validasi],
+.ta-tutup [data-us-tolak-djpb], .ta-tutup [data-us-selesai], .ta-tutup [data-us-kunci], .ta-tutup [data-us-bukakunci],
+.ta-tutup [data-us-histori], .ta-tutup [data-us-batal], .ta-tutup [data-us-ubah], .ta-tutup [data-us-tambah],
+.ta-tutup [data-us-buang], .ta-tutup [data-us-hapus-item], .ta-tutup [data-pj-simpan], .ta-tutup [data-pj-kirim],
+.ta-tutup [data-pj-buang], .ta-tutup label.btn:has([data-pj-unggah]), .ta-tutup [data-pr-baru], .ta-tutup [data-pr-tw],
+.ta-tutup [data-pr-ubah], .ta-tutup [data-pr-tutup], .ta-tutup [data-pr-hapus], .ta-tutup [data-gb-alih],
+.ta-tutup [data-gb-lepas], .ta-tutup .us-batal-setuju{ display:none !important; }
+.ta-buka-f{ display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; }
+.ta-buka-f label.f{ margin:0; }
+.ta-buka-f input[type=text]{ min-width:260px; }

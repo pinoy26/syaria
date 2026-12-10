@@ -1,12 +1,12 @@
 /* js/pages/kelola.js — Kelola Data & Kelola Pengguna (admin) */
-import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612100040';
-import { S, FAK_ORDER, DB, BOOT, sess, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612100040';
-import { card, openModal } from '../ui-components.js?v=202612100040';
-import { SB } from '../api.js?v=202612100040';
-import { refresh } from '../nav.js?v=202612100040';
-import { reboot, loadData } from '../main.js?v=202612100040';
-import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612100040';
-import { lupakanAnggaran } from './anggaran.js?v=202612100040';
+import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612100050';
+import { S, FAK_ORDER, DB, BOOT, sess, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612100050';
+import { card, openModal } from '../ui-components.js?v=202612100050';
+import { SB } from '../api.js?v=202612100050';
+import { refresh } from '../nav.js?v=202612100050';
+import { reboot, loadData } from '../main.js?v=202612100050';
+import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612100050';
+import { lupakanAnggaran } from './anggaran.js?v=202612100050';
 
 /* ================= data admin bersama (dipakai Kelola Data & Kelola Pengguna) ================= */
 function ensureAdmin(){
@@ -152,6 +152,7 @@ function doUpload(){
   /* Tahun Anggaran sesi: unggahan harus untuk tahun yang sedang dibuka agar data antar tahun tidak tercampur */
   var thData=jenis==='RKK'?tahun:parseInt(String(tg).slice(0,4),10);
   if (BOOT.ta && thData!==BOOT.ta){ upStatus('err','Sesi ini dibuka untuk TA '+BOOT.ta+', sedangkan data yang diunggah TA '+thData+'. Ganti tahun anggaran lewat menu akun (Ganti tahun anggaran) lalu unggah lagi.'); return; }
+  if (BOOT.taTutup && sess().role!=='SUPERADMIN'){ upStatus('err','TA '+BOOT.ta+' sudah ditutup (tutup buku 31 Desember '+BOOT.ta+'). Hanya Super admin yang dapat mengunggah data TA yang sudah ditutup.'); return; }
   if (jenis==='RKK' && revisi!=='' && !(/^\d{1,3}$/.test(revisi))){ upStatus('err','Nomor revisi DIPA harus angka 0–999, atau kosongkan agar dihitung otomatis.'); return; }
   if (typeof XLSX==='undefined'){ upGagal('Pembaca Excel gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.'); return; }
   upButton(true); upStatus('busy','Memeriksa usulan revisi yang sedang berjalan…');
