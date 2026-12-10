@@ -1,6 +1,6 @@
 /* js/api.js — Lapisan Supabase: autentikasi, baca data, unggah, kelola pengguna */
-import { BOOT, taTersimpan } from './state.js?v=202612092342';
-import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612092342';
+import { BOOT, taTersimpan } from './state.js?v=202612100040';
+import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612100040';
 
 export var SBC = null; // klien supabase
 export var SB = {};
@@ -167,7 +167,7 @@ SB.unggah = function(jenis, tanggal, namaFile, rowsX, tahun, revisi){
     /* RKK disimpan utuh per versi (Monev Anggaran) + memperbarui pemetaan sumber dana tahun itu.
        RKK SAKTI tidak memuat tahun anggaran: tahun dipilih admin. */
     var h = parseRKKLengkap(rowsX);
-    if (h.total.selisih) h.warnings.unshift('Jumlah item (' + h.total.item + ') berbeda dari total baris Program (' + h.total.program + ').');
+    if (h.total.selisih) h.warnings.unshift('Jumlah item (' + new Intl.NumberFormat('id-ID').format(h.total.item) + ') berbeda dari total baris Program di file SAKTI (' + new Intl.NumberFormat('id-ID').format(h.total.program) + ').');
     var nRev = null;
     return SBC.rpc('simpan_rkk_lengkap', { p_tahun: tahun, p_posisi: tanggal, p_nama_file: namaFile || '', p_rows: h.items }).then(function(r){
       if (r.error) throw r.error;
@@ -181,7 +181,9 @@ SB.unggah = function(jenis, tanggal, namaFile, rowsX, tahun, revisi){
       return { ok: true, periode: null, peringatan: h.warnings, subBaru: [],
         pesan: 'RKK TA ' + d.tahun + ' posisi ' + tanggal + (nRev != null ? ' (DIPA – Revisi ke ' + nRev + ')' : '') + ' tersimpan: ' + rp(d.jumlah_item) + ' item, pagu Rp ' + rp(d.pagu) +
           (d.item_blokir ? ', ' + d.item_blokir + ' item bertanda blokir (*)' : '') + '. Pemetaan sumber dana diperbarui (' + rp(d.akun_sumber) + ' akun). ' +
-          'Klik "Terapkan ke posisi terbaru" bila data realisasi tahun ini sudah pernah diunggah.' };
+          'Klik "Terapkan ke posisi terbaru" bila data realisasi tahun ini sudah pernah diunggah.' +
+          (h.total.selisih ? ' PERHATIAN: jumlah item (Rp ' + rp(h.total.item) + ') tidak sama dengan total Program di file SAKTI (Rp ' + rp(h.total.program) +
+            '), selisih Rp ' + rp(h.total.selisih) + '. Periksa "Catatan pembacaan" sebelum data dipakai.' : '') };
     });
   }
   var res = parseRealisasi(rowsX);
@@ -456,8 +458,8 @@ SB.periodeRevisi = function(){
 SB.aturPeriode = function(id, data){ return rpc('atur_periode_revisi', { p_id: id || null, p_data: data }); };
 SB.tutupPeriode = function(id){ return rpc('tutup_periode_revisi', { p_id: id }); };
 SB.hapusPeriodeRevisi = function(id){ return rpc('hapus_periode_revisi', { p_id: id }); };
-SB.hapusRKK = function(posisi){
-  return SBC.rpc('hapus_rkk', { p_posisi: posisi }).then(function(r){ if (r.error) throw r.error; return { ok: true, pesan: 'RKK posisi ' + posisi + ' dihapus.' }; });
+SB.hapusRKK = function(posisi, tahun){
+  return SBC.rpc('hapus_rkk', { p_posisi: posisi, p_tahun: +tahun }).then(function(r){ if (r.error) throw r.error; return { ok: true, pesan: 'RKK posisi ' + posisi + ' dihapus.' }; });
 };
 SB.aktifkan = function(id, aktif){
   return SBC.from('pengguna').update({ aktif: aktif }).eq('id', id)

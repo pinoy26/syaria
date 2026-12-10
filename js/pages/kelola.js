@@ -1,12 +1,12 @@
 /* js/pages/kelola.js — Kelola Data & Kelola Pengguna (admin) */
-import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612092342';
-import { S, FAK_ORDER, DB, BOOT, sess, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612092342';
-import { card, openModal } from '../ui-components.js?v=202612092342';
-import { SB } from '../api.js?v=202612092342';
-import { refresh } from '../nav.js?v=202612092342';
-import { reboot, loadData } from '../main.js?v=202612092342';
-import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612092342';
-import { lupakanAnggaran } from './anggaran.js?v=202612092342';
+import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612100040';
+import { S, FAK_ORDER, DB, BOOT, sess, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612100040';
+import { card, openModal } from '../ui-components.js?v=202612100040';
+import { SB } from '../api.js?v=202612100040';
+import { refresh } from '../nav.js?v=202612100040';
+import { reboot, loadData } from '../main.js?v=202612100040';
+import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612100040';
+import { lupakanAnggaran } from './anggaran.js?v=202612100040';
 
 /* ================= data admin bersama (dipakai Kelola Data & Kelola Pengguna) ================= */
 function ensureAdmin(){
@@ -52,7 +52,7 @@ function rkkHtml(A){
   var v=(A.rkk||[]).slice().reverse();
   if (!v.length) return '<div class="empty">Belum ada RKK lengkap yang tersimpan. Unggah file "Rincian Kertas Kerja Satker" dari SAKTI lewat formulir di atas.</div>';
   return '<div class="tbl"><table><thead><tr><th>Revisi DIPA</th><th>Posisi</th><th>TA</th><th>Diunggah</th><th>File</th><th class="n">Item</th><th class="n">Pagu (termasuk blokir)</th><th class="n">Item blokir</th><th></th></tr></thead><tbody>'+
-    v.map(function(x){ return '<tr><td class="nowrap">Revisi ke <input type="number" class="us-in" style="width:64px" min="0" max="999" step="1" inputmode="numeric" value="'+(x.revisi==null?'':x.revisi)+'" data-revrkk="'+x.id+'" aria-label="Nomor revisi DIPA posisi '+tgl(x.posisi)+'"></td><td><b>'+tgl(x.posisi)+'</b></td><td>'+x.tahun+'</td><td>'+esc(x.diunggah)+'<br><span class="note">'+esc(x.pengunggah)+'</span></td><td>'+esc(x.file)+'</td><td class="n">'+rp(x.item)+'</td><td class="n">'+rp(x.pagu)+'</td><td class="n">'+rp(x.blokir)+'</td><td><button class="btn" type="button" data-delrkk="'+x.posisi+'">Hapus</button></td></tr>'; }).join('')+
+    v.map(function(x){ return '<tr><td class="nowrap">Revisi ke <input type="number" class="us-in" style="width:64px" min="0" max="999" step="1" inputmode="numeric" value="'+(x.revisi==null?'':x.revisi)+'" data-revrkk="'+x.id+'" aria-label="Nomor revisi DIPA posisi '+tgl(x.posisi)+'"></td><td><b>'+tgl(x.posisi)+'</b></td><td>'+x.tahun+'</td><td>'+esc(x.diunggah)+'<br><span class="note">'+esc(x.pengunggah)+'</span></td><td>'+esc(x.file)+'</td><td class="n">'+rp(x.item)+'</td><td class="n">'+rp(x.pagu)+'</td><td class="n">'+rp(x.blokir)+'</td><td><button class="btn" type="button" data-delrkk="'+x.posisi+'" data-th="'+x.tahun+'">Hapus</button></td></tr>'; }).join('')+
     '</tbody></table></div>';
 }
 /* pratinjau rapikan arsip per tahun anggaran lama (sebelum tahun data terbaru) */
@@ -83,9 +83,9 @@ function bindKelolaData(){
       .catch(function(e){ el.disabled=false; toast(errMsg(e),'err','Gagal menyimpan nomor revisi'); });
   }; });
   [].forEach.call(document.querySelectorAll('[data-delrkk]'),function(b){ b.onclick=function(){
-    tanya({ judul:'Hapus RKK posisi '+tgl(b.dataset.delrkk)+'?', pesan:'Versi RKK ini dihapus dari Monev Anggaran. Pemetaan sumber dana tidak ikut berubah.', ya:'Hapus' }).then(function(ya){
+    tanya({ judul:'Hapus RKK TA '+b.dataset.th+' posisi '+tgl(b.dataset.delrkk)+'?', pesan:'Versi RKK ini dihapus dari Monev Anggaran. Pemetaan sumber dana tidak ikut berubah.', ya:'Hapus' }).then(function(ya){
       if(!ya) return; b.disabled=true;
-      SB.hapusRKK(b.dataset.delrkk).then(function(r){ toast(r.pesan,'ok','RKK dihapus'); S.admin=null; lupakanAnggaran(); refresh(); }).catch(function(e){ b.disabled=false; toast(errMsg(e),'err','Gagal menghapus RKK'); });
+      SB.hapusRKK(b.dataset.delrkk, b.dataset.th).then(function(r){ toast(r.pesan,'ok','RKK dihapus'); S.admin=null; lupakanAnggaran(); refresh(); }).catch(function(e){ b.disabled=false; toast(errMsg(e),'err','Gagal menghapus RKK'); });
     });
   }; });
   [].forEach.call(document.querySelectorAll('[data-arsip]'),function(b){ b.onclick=function(){

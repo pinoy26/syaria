@@ -131,12 +131,38 @@ function _namaSetelahKode(row) {
 }
 export function parseRKKLengkap(rows) {
   var cur = {}, items = [], warn = [], total = { program: 0 };
-  var judul = '', judul2 = '';
+  var judul = '', judul2 = '', grp = null;
+  /* SAKTI kadang memecah uraian panjang menjadi dua baris item dan menulis ulang volume, harga dan jumlah
+     di kedua baris (mis. "Penguji ... Tertutup Disertasi" + "HKI [1 ORG x 8 JDL]"). Ciri: jumlah item satu akun
+     melebihi angka kepala akun tepat sebesar baris kembar berurutan. Pasangan itu digabung menjadi satu item. */
+  function tutupAkun() {
+    if (!grp || grp.h == null) { grp = null; return; }
+    var lebih = items.slice(grp.dari).reduce(function (s, it) { return s + it.jumlah; }, 0) - grp.h;
+    while (lebih > 0.5) {
+      var k = -1;
+      for (var i = grp.dari; i < items.length - 1; i++) {
+        var x = items[i], y = items[i + 1];
+        var kembar = x._baris + 1 === y._baris && x.jumlah === y.jumlah && x.harga === y.harga && x.volume === y.volume &&
+                     x.satuan === y.satuan && x.judul === y.judul && x.judul2 === y.judul2;
+        if (!kembar || x.jumlah > lebih + 0.5) continue;
+        k = i; if (Math.abs(x.jumlah - lebih) < 0.5) break;   /* utamakan yang tepat sebesar kelebihan */
+      }
+      if (k < 0) break;
+      var g = items[k], h = items[k + 1];
+      warn.push('Baris ' + g._baris + '–' + h._baris + ' digabung menjadi satu item (uraian terpotong SAKTI): ' + (g.uraian + ' ' + h.uraian).substring(0, 70));
+      g.uraian = (g.uraian + ' ' + h.uraian).replace(/\s+/g, ' ').trim();
+      g.blokir = g.blokir || h.blokir;
+      items.splice(k + 1, 1);
+      lebih -= g.jumlah;
+    }
+    grp = null;
+  }
   for (var r = 0; r < rows.length; r++) {
     var row = rows[r] || [];
     var a = _txt(row[0]), m;
     var penanda = _txt(row[3]);
     if (a) {
+      if (!/^\d{6}$/.test(a) && !/^Lokasi\b/i.test(a)) tutupAkun();
       if ((m = a.match(/^\d{3}\.\d{2}\.([A-Z]{2})$/))) {
         cur = { prog: m[1], prog_n: _namaSetelahKode(row) }; judul = judul2 = '';
         for (var c0 = 1; c0 < row.length; c0++) if (_isNum(row[c0])) { total.program += row[c0]; break; }
@@ -146,6 +172,9 @@ export function parseRKKLengkap(rows) {
       if ((m = a.match(/^\d{4}\.([A-Z0-9]{3})$/))) { cur.kro = m[1]; cur.kro_n = _namaSetelahKode(row); continue; }
       if ((m = a.match(/^\d{4}\.([A-Z0-9]{3}\.\d{3})$/))) { cur.ro = m[1]; cur.ro_n = _namaSetelahKode(row); continue; }
       if (/^\d{6}$/.test(a)) {
+        tutupAkun();
+        var hA = null; for (var cA = 1; cA < row.length; cA++) if (_isNum(row[cA])) { hA = row[cA]; break; }
+        grp = { h: hA, dari: items.length, baris: r + 1 };
         cur.akun = a; cur.akun_n = _namaSetelahKode(row); cur.sumber = '';
         for (var c1 = 1; c1 < row.length; c1++) { var t1 = _txt(row[c1]); if (SUMBER_DANA.test(t1)) cur.sumber = (t1 === 'PNBP' ? 'PNP' : t1); }
         judul = judul2 = '';
@@ -178,9 +207,11 @@ export function parseRKKLengkap(rows) {
       judul: judul, judul2: judul2, uraian: _txt(row[4]).replace(/\s+/g, ' '),
       volume: vol ? Number(vol[1].replace(/,/g, '')) : null, satuan: vol ? vol[2].trim() : '',
       harga: nums.length >= 2 ? nums[nums.length - 2] : null,
-      jumlah: nums[nums.length - 1], blokir: bintang
+      jumlah: nums[nums.length - 1], blokir: bintang, _baris: r + 1
     });
   }
+  tutupAkun();
+  items.forEach(function (it, i) { it.urutan = i + 1; delete it._baris; });
   if (!items.length) throw new Error('Tidak ada item terbaca. Pastikan file adalah "Rincian Kertas Kerja Satker" dari SAKTI.');
   var jumlah = items.reduce(function (s, it) { return s + it.jumlah; }, 0);
   return { items: items, total: { item: jumlah, program: total.program, selisih: Math.round(jumlah - total.program) },
