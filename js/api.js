@@ -1,6 +1,6 @@
 /* js/api.js — Lapisan Supabase: autentikasi, baca data, unggah, kelola pengguna */
-import { BOOT, taTersimpan } from './state.js?v=202612100050';
-import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612100050';
+import { BOOT, taTersimpan } from './state.js?v=202612100204';
+import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612100204';
 
 export var SBC = null; // klien supabase
 export var SB = {};
@@ -168,11 +168,23 @@ function bandingBlok(a, b){
 }
 
 /* ---------- unggah file SAKTI ---------- */
-SB.unggah = function(jenis, tanggal, namaFile, rowsX, tahun, revisi){
+SB.unggah = function(jenis, tanggal, namaFile, rowsX, tahun, revisi, totalSakti){
   if (jenis === 'RKK'){
     /* RKK disimpan utuh per versi (Monev Anggaran) + memperbarui pemetaan sumber dana tahun itu.
        RKK SAKTI tidak memuat tahun anggaran: tahun dipilih admin. */
     var h = parseRKKLengkap(rowsX);
+    /* GERBANG 1: angka kontrol SAKTI di setiap tingkat harus sama dengan item terbaca — tidak cocok = tidak disimpan */
+    var fmt = function(v){ return new Intl.NumberFormat('id-ID').format(Math.round(v || 0)); };
+    if (h.kontrol.length || h.total.selisih){
+      var daftar = h.kontrol.slice(0, 6).map(function(k){ return '• baris Excel ' + k.baris + ', ' + k.label + ': SAKTI Rp ' + fmt(k.sakti) + ', terbaca Rp ' + fmt(k.terbaca); }).join('\n');
+      return Promise.reject(new Error('RKK ditolak: angka di file tidak cocok dengan total SAKTI (total item Rp ' + fmt(h.total.item) + ', total Program Rp ' + fmt(h.total.program) + ').' +
+        (daftar ? '\n' + daftar + (h.kontrol.length > 6 ? '\n• … dan ' + (h.kontrol.length - 6) + ' tempat lain' : '') : '') +
+        '\nTidak ada data yang disimpan. Unduh ulang RKK dalam format Excel langsung dari SAKTI (jangan disimpan ulang di Excel), atau laporkan file ini ke pengembang.'));
+    }
+    /* GERBANG 2: total konfirmasi yang disalin admin dari layar SAKTI */
+    if (totalSakti != null && Math.abs(totalSakti - h.total.item) > 0.5)
+      return Promise.reject(new Error('RKK ditolak: total pagu di file (Rp ' + fmt(h.total.item) + ') tidak sama dengan total SAKTI yang Anda isi (Rp ' + fmt(totalSakti) +
+        '). Periksa apakah file yang dipilih adalah RKK terbaru dan TA yang benar. Tidak ada data yang disimpan.'));
     if (h.total.selisih) h.warnings.unshift('Jumlah item (' + new Intl.NumberFormat('id-ID').format(h.total.item) + ') berbeda dari total baris Program di file SAKTI (' + new Intl.NumberFormat('id-ID').format(h.total.program) + ').');
     var nRev = null;
     return SBC.rpc('simpan_rkk_lengkap', { p_tahun: tahun, p_posisi: tanggal, p_nama_file: namaFile || '', p_rows: h.items }).then(function(r){
@@ -602,3 +614,6 @@ SB.urlLampiran = function(paths){
 
 /* ---------- tutup buku Tahun Anggaran ---------- */
 SB.aturBukaTA = function(tahun, sampai, alasan){ return rpc('atur_buka_ta', { p_tahun: +tahun, p_sampai: sampai || null, p_alasan: alasan || '' }); };
+/* ---------- aturan unit kerja per TA (Kelola Data) ---------- */
+SB.simpanAturanUnit = function(tahun, rows){ return rpc('simpan_aturan_unit', { p_tahun: +tahun, p_rows: rows }); };
+SB.terapkanAturanRKK = function(tahun){ return rpc('terapkan_aturan_rkk', { p_tahun: +tahun }); };

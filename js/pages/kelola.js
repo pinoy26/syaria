@@ -1,12 +1,12 @@
 /* js/pages/kelola.js — Kelola Data & Kelola Pengguna (admin) */
-import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612100050';
-import { S, FAK_ORDER, DB, BOOT, sess, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612100050';
-import { card, openModal } from '../ui-components.js?v=202612100050';
-import { SB } from '../api.js?v=202612100050';
-import { refresh } from '../nav.js?v=202612100050';
-import { reboot, loadData } from '../main.js?v=202612100050';
-import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612100050';
-import { lupakanAnggaran } from './anggaran.js?v=202612100050';
+import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612100204';
+import { S, FAK_ORDER, DB, BOOT, sess, isSuperAdmin, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612100204';
+import { card, openModal } from '../ui-components.js?v=202612100204';
+import { SB } from '../api.js?v=202612100204';
+import { refresh } from '../nav.js?v=202612100204';
+import { reboot, loadData } from '../main.js?v=202612100204';
+import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612100204';
+import { lupakanAnggaran } from './anggaran.js?v=202612100204';
 
 /* ================= data admin bersama (dipakai Kelola Data & Kelola Pengguna) ================= */
 function ensureAdmin(){
@@ -23,29 +23,152 @@ export function renderKelola(){
   var up='<div class="form"><label class="f" for="upJenis">Jenis file<select id="upJenis"><option value="REALISASI">Laporan Ketersediaan Dana Detail</option><option value="RKK">Rincian Kertas Kerja Satker (anggaran lengkap &amp; sumber dana)</option></select></label>'+
     '<label class="f" for="upTgl" id="upTglWrap">Tanggal posisi (tanggal unduh dari SAKTI)<input type="date" id="upTgl"></label>'+
     '<label class="f" for="upTahun" id="upTahunWrap" hidden>Tahun anggaran RKK<input type="number" id="upTahun" min="2000" max="2100" step="1" inputmode="numeric"></label>'+
+    '<label class="f" for="upTotal" id="upTotalWrap" hidden>Total pagu di SAKTI (Rp)<input type="text" id="upTotal" inputmode="numeric" placeholder="mis. 49.385.981.000" autocomplete="off"></label>'+
     '<label class="f" for="upRevisi" id="upRevisiWrap" hidden>DIPA – Revisi ke (kosongkan = otomatis)<input type="number" id="upRevisi" min="0" max="999" step="1" inputmode="numeric" placeholder="otomatis"></label>'+
     '<label class="f" for="upFile">File Excel (.xlsx / .xls)<input type="file" id="upFile" accept=".xlsx,.xls"></label>'+
     '<div><button class="btn primary" type="button" id="btnUp">Unggah &amp; proses</button></div></div><div id="upMsg" class="status-box" role="status" aria-live="polite" hidden></div>'+
     '<p class="note">Setelah revisi DIPA/POK: unggah RKK terlebih dahulu, lalu Laporan Ketersediaan Dana. Mengunggah ulang tanggal yang sama akan menggantikan data tanggal tersebut. <b>Awal tahun anggaran baru:</b> unggah RKK dengan tahun anggaran baru sebelum data realisasi pertama tahun itu; RKK tahun lain tidak ikut berubah.</p>';
   var log='<div class="tbl"><table><thead><tr><th>Posisi</th><th>Diunggah</th><th>File</th><th class="n">Detail</th><th class="n">Pagu</th><th class="n">Realisasi</th><th class="n">%</th><th>Cek</th><th></th></tr></thead><tbody>'+
     A.periods.slice().reverse().map(function(p){ var ok=Number(p.cekPagu)===0&&Number(p.cekReal)===0&&p.cekPagu!==''; return '<tr><td><b>'+tgl(p.periode)+'</b></td><td>'+esc(p.diunggah)+'<br><span class="note">'+esc(p.pengunggah)+'</span></td><td>'+esc(p.file)+'</td><td class="n">'+rp(p.jumlah)+'</td><td class="n">'+rp(p.pagu)+'</td><td class="n">'+rp(p.sd)+'</td><td class="n">'+pc(p.persen)+'</td><td><span class="pill '+(ok?'st-good':'st-crit')+'"><i></i>'+(ok?'Cocok':'Periksa')+'</span></td><td><button class="btn" type="button" data-delp="'+p.periode+'">Hapus</button></td></tr>'; }).join('')+'</tbody></table></div>';
-  /* aturan unit kerja per tahun anggaran: tahun data terbaru belum punya aturan sendiri → tawarkan salin */
-  var thAturan=[]; A.rules.forEach(function(r){ if(r[7]!=null && thAturan.indexOf(+r[7])<0) thAturan.push(+r[7]); }); thAturan.sort();
-  var maxAturan=thAturan.length?thAturan[thAturan.length-1]:null, thNum=+thAktif||null;
-  var salinKe=maxAturan==null?null:(thNum && thAturan.indexOf(thNum)<0 ? thNum : maxAturan+1), salinDari=maxAturan;
-  var infoAturan=(thNum && maxAturan!=null && thAturan.indexOf(thNum)<0)
-    ? '<div class="status-box s-err" style="margin-bottom:12px">Aturan unit kerja TA '+thNum+' belum ada — pemetaan data TA '+thNum+' sementara memakai aturan TA '+maxAturan+'. Salin aturan agar bisa disesuaikan untuk TA '+thNum+'.</div>' : '';
-  var rules=infoAturan+'<div class="tbl"><table><thead><tr><th>KRO</th><th>Komponen</th><th>Jenis aturan</th><th>Kode</th><th>Kategori</th><th>Unit</th><th>Keterangan</th><th>TA</th></tr></thead><tbody>'+
-    A.rules.map(function(r){ return '<tr>'+r.map(function(c,i){ return '<td'+(i===3?' class="code"':'')+'>'+esc(c)+'</td>'; }).join('')+'</tr>'; }).join('')+'</tbody></table></div>'+
-    '<div class="tools" style="margin-top:12px"><a class="link" href="'+esc(A.sheetUrl)+'" target="_blank" rel="noopener">Ubah aturan di sheet Ref_Unit ›</a><button class="btn" type="button" id="btnRemap">Terapkan ke posisi terbaru</button><button class="btn" type="button" id="btnRemapAll">Terapkan ke semua posisi TA '+thAktif+'</button>'+
-      (salinKe?'<button class="btn" type="button" id="btnSalinAturan" data-dari="'+salinDari+'" data-ke="'+salinKe+'">Salin aturan TA '+salinDari+' ke TA '+salinKe+'</button>':'')+'</div>'+
-    '<p class="note">Urutan: kode lengkap → huruf pertama → komponen → selain itu Rektorat. Terapkan ke semua posisi hanya untuk memperbaiki salah pemetaan dan hanya berlaku untuk tahun anggaran '+thAktif+' — data tahun anggaran sebelumnya tidak ikut diubah. Perubahan pemilik kode setelah revisi cukup berlaku untuk posisi terbaru.</p><div id="mapMsg" class="note"></div>';
+  var rules=aturanHtml(A,thAktif);
   setTimeout(bindKelolaData,0);
   return '<div class="page-sec grid">'+card('k-up','Unggah laporan SAKTI','File dibaca di browser, dicocokkan dengan baris JUMLAH SELURUHNYA, lalu disimpan per tanggal posisi.',up)+
     card('k-log','Riwayat unggahan','Cek harus "Cocok": total detail sama dengan baris JUMLAH SELURUHNYA pada laporan.',log)+
     card('k-rkk','Versi RKK (Monev Anggaran)','Setiap unggahan RKK disimpan utuh sebagai satu versi per tanggal posisi; unggah ulang tanggal yang sama menggantikan versinya. Nomor revisi menjadi label "DIPA – Revisi ke N" yang dilihat unit di Status Histori — samakan dengan nomor revisi di SAKTI.',rkkHtml(A))+
     card('k-arsip','Arsip tahun anggaran','Tahun anggaran yang sudah selesai cukup menyimpan satu posisi per bulan untuk menghemat ruang database.',arsipHtml(A,thAktif))+
-    card('k-rule','Aturan unit kerja','Menentukan Fakultas/Rektorat setiap sub komponen.',rules)+'</div>';
+    card('k-rule','Aturan unit kerja TA '+BOOT.ta,'Menentukan Fakultas/unit Rektorat setiap sub komponen. Unggah RKK ditolak bila ada anggaran yang tidak punya unit.',rules)+'</div>';
+}
+/* ================= Aturan unit kerja per TA (Super admin mengubah; peran lain melihat) =================
+   Urutan pemakaian sama dengan fn_unit di database: kode lengkap → huruf pertama → komponen → selain itu "Lainnya".
+   Pratinjau dihitung di browser terhadap RKK terbaru TA sesi sebelum aturan disimpan. */
+var AT={ th:null, draf:null, kotor:false, simpan:false, rkk:null, versi:null, muat:false, galat:'' };
+var JENIS_AT=[['KODE_LENGKAP','Kode lengkap (2 huruf)'],['HURUF_PERTAMA','Huruf pertama'],['KOMPONEN','Seluruh komponen']];
+var URUT_AT={ KODE_LENGKAP:1, HURUF_PERTAMA:2, KOMPONEN:3 };
+function aturanTahun(A,th){ return A.rules.filter(function(r){ return +r[7]===th; }).map(function(r){ return { kro:r[0]||'*', komponen:r[1]||'', jenis_aturan:r[2]||'HURUF_PERTAMA', kode:r[3]||'', kategori:r[4]||'Rektorat', unit:r[5]||'', keterangan:r[6]||'' }; }); }
+function tahunPemetaan(A,th){ var ys=[]; A.rules.forEach(function(r){ var y=+r[7]; if(ys.indexOf(y)<0) ys.push(y); }); var le=ys.filter(function(y){ return y<=th; }); return le.length?Math.max.apply(null,le):(ys.length?Math.min.apply(null,ys):null); }
+export function petakanUnit(rules,kro,komp,sub){
+  var kode=String(String(sub||'').split('.')[1]||'').toUpperCase(), huruf=kode.charAt(0), k=('000'+(komp||'')).slice(-3);
+  var c=rules.map(function(r,i){ return { r:r, i:i }; }).filter(function(x){ return x.r.komponen===k && (x.r.kro==='*'||x.r.kro===kro); })
+    .sort(function(a,b){ return (URUT_AT[a.r.jenis_aturan]||9)-(URUT_AT[b.r.jenis_aturan]||9)||a.i-b.i; });
+  for (var i=0;i<c.length;i++){ var r=c[i].r;
+    if (r.jenis_aturan==='KODE_LENGKAP' && String(r.kode).toUpperCase()===kode) return r;
+    if (r.jenis_aturan==='HURUF_PERTAMA' && String(r.kode).toUpperCase()===huruf) return r;
+    if (r.jenis_aturan==='KOMPONEN') return r; }
+  return { kategori:'Rektorat', unit:'Lainnya' };
+}
+function cekAturan(d){
+  var salah=[], kunci={};
+  d.forEach(function(r,i){ var n='Baris '+(i+1)+': ';
+    var kro=String(r.kro||'*').toUpperCase(), kode=String(r.kode||'').toUpperCase();
+    if (kro!=='*' && !/^[A-Z0-9]{3}$/.test(kro)) salah.push(n+'KRO 3 huruf/angka atau *.');
+    if (!/^\d{3}$/.test(r.komponen)) salah.push(n+'komponen 3 angka (mis. 062).');
+    if (r.jenis_aturan==='KODE_LENGKAP' && !/^[A-Z0-9]{2}$/.test(kode)) salah.push(n+'kode lengkap 2 huruf (mis. AA).');
+    if (r.jenis_aturan==='HURUF_PERTAMA' && !/^[A-Z]$/.test(kode)) salah.push(n+'huruf pertama 1 huruf (mis. A).');
+    if (!String(r.unit||'').trim() || /^lainnya$/i.test(String(r.unit).trim())) salah.push(n+'nama unit wajib diisi.');
+    var k=kro+'|'+r.komponen+'|'+r.jenis_aturan+'|'+(r.jenis_aturan==='KOMPONEN'?'*':kode);
+    if (kunci[k]) salah.push(n+'sama dengan baris '+kunci[k]+'.'); else kunci[k]=i+1;
+  });
+  return salah;
+}
+function muatRkkAturan(){
+  if (AT.muat) return; AT.muat=true;
+  SB.anggaranVersi().then(function(v){
+    var akhir=v.length?v[v.length-1]:null; AT.versi=akhir;
+    return akhir?SB.anggaranItem(akhir.id):[];
+  }).then(function(rows){ AT.rkk=rows; AT.muat=false; pratinjauUlang(); })
+    .catch(function(e){ AT.muat=false; AT.rkk=[]; AT.galat=errMsg(e); pratinjauUlang(); });
+}
+function pratinjauHtml(){
+  if (AT.rkk===null){ muatRkkAturan(); return '<div class="loading">Memuat RKK TA '+AT.th+' untuk pratinjau…</div>'; }
+  if (!AT.rkk.length) return '<div class="empty">'+(AT.galat?esc(AT.galat):'Belum ada RKK TA '+AT.th+'. Pratinjau tampil setelah RKK diunggah.')+'</div>';
+  var d=AT.draf||[], kini={}, baru={}, lain={}, format={}, hurufKomp={};
+  d.forEach(function(r){ if(r.jenis_aturan==='HURUF_PERTAMA') hurufKomp[r.komponen]=1; });
+  AT.rkk.forEach(function(x){
+    var kU=(x.kategori||'')+'|'+(x.unit||'');
+    var m=petakanUnit(d,x.kro,x.komp,x.sub), bU=m.kategori+'|'+m.unit;
+    kini[kU]=(kini[kU]||0)+x.jumlah; baru[bU]=(baru[bU]||0)+x.jumlah;
+    if (m.unit==='Lainnya'){ var l=lain[x.sub]=lain[x.sub]||{ n:x.sub_n||'', s:0, c:0 }; l.s+=x.jumlah; l.c++; }
+    var kd=String(String(x.sub||'').split('.')[1]||''); if (hurufKomp[('000'+x.komp).slice(-3)] && !/^[A-Z]{2}$/.test(kd)) format[x.sub]=x.sub_n||'';
+  });
+  var semua=Object.keys(kini).concat(Object.keys(baru)).filter(function(k,i,a){ return a.indexOf(k)===i; })
+    .sort(function(a,b){ var fa=a.split('|'), fb=b.split('|'); var oa=FAK_ORDER.indexOf(fa[1]), ob=FAK_ORDER.indexOf(fb[1]);
+      return (fa[0]===fb[0]?0:fa[0]==='Fakultas'?-1:1) || ((oa<0?99:oa)-(ob<0?99:ob)) || fa[1].localeCompare(fb[1]); });
+  var adaUbah=false;
+  var tbl='<div class="tbl"><table><thead><tr><th>Unit</th><th class="n">Pagu sekarang</th><th class="n">Dengan aturan ini</th><th class="n">Selisih</th></tr></thead><tbody>'+
+    semua.map(function(k){ var a=kini[k]||0, b=baru[k]||0, f=k.split('|'); if (Math.round(a)!==Math.round(b)) adaUbah=true;
+      return '<tr'+(f[1]==='Lainnya'?' class="at-lain"':'')+'><td>'+esc(f[0])+' · <b>'+esc(f[1])+'</b></td><td class="n">'+rp(a)+'</td><td class="n">'+rp(b)+'</td><td class="n'+(Math.round(a)!==Math.round(b)?' at-beda':'')+'">'+(Math.round(a)===Math.round(b)?'—':(b>a?'+':'−')+rp(Math.abs(b-a)))+'</td></tr>'; }).join('')+'</tbody></table></div>';
+  var kl=Object.keys(lain), kf=Object.keys(format);
+  var status=(kl.length?'<div class="status-box s-err"><div><b>'+kl.length+' sub komponen belum punya unit</b> (masuk "Lainnya") — unggahan RKK akan ditolak sampai aturannya ditambahkan:<ul>'+
+      kl.map(function(k){ return '<li><b>'+esc(k)+'</b> '+esc(lain[k].n)+' · '+lain[k].c+' item · Rp '+rp(lain[k].s)+'</li>'; }).join('')+'</ul></div></div>':
+      '<div class="status-box s-ok">Semua anggaran RKK TA '+AT.th+' punya unit kerja.</div>')+
+    (kf.length?'<div class="status-box s-err"><div><b>Kode sub komponen bukan 2 huruf</b> pada komponen alokasi fakultas/unit — unggahan RKK akan ditolak:<ul>'+kf.map(function(k){ return '<li><b>'+esc(k)+'</b> '+esc(format[k])+'</li>'; }).join('')+'</ul></div></div>':'');
+  return '<p class="note" style="margin:0 0 8px">Pratinjau terhadap RKK '+esc(AT.versi?('Revisi ke '+(AT.versi.revisi_ke==null?'?':AT.versi.revisi_ke)+' posisi '+tgl(AT.versi.posisi)):'')+' ('+AT.rkk.length+' item)'+(adaUbah?' — <b>ada perubahan pagu unit</b>; klik "Terapkan ke RKK" setelah aturan disimpan.':'.')+'</p>'+status+tbl;
+}
+function pratinjauUlang(){ var el=$('atPrev'); if (el) el.innerHTML=pratinjauHtml(); }
+function aturanHtml(A,thAktif){
+  var th=BOOT.ta, sa=isSuperAdmin();
+  if (AT.th!==th){ AT.th=th; AT.draf=null; AT.kotor=false; AT.rkk=null; AT.versi=null; AT.galat=''; }
+  var milik=aturanTahun(A,th), dari=tahunPemetaan(A,th);
+  if (!AT.draf || !AT.kotor) AT.draf=milik.map(function(r){ return Object.assign({},r); });
+  var units=[]; A.rules.forEach(function(r){ if (r[5] && units.indexOf(r[5])<0) units.push(r[5]); });
+  var dl='<datalist id="atUnitList">'+units.sort().map(function(u){ return '<option value="'+esc(u)+'">'; }).join('')+'</datalist>';
+  var tombolRemap='<button class="btn" type="button" id="btnRemap">Terapkan ke realisasi posisi terbaru</button><button class="btn" type="button" id="btnRemapAll">Terapkan ke semua realisasi TA '+th+'</button>';
+  if (!milik.length){
+    var fb=dari!=null?aturanTahun(A,dari):[];
+    return '<div class="status-box s-err" style="margin-bottom:12px">TA '+th+' belum punya aturan unit kerja sendiri'+(dari!=null?' — pemetaan sementara memakai aturan TA '+dari+'.':'.')+(sa&&dari!=null?' Salin aturan TA '+dari+' agar bisa disesuaikan untuk TA '+th+'.':'')+'</div>'+
+      tabelAturan(fb,false)+'<div class="tools" style="margin-top:12px">'+(sa&&dari!=null?'<button class="btn primary" type="button" id="btnSalinAturan" data-dari="'+dari+'" data-ke="'+th+'">Salin aturan TA '+dari+' ke TA '+th+'</button>':'')+tombolRemap+'</div><div id="mapMsg" class="note"></div>';
+  }
+  var salah=cekAturan(AT.draf);
+  return '<p class="note">Urutan: <b>kode lengkap</b> (mis. 067 KO) → <b>huruf pertama</b> (mis. 062 C = semua sub CA, CB, …) → <b>seluruh komponen</b> → selain itu "Lainnya" (ditolak saat unggah RKK). Aturan hanya berlaku untuk TA '+th+'; aturan TA lain tidak berubah.'+(sa?'':' Hanya Super admin yang dapat mengubah aturan.')+'</p>'+
+    tabelAturan(AT.draf,sa)+dl+
+    (sa?'<div class="tools" style="margin-top:10px"><button class="btn" type="button" id="atTambah">+ Tambah aturan</button>'+
+      '<button class="btn" type="button" id="atBatal"'+(AT.kotor?'':' disabled')+'>Batalkan perubahan</button>'+
+      '<button class="btn primary" type="button" id="atSimpan"'+(AT.kotor&&!salah.length&&!AT.simpan?'':' disabled')+'>'+(AT.simpan?'Menyimpan…':'Simpan aturan TA '+th)+'</button></div>'+
+      '<div id="atSalah" class="status-box s-err"'+(salah.length?'':' hidden')+'>'+salah.map(esc).join('<br>')+'</div>':'')+
+    '<h3 class="at-h">Pratinjau pemetaan</h3><div id="atPrev">'+pratinjauHtml()+'</div>'+
+    '<div class="tools" style="margin-top:12px">'+(sa||(sess().hak||[]).indexOf('unggah')>=0?'<button class="btn" type="button" id="atTerapkan"'+(AT.kotor?' disabled title="Simpan aturan terlebih dahulu"':'')+'>Terapkan ke RKK TA '+th+'</button>':'')+tombolRemap+'</div><div id="mapMsg" class="note"></div>';
+}
+function tabelAturan(d,ubah){
+  var sel=function(nama,i,nilai,opsi){ return '<select data-at="'+nama+'" data-i="'+i+'">'+opsi.map(function(o){ return '<option value="'+o[0]+'"'+(o[0]===nilai?' selected':'')+'>'+esc(o[1])+'</option>'; }).join('')+'</select>'; };
+  var inp=function(nama,i,nilai,extra){ return '<input type="text" data-at="'+nama+'" data-i="'+i+'" value="'+esc(nilai)+'"'+(extra||'')+'>'; };
+  return '<div class="tbl at-tbl"><table><thead><tr><th>KRO</th><th>Komponen</th><th>Jenis aturan</th><th>Kode</th><th>Kategori</th><th>Unit</th><th>Keterangan</th>'+(ubah?'<th></th>':'')+'</tr></thead><tbody>'+
+    d.map(function(r,i){
+      if (!ubah) return '<tr><td>'+esc(r.kro)+'</td><td>'+esc(r.komponen)+'</td><td>'+esc((JENIS_AT.filter(function(j){ return j[0]===r.jenis_aturan; })[0]||[0,r.jenis_aturan])[1])+'</td><td class="code">'+esc(r.kode)+'</td><td>'+esc(r.kategori)+'</td><td><b>'+esc(r.unit)+'</b></td><td>'+esc(r.keterangan)+'</td></tr>';
+      return '<tr><td>'+inp('kro',i,r.kro,' maxlength="3" style="width:56px;text-transform:uppercase"')+'</td><td>'+inp('komponen',i,r.komponen,' maxlength="3" inputmode="numeric" style="width:60px"')+'</td><td>'+sel('jenis_aturan',i,r.jenis_aturan,JENIS_AT)+'</td>'+
+        '<td>'+(r.jenis_aturan==='KOMPONEN'?'<span class="note">semua</span>':inp('kode',i,r.kode,' maxlength="'+(r.jenis_aturan==='KODE_LENGKAP'?2:1)+'" style="width:48px;text-transform:uppercase"'))+'</td>'+
+        '<td>'+sel('kategori',i,r.kategori,[['Fakultas','Fakultas'],['Rektorat','Rektorat']])+'</td><td>'+inp('unit',i,r.unit,' list="atUnitList" style="min-width:150px"')+'</td><td>'+inp('keterangan',i,r.keterangan,' style="min-width:160px"')+'</td>'+
+        '<td><button class="btn" type="button" data-at-hapus="'+i+'" aria-label="Hapus aturan baris '+(i+1)+'">Hapus</button></td></tr>';
+    }).join('')+'</tbody></table></div>';
+}
+function kotorAturan(){
+  AT.kotor=true; var salah=cekAturan(AT.draf), box=$('atSalah'), sv=$('atSimpan'), bt=$('atBatal'), tr=$('atTerapkan');
+  if (box){ box.hidden=!salah.length; box.innerHTML=salah.map(esc).join('<br>'); }
+  if (sv) sv.disabled=!!salah.length||AT.simpan; if (bt) bt.disabled=false; if (tr){ tr.disabled=true; tr.title='Simpan aturan terlebih dahulu'; }
+}
+function ikatAturan(){
+  var pg=$('page'); if (!pg) return;
+  var y=function(){ var s=window.scrollY; refresh(); window.scrollTo(0,s); };
+  [].forEach.call(pg.querySelectorAll('[data-at]'),function(el){
+    var f=el.getAttribute('data-at'), i=+el.getAttribute('data-i');
+    var tulis=function(){ var v=el.value; if (f==='kro'||f==='kode') v=v.toUpperCase(); AT.draf[i][f]=v.trim(); };
+    el.oninput=function(){ tulis(); kotorAturan(); };
+    el.onchange=function(){ tulis(); kotorAturan(); if (f==='jenis_aturan'){ if (el.value==='KOMPONEN') AT.draf[i].kode='*'; else if (AT.draf[i].kode==='*') AT.draf[i].kode=''; y(); } else pratinjauUlang(); };
+  });
+  [].forEach.call(pg.querySelectorAll('[data-at-hapus]'),function(b){ b.onclick=function(){ AT.draf.splice(+b.getAttribute('data-at-hapus'),1); AT.kotor=true; y(); }; });
+  if ($('atTambah')) $('atTambah').onclick=function(){ AT.draf.push({ kro:'*', komponen:'', jenis_aturan:'KODE_LENGKAP', kode:'', kategori:'Rektorat', unit:'', keterangan:'' }); AT.kotor=true; y(); };
+  if ($('atBatal')) $('atBatal').onclick=function(){ AT.draf=null; AT.kotor=false; y(); };
+  if ($('atSimpan')) $('atSimpan').onclick=function(){
+    var salah=cekAturan(AT.draf); if (salah.length) return;
+    AT.simpan=true; this.disabled=true; this.textContent='Menyimpan…';
+    SB.simpanAturanUnit(AT.th, AT.draf.map(function(r){ return { kro:(r.kro||'*').toUpperCase(), komponen:r.komponen, jenis_aturan:r.jenis_aturan, kode:r.jenis_aturan==='KOMPONEN'?'*':String(r.kode).toUpperCase(), kategori:r.kategori, unit:String(r.unit).trim(), keterangan:r.keterangan||'' }; }))
+      .then(function(){ AT.simpan=false; AT.kotor=false; AT.draf=null; S.admin=null; toast('Aturan unit kerja TA '+AT.th+' disimpan. Klik "Terapkan ke RKK" agar Monev Anggaran memakai aturan baru.','ok','Aturan unit kerja'); refresh(); })
+      .catch(function(e){ AT.simpan=false; toast(errMsg(e),'err','Aturan belum tersimpan'); y(); });
+  };
+  if ($('atTerapkan')) $('atTerapkan').onclick=function(){
+    var b=this; b.disabled=true;
+    SB.terapkanAturanRKK(AT.th).then(function(r){ AT.rkk=null; lupakanAnggaran(); toast('Pemetaan RKK TA '+AT.th+' diperbarui: '+r.baris+' item berubah unit'+(r.lainnya?'; '+r.lainnya+' item masih tanpa unit':'')+'.', r.lainnya?'err':'ok','Aturan unit kerja'); y(); })
+      .catch(function(e){ b.disabled=false; toast(errMsg(e),'err','Gagal menerapkan aturan'); });
+  };
 }
 /* daftar versi RKK yang tersimpan */
 function rkkHtml(A){
@@ -74,6 +197,7 @@ function arsipHtml(A,thAktif){
     }).join('')+'</tbody></table></div>'+catatan;
 }
 function bindKelolaData(){
+  ikatAturan();
   if (!$('btnUp')) return;
   [].forEach.call(document.querySelectorAll('[data-revrkk]'),function(el){ el.onchange=function(){
     var n=el.value.trim();
@@ -99,7 +223,8 @@ function bindKelolaData(){
   var today=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
   $('upTgl').value=today;
   $('upTahun').value=BOOT.ta||new Date().getFullYear();
-  $('upJenis').onchange=function(){ var rkk=this.value==='RKK'; $('upTahunWrap').hidden=!rkk; $('upRevisiWrap').hidden=!rkk; };
+  $('upJenis').onchange=function(){ var rkk=this.value==='RKK'; $('upTahunWrap').hidden=!rkk; $('upRevisiWrap').hidden=!rkk; $('upTotalWrap').hidden=!rkk; };
+  $('upTotal').oninput=function(){ var d=this.value.replace(/\D/g,''); this.value=d?new Intl.NumberFormat('id-ID').format(+d):''; };
 
   if ($('btnSalinAturan')) $('btnSalinAturan').onclick=function(){
     var b=this, dari=+b.dataset.dari, ke=+b.dataset.ke;
@@ -134,7 +259,7 @@ function upButton(busy){
 }
 function upGagal(text){
   upButton(false); upStatus('err',text);
-  toast(text,'err','Unggahan gagal');
+  toast(String(text).split('\n')[0],'err','Unggahan gagal');
 }
 /* hasil sukses ditampilkan di jendela tersendiri: halaman Kelola Data dimuat ulang setelah unggah sehingga kotak status ikut hilang */
 function upBerhasil(r, namaFile){
@@ -153,12 +278,14 @@ function doUpload(){
   var thData=jenis==='RKK'?tahun:parseInt(String(tg).slice(0,4),10);
   if (BOOT.ta && thData!==BOOT.ta){ upStatus('err','Sesi ini dibuka untuk TA '+BOOT.ta+', sedangkan data yang diunggah TA '+thData+'. Ganti tahun anggaran lewat menu akun (Ganti tahun anggaran) lalu unggah lagi.'); return; }
   if (BOOT.taTutup && sess().role!=='SUPERADMIN'){ upStatus('err','TA '+BOOT.ta+' sudah ditutup (tutup buku 31 Desember '+BOOT.ta+'). Hanya Super admin yang dapat mengunggah data TA yang sudah ditutup.'); return; }
+  var totalSakti=jenis==='RKK'?$('upTotal').value.replace(/\D/g,''):'';
+  if (jenis==='RKK' && !totalSakti){ upStatus('err','Isi total pagu RKK sesuai layar SAKTI (mis. 49.385.981.000). Unggahan hanya diterima bila total file sama persis.'); return; }
   if (jenis==='RKK' && revisi!=='' && !(/^\d{1,3}$/.test(revisi))){ upStatus('err','Nomor revisi DIPA harus angka 0–999, atau kosongkan agar dihitung otomatis.'); return; }
   if (typeof XLSX==='undefined'){ upGagal('Pembaca Excel gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.'); return; }
   upButton(true); upStatus('busy','Memeriksa usulan revisi yang sedang berjalan…');
   cekUsulanBerjalan(jenis, jenis==='RKK'?tahun:parseInt(String(tg).slice(0,4),10)).then(function(lanjut){
     if (!lanjut){ upButton(false); var m=$('upMsg'); if(m) m.hidden=true; return; }
-    bacaDanUnggah(f, jenis, tg, tahun, revisi);
+    bacaDanUnggah(f, jenis, tg, tahun, revisi, totalSakti?+totalSakti:null);
   });
 }
 /* Peringatan sebelum unggah: RKK baru membuat usulan draf/diajukan/dikembalikan tidak dapat dikirim
@@ -176,7 +303,7 @@ function cekUsulanBerjalan(jenis, tahun){
     return tanya({ judul:'Ada usulan revisi yang berjalan', pesan:pesan, ya:'Tetap unggah' });
   }).catch(function(){ return true; });
 }
-function bacaDanUnggah(f, jenis, tg, tahun, revisi){
+function bacaDanUnggah(f, jenis, tg, tahun, revisi, totalSakti){
   upStatus('busy','Membaca file '+f.name+'…');
   var rd=new FileReader();
   rd.onerror=function(){ upGagal('File tidak bisa dibaca dari perangkat.'); };
@@ -185,7 +312,7 @@ function bacaDanUnggah(f, jenis, tg, tahun, revisi){
       var wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});
       var rowsX=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''}).map(function(r){ var k=r.length; while(k>0&&r[k-1]==='') k--; return r.slice(0,k); });
       upStatus('busy','Memproses '+rp(rowsX.length)+' baris di server… Mohon tunggu, jangan tutup halaman ini.');
-      SB.unggah(jenis,tg,f.name,rowsX,tahun,jenis==='RKK'?revisi:null).then(function(r){
+      SB.unggah(jenis,tg,f.name,rowsX,tahun,jenis==='RKK'?revisi:null,totalSakti).then(function(r){
         upButton(false); upStatus('ok',r.pesan||'File berhasil diproses.');
         var inp=$('upFile'); if(inp) inp.value='';
         upBerhasil(r, f.name);

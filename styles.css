@@ -1901,3 +1901,9 @@ label.btn.disabled{opacity:.6;pointer-events:none}
 .ta-buka-f{ display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; }
 .ta-buka-f label.f{ margin:0; }
 .ta-buka-f input[type=text]{ min-width:260px; }
+#upMsg{ white-space:pre-line; }
+.at-tbl input, .at-tbl select{ padding:4px 6px; font-size:13px; }
+.at-tbl td{ vertical-align:middle; }
+.at-h{ margin:16px 0 8px; font-size:15px; }
+tr.at-lain td{ color:var(--crit, #b42318); font-weight:600; }
+td.at-beda{ font-weight:700; }
