@@ -1,6 +1,6 @@
 /* js/api.js — Lapisan Supabase: autentikasi, baca data, unggah, kelola pengguna */
-import { BOOT, taTersimpan } from './state.js?v=202612100829';
-import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612100829';
+import { BOOT, taTersimpan } from './state.js?v=202612100837';
+import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612100837';
 
 export var SBC = null; // klien supabase
 export var SB = {};
@@ -56,7 +56,7 @@ SB.boot = function(){
       var kini = +new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jayapura', year: 'numeric' }).format(new Date()), pilih = taTersimpan();
       var boleh = tahunAda.concat([kini]);
       var adminData = p && p.aktif && (p.peran === 'SUPERADMIN' || ((p.peran === 'PERENCANAAN' || p.peran === 'KATIM' || p.peran === 'ADMIN') && (p.hak || []).indexOf('unggah') >= 0));
-      if (adminData) boleh.push((tahunAda[0] || kini) + 1);   /* menyiapkan tahun berikutnya */
+      if (adminData) boleh.push(kini + 1);   /* menyiapkan tahun berikutnya dari TAHUN BERJALAN (bukan dari tahun terbaru yang punya data) */
       var ta = boleh.indexOf(pilih) >= 0 ? pilih : kini;   /* bawaan = tahun berjalan, bukan tahun terbaru yang punya data */
       var aktif = !!(p && p.aktif);
       /* tutup buku: lewat 31 Desember TA itu (WIT) = ditutup, kecuali dibuka sementara Super admin */

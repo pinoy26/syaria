@@ -1,7 +1,7 @@
 /* js/pages/pantau.js — Pemeriksaan Revisi (Admin): progres usulan revisi semua fakultas/unit dan antrean tindakan.
    Hanya menyusun HTML; data, tab, dan tombol (data-us-buka, data-pt-*) diatur js/pages/usulan.js. */
-import { esc, rp } from '../utils.js?v=202612100829';
-import { TAHAP_DISPO, labelStatus, namaTahap, taTutup, BOOT } from '../state.js?v=202612100829';
+import { esc, rp } from '../utils.js?v=202612100837';
+import { TAHAP_DISPO, labelStatus, namaTahap, taTutup, BOOT } from '../state.js?v=202612100837';
 
 var LANGKAH = ['Draf', 'Disposisi', 'Ketua Tim', 'Pemeriksaan', 'Disetujui', 'SAKTI'];
 var NAMA_ST = { draf: 'Draf (belum dikirim)', dikembalikan: 'Dikembalikan ke fakultas', disetujui: 'Disetujui Super admin', diinput_sakti: 'Diinput SAKTI', selesai: 'Selesai', ditolak: 'Ditolak' };
