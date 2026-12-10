@@ -1,5 +1,5 @@
 /* js/export.js — cetak kartu / laporan lengkap (cetak asli browser, bukan tangkapan layar) */
-import { $, toast } from './utils.js?v=202612100840';
+import { $, toast } from './utils.js?v=202612100858';
 
 /* ================= orientasi cetak dinamis ================= */
 function printStyleTag(){

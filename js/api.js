@@ -1,6 +1,6 @@
 /* js/api.js — Lapisan Supabase: autentikasi, baca data, unggah, kelola pengguna */
-import { BOOT, taTersimpan } from './state.js?v=202612100840';
-import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612100840';
+import { BOOT, taTersimpan } from './state.js?v=202612100858';
+import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612100858';
 
 export var SBC = null; // klien supabase
 export var SB = {};
@@ -13,8 +13,18 @@ export function sbInit(){
       '(Supabase → Project Settings → API).</p></div>';
     return false;
   }
-  SBC = window.supabase.createClient(c.url, c.anonKey, { auth: { persistSession: true, autoRefreshToken: true } });
+  /* TA sesi ikut di setiap permintaan (header x-lantera-ta): database memakai pengaturan Kelola Fitur & Akses tahun itu */
+  SBC = window.supabase.createClient(c.url, c.anonKey, { auth: { persistSession: true, autoRefreshToken: true },
+    global: { headers: { 'x-lantera-ta': String(taTersimpan() || '') } } });
   return true;
+}
+export function pasangTASesi(ta){ try { if (SBC && SBC.rest && SBC.rest.headers) SBC.rest.headers['x-lantera-ta'] = String(ta || ''); } catch (e) {} }
+/* pengaturan modul untuk satu TA: milik tahun itu, atau tahun sebelumnya terdekat (sama dengan fn_tahun_modul) */
+function modulTahun(rows, ta){
+  var ys = []; rows.forEach(function(x){ if (ys.indexOf(x.tahun) < 0) ys.push(x.tahun); });
+  if (!ys.length) return { tahun: null, rows: [] };
+  var le = ys.filter(function(y){ return y <= ta; }), th = le.length ? Math.max.apply(null, le) : Math.min.apply(null, ys);
+  return { tahun: th, rows: rows.filter(function(x){ return x.tahun === th; }) };
 }
 
 /* ---------- ambil semua baris (PostgREST membatasi 1000 baris per permintaan) ---------- */
@@ -74,7 +84,8 @@ SB.boot = function(){
       if (sess.all){ sess.cakUsulan = sess.scopes; sess.scopes = []; }
       if (aktif && !sess.all && !sess.scopes.length) { sess.allowed = false; sess.tanpaCakupan = true; }
       return {
-        modul: (function(){ var m = {}; ((r[5] && !r[5].error && r[5].data) || []).forEach(function(x){ m[x.modul] = x; }); return m; })(),
+        modul: (function(){ var mt = modulTahun((r[5] && !r[5].error && r[5].data) || [], ta), m = {}; mt.rows.forEach(function(x){ m[x.modul] = x; }); return m; })(),
+        modulTahun: modulTahun((r[5] && !r[5].error && r[5].data) || [], ta).tahun,
         durasiBerita: Math.min(60, Math.max(3, +set.BERITA_DURASI || 6)),
         tahunAda: tahunAda, ta: ta, taLewat: lewat, taTutup: lewat && !bukaIni, taBukaIni: lewat ? bukaIni : null, taBuka: taBuka,
         session: sess, satker: set.NAMA_SATKER || '', kode: set.KODE_SATKER || '', akunNames: akun,
@@ -389,8 +400,9 @@ SB.disposisiUsulan = function(id, aksi, catatan, izin){ return rpc('disposisi_us
 SB.alurDisposisi = function(){ return rpc('alur_disposisi', {}); };
 SB.aturanRevisi = function(){ return SBC.from('aturan_revisi').select('*').order('urutan').then(function(r){ if (r.error) throw r.error; return r.data || []; }); };
 SB.aturAturan = function(kode, tingkat){ return rpc('atur_aturan_revisi', { p_kode: kode, p_tingkat: tingkat }); };
-SB.simpanModulAkses = function(rows){ return rpc('simpan_modul_akses', { p_rows: rows }); };
-SB.modulAkses = function(){ return SBC.from('modul_akses').select('*').then(function(r){ if (r.error) throw r.error; return r.data || []; }); };
+SB.simpanModulAkses = function(rows){ return rpc('simpan_modul_akses', { p_rows: rows, p_tahun: BOOT && BOOT.ta }); };
+/* pengaturan modul yang berlaku untuk TA sesi (milik sendiri atau warisan tahun sebelumnya) */
+SB.modulAkses = function(){ return SBC.from('modul_akses').select('*').then(function(r){ if (r.error) throw r.error; var mt = modulTahun(r.data || [], BOOT && BOOT.ta); if (BOOT) BOOT.modulTahun = mt.tahun; return mt.rows; }); };
 SB.statusDipaUsulan = function(tahun){ return rpc('status_dipa_usulan', { p_tahun: tahun }); };
 SB.ambilAlihFakultas = function(id, unit, alasan){ return rpc('ambil_alih_fakultas', { p_id: id, p_unit: unit, p_alasan: alasan || '' }); };
 SB.lepasAlihFakultas = function(id, unit){ return rpc('lepas_alih_fakultas', { p_id: id, p_unit: unit }); };

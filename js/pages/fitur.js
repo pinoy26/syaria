@@ -3,11 +3,11 @@
    Catatan per modul: bila diisi, peran yang tidak dicentang tetap melihat menunya dengan 🔒 dan catatan ini;
    bila kosong, menu disembunyikan. Disimpan di tabel modul_akses sebagai peran (melihat menu) & kunci
    (melihat dalam keadaan dikunci); tanpa baris = aturan bawaan (lihatBawaan/kunciBawaan di nav.js). */
-import { $, esc, toast, errMsg } from '../utils.js?v=202612100840';
-import { BOOT } from '../state.js?v=202612100840';
-import { card } from '../ui-components.js?v=202612100840';
-import { SB } from '../api.js?v=202612100840';
-import { PAGES, PERAN_MODUL, MODUL_TETAP, lihatBawaan, kunciBawaan, aturanModul, refresh, renderNav } from '../nav.js?v=202612100840';
+import { $, esc, toast, errMsg } from '../utils.js?v=202612100858';
+import { BOOT } from '../state.js?v=202612100858';
+import { card } from '../ui-components.js?v=202612100858';
+import { SB } from '../api.js?v=202612100858';
+import { PAGES, PERAN_MODUL, MODUL_TETAP, lihatBawaan, kunciBawaan, aturanModul, refresh, renderNav } from '../nav.js?v=202612100858';
 
 var F = { draf: null, kotor: false, simpan: false };
 var HAK_NAMA = { unggah: 'Kelola Data', berita: 'Berita', periksa: 'Periksa', setujui: 'Setujui', sakti: 'SAKTI', periode: 'Periode', usulan: 'Usulan' };
@@ -53,9 +53,12 @@ export function renderKelolaFitur(){
     'Perubahan data pada modul yang tidak dapat diakses juga ditolak database. Hak tindakan (mis. Kelola Data, Berita) tetap mengikuti centang di Kelola Pengguna. ' +
     'Super admin selalu dapat membuka semua modul; Ringkasan, Kelola Pengguna, dan Kelola Fitur &amp; Akses tidak dapat dikunci.</p>';
   var tombol = '<div class="tools ft-tools"><button class="btn" type="button" data-ft-batal' + (F.kotor ? '' : ' disabled') + '>Batalkan perubahan</button>' +
-    '<button class="btn primary" type="button" data-ft-simpan' + (F.kotor && !F.simpan ? '' : ' disabled') + '>' + (F.simpan ? 'Menyimpan…' : 'Simpan pengaturan') + '</button></div>';
+    '<button class="btn primary" type="button" data-ft-simpan' + ((F.kotor || (BOOT.modulTahun != null && BOOT.modulTahun !== BOOT.ta)) && !F.simpan ? '' : ' disabled') + '>' + (F.simpan ? 'Menyimpan…' : 'Simpan pengaturan') + '</button></div>';
   setTimeout(ikat, 0);
-  return '<div class="page-sec grid">' + card('ft', 'Kelola Fitur & Akses', 'Centang peran yang dapat mengakses setiap modul.', ket + tabel + tombol, '') +
+  var warisan = BOOT.modulTahun != null && BOOT.modulTahun !== BOOT.ta;
+  var infoTA = '<div class="status-box ' + (warisan ? 'us-telaah' : 's-ok') + '" style="margin-bottom:10px"><div>Pengaturan ini berlaku untuk <b>TA ' + BOOT.ta + '</b> saja; TA lain tidak berubah.' +
+    (warisan ? ' TA ' + BOOT.ta + ' belum punya pengaturan sendiri — sementara memakai pengaturan TA ' + BOOT.modulTahun + '. Klik Simpan untuk menjadikannya pengaturan TA ' + BOOT.ta + '.' : '') + '</div></div>';
+  return '<div class="page-sec grid">' + card('ft', 'Kelola Fitur & Akses TA ' + BOOT.ta, 'Centang peran yang dapat mengakses setiap modul pada tahun anggaran ini.', infoTA + ket + tabel + tombol, '') +
     card('ftTa', 'Tutup buku TA ' + BOOT.ta, 'Mulai 1 Januari pukul 00.00 WIT, TA sebelumnya otomatis ditutup. TA lain diatur lewat sesi tahun itu (Ganti tahun anggaran).', kartuTA(), '') + '</div>';
 }
 
@@ -116,7 +119,7 @@ function ikat(){
     SB.simpanModulAkses(rows).then(function(){ return SB.modulAkses(); }).then(function(l){
       var m = {}; l.forEach(function(x){ m[x.modul] = x; }); BOOT.modul = m;
       F.simpan = false; F.kotor = false; F.draf = null; renderNav(); refresh();
-      toast('Pengaturan fitur & akses disimpan. Berlaku untuk pengguna lain saat mereka memuat ulang halaman.', 'ok', 'Fitur & akses');
+      toast('Pengaturan fitur & akses TA ' + BOOT.ta + ' disimpan. Berlaku untuk pengguna lain (sesi TA ' + BOOT.ta + ') saat mereka memuat ulang halaman.', 'ok', 'Fitur & akses');
     }).catch(function(e){ F.simpan = false; refresh(); toast(errMsg(e), 'err', 'Belum tersimpan'); });
   };
 }

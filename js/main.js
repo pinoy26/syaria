@@ -1,14 +1,14 @@
 /* js/main.js — titik masuk: memuat data, mengikat event top-level, boot aplikasi */
-import { $, tgl, blnTahun, esc, errMsg, toast, yearFrac } from './utils.js?v=202612100840';
-import { S, setDB, setD, setWAKTU, setALL, setBoot, setAK, BOOT, ALL, EMPTY_F, simpanTA, urutTahun, tahunKini } from './state.js?v=202612100840';
-import { SB, SBC, sbInit } from './api.js?v=202612100840';
-import { closeModal } from './ui-components.js?v=202612100840';
-import { refresh, pulihkanDariAlamat, openSheet, closeSheet, sheetOpen, openFilterDrawer, closeFilterDrawer, filterDrawerOpen } from './nav.js?v=202612100840';
-import { tampilMasuk } from './auth.js?v=202612100840';
-import { bukaUbahSandi } from './akun.js?v=202612100840';
-import { rkkUntuk, hitungBlokir, barisBlokir } from './blokir.js?v=202612100840';
-import { muatBeritaDasbor, bukaBeritaDasbor, bukaDariUrl } from './berita.js?v=202612100840';
-import { periksaAwal, pantauAktivitas, pesanKeluar } from './sesi.js?v=202612100840';
+import { $, tgl, blnTahun, esc, errMsg, toast, yearFrac } from './utils.js?v=202612100858';
+import { S, setDB, setD, setWAKTU, setALL, setBoot, setAK, BOOT, ALL, EMPTY_F, simpanTA, urutTahun, tahunKini } from './state.js?v=202612100858';
+import { SB, SBC, sbInit, pasangTASesi } from './api.js?v=202612100858';
+import { closeModal } from './ui-components.js?v=202612100858';
+import { refresh, pulihkanDariAlamat, openSheet, closeSheet, sheetOpen, openFilterDrawer, closeFilterDrawer, filterDrawerOpen } from './nav.js?v=202612100858';
+import { tampilMasuk } from './auth.js?v=202612100858';
+import { bukaUbahSandi } from './akun.js?v=202612100858';
+import { rkkUntuk, hitungBlokir, barisBlokir } from './blokir.js?v=202612100858';
+import { muatBeritaDasbor, bukaBeritaDasbor, bukaDariUrl } from './berita.js?v=202612100858';
+import { periksaAwal, pantauAktivitas, pesanKeluar } from './sesi.js?v=202612100858';
 
 export function setData(d){
   setDB(d); setD(d.dims); setWAKTU(yearFrac(d.periode));
@@ -48,7 +48,7 @@ export function fillPeriods(sel){
 }
 export function reboot(periode, keepPage){
   return SB.boot().then(function(b){
-    setBoot(b); setAK(b.akunNames||{});
+    setBoot(b); pasangTASesi(b.ta); setAK(b.akunNames||{});
     var ps=b.periods, target=periode && ps.some(function(p){return p.periode===periode;}) ? periode : (ps.length?ps[ps.length-1].periode:null);
     fillPeriods(target);
     if (!target){ setDB(null); refresh(); return; }
@@ -124,7 +124,7 @@ export function perluMuatUlang(){ return DIMUAT_UNTUK !== null; }
 export function mulai(){
   SB.boot().then(function(b){
     $('boot').hidden = true;
-    setBoot(b);
+    setBoot(b); pasangTASesi(b.ta);
     if (!b.session.allowed){
       if (!b.session.email) { tampilMasuk(pesanKeluar()); bukaDariUrl(); return; }
       tampilMasuk(b.session.tanpaCakupan
