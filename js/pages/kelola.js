@@ -1,13 +1,13 @@
 /* js/pages/kelola.js — Kelola Data & Kelola Pengguna (admin) */
-import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612100902';
-import { S, FAK_ORDER, DB, BOOT, sess, isSuperAdmin, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612100902';
-import { card, openModal } from '../ui-components.js?v=202612100902';
-import { SB } from '../api.js?v=202612100902';
-import { refresh } from '../nav.js?v=202612100902';
-import { reboot, loadData } from '../main.js?v=202612100902';
-import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612100902';
-import { periodeSezaman } from '../blokir.js?v=202612100902';
-import { lupakanAnggaran } from './anggaran.js?v=202612100902';
+import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612100909';
+import { S, FAK_ORDER, DB, BOOT, sess, isSuperAdmin, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612100909';
+import { card, openModal } from '../ui-components.js?v=202612100909';
+import { SB } from '../api.js?v=202612100909';
+import { refresh } from '../nav.js?v=202612100909';
+import { reboot, loadData } from '../main.js?v=202612100909';
+import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612100909';
+import { periodeSezaman } from '../blokir.js?v=202612100909';
+import { lupakanAnggaran } from './anggaran.js?v=202612100909';
 
 /* ================= data admin bersama (dipakai Kelola Data & Kelola Pengguna) ================= */
 function ensureAdmin(){
@@ -218,7 +218,7 @@ var KB_PER_BARIS=0.65; /* ukuran rata-rata satu baris realisasi beserta indeksny
 function arsipHtml(A,thAktif){
   /* hanya TA sesi; dapat dirapikan setelah TA itu berakhir (lewat 31 Desember WIT) */
   var th=+thAktif, ps=A.periods.slice();
-  var catatan='<p class="note">Untuk tahun anggaran yang sudah selesai, posisi terakhir di setiap bulan (termasuk posisi akhir Desember) disisakan; posisi lain di tahun itu dihapus permanen. Rapikan TA lama lewat sesi tahun itu (menu akun → Ganti tahun anggaran).</p>';
+  var catatan='<p class="note">Untuk tahun anggaran yang sudah selesai, posisi terakhir di setiap bulan (termasuk posisi akhir Desember) disisakan; posisi lain di tahun itu dihapus permanen. Rapikan TA lama lewat sesi tahun itu (pilih tahun di halaman Masuk).</p>';
   if (!BOOT.taLewat) return '<div class="empty">TA '+th+' masih berjalan. Arsip TA '+th+' dapat dirapikan setelah tahun anggaran berakhir (mulai 1 Januari '+(th+1)+').</div>'+catatan;
   if (!ps.length) return '<div class="empty">Belum ada data realisasi TA '+th+'.</div>'+catatan;
   var akhir={};
@@ -310,7 +310,7 @@ function doUpload(){
   if (jenis==='RKK' && !(tahun>=2000 && tahun<=2100)){ upStatus('err','Isi tahun anggaran RKK, misalnya '+new Date().getFullYear()+'.'); return; }
   /* Tahun Anggaran sesi: unggahan harus untuk tahun yang sedang dibuka agar data antar tahun tidak tercampur */
   var thData=jenis==='RKK'?tahun:parseInt(String(tg).slice(0,4),10);
-  if (BOOT.ta && thData!==BOOT.ta){ upStatus('err','Sesi ini dibuka untuk TA '+BOOT.ta+', sedangkan data yang diunggah TA '+thData+'. Ganti tahun anggaran lewat menu akun (Ganti tahun anggaran) lalu unggah lagi.'); return; }
+  if (BOOT.ta && thData!==BOOT.ta){ upStatus('err','Sesi ini dibuka untuk TA '+BOOT.ta+', sedangkan data yang diunggah TA '+thData+'. Keluar lalu pilih TA '+thData+' di halaman Masuk, kemudian unggah lagi.'); return; }
   if (BOOT.taTutup && sess().role!=='SUPERADMIN'){ upStatus('err','TA '+BOOT.ta+' sudah ditutup (tutup buku 31 Desember '+BOOT.ta+'). Hanya Super admin yang dapat mengunggah data TA yang sudah ditutup.'); return; }
   var totalSakti=jenis==='RKK'?$('upTotal').value.replace(/\D/g,''):'';
   if (jenis==='RKK' && !totalSakti){ upStatus('err','Isi total pagu RKK sesuai layar SAKTI (mis. 49.385.981.000). Unggahan hanya diterima bila total file sama persis.'); return; }

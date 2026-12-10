@@ -1,14 +1,14 @@
 /* js/main.js — titik masuk: memuat data, mengikat event top-level, boot aplikasi */
-import { $, tgl, blnTahun, esc, errMsg, toast, yearFrac } from './utils.js?v=202612100902';
-import { S, setDB, setD, setWAKTU, setALL, setBoot, setAK, BOOT, ALL, EMPTY_F, simpanTA, urutTahun, tahunKini } from './state.js?v=202612100902';
-import { SB, SBC, sbInit, pasangTASesi } from './api.js?v=202612100902';
-import { closeModal } from './ui-components.js?v=202612100902';
-import { refresh, pulihkanDariAlamat, openSheet, closeSheet, sheetOpen, openFilterDrawer, closeFilterDrawer, filterDrawerOpen } from './nav.js?v=202612100902';
-import { tampilMasuk } from './auth.js?v=202612100902';
-import { bukaUbahSandi } from './akun.js?v=202612100902';
-import { rkkUntuk, hitungBlokir, barisBlokir } from './blokir.js?v=202612100902';
-import { muatBeritaDasbor, bukaBeritaDasbor, bukaDariUrl } from './berita.js?v=202612100902';
-import { periksaAwal, pantauAktivitas, pesanKeluar } from './sesi.js?v=202612100902';
+import { $, tgl, blnTahun, esc, errMsg, toast, yearFrac } from './utils.js?v=202612100909';
+import { S, setDB, setD, setWAKTU, setALL, setBoot, setAK, BOOT, ALL, EMPTY_F } from './state.js?v=202612100909';
+import { SB, SBC, sbInit, pasangTASesi } from './api.js?v=202612100909';
+import { closeModal } from './ui-components.js?v=202612100909';
+import { refresh, pulihkanDariAlamat, openSheet, closeSheet, sheetOpen, openFilterDrawer, closeFilterDrawer, filterDrawerOpen } from './nav.js?v=202612100909';
+import { tampilMasuk } from './auth.js?v=202612100909';
+import { bukaUbahSandi } from './akun.js?v=202612100909';
+import { rkkUntuk, hitungBlokir, barisBlokir } from './blokir.js?v=202612100909';
+import { muatBeritaDasbor, bukaBeritaDasbor, bukaDariUrl } from './berita.js?v=202612100909';
+import { periksaAwal, pantauAktivitas, pesanKeluar } from './sesi.js?v=202612100909';
 
 export function setData(d){
   setDB(d); setD(d.dims); setWAKTU(yearFrac(d.periode));
@@ -96,22 +96,14 @@ document.addEventListener('click',function(e){
   if (e.target.closest('[data-pw]')) { if (sheetOpen()) closeSheet(); bukaUbahSandi(); }
   if (e.target.closest('[data-ganti-ta]')) { if (sheetOpen()) closeSheet(); bukaGantiTA(); }
 });
-/* Ganti tahun anggaran: pilih tahun lalu halaman dimuat ulang di tahun itu (data tahun lain tidak ikut tampil) */
+/* Tahun anggaran sesi: dipilih HANYA di halaman Masuk. Di dalam sesi tidak ada pilihan tahun lain;
+   untuk membuka TA lain pengguna keluar lalu memilih tahun di halaman Masuk. */
 function bukaGantiTA(){
-  var l=(BOOT.tahunAda||[]).slice(), kini=tahunKini(), s=BOOT.session||{};
-  if (l.indexOf(kini)<0) l.push(kini);
-  var adminData=s.role==='SUPERADMIN'||((s.role==='PERENCANAAN'||s.role==='KATIM'||s.role==='ADMIN')&&(s.hak||[]).indexOf('unggah')>=0);
-  if (adminData && l.indexOf(kini+1)<0) l.push(kini+1);   /* tahun berikutnya dihitung dari tahun berjalan */
-  /* tahun sebelum TA sesi tidak ditawarkan (sesi TA 2027 hanya menampilkan 2027 ke atas);
-     kembali ke tahun lama lewat Keluar → pilih tahun di halaman Masuk */
-  l=urutTahun(l.filter(function(y){ return y>=BOOT.ta; }));
   var m=$('modal');
-  m.innerHTML='<div class="modal-hd"><div><span class="note">Tahun anggaran sesi</span><h3>Ganti tahun anggaran</h3></div><button type="button" class="icon" data-modal-close aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>'+
-    '<div class="rd-form"><p class="note" style="margin:0">Semua menu hanya menampilkan data tahun anggaran yang dipilih.'+(l.length<2?' Tidak ada tahun lain yang dapat dibuka dari sesi ini.':'')+' Untuk membuka tahun anggaran sebelumnya, keluar lalu pilih tahunnya di halaman Masuk.</p>'+
-    '<label class="f" for="gtTa">Tahun anggaran<select id="gtTa">'+l.map(function(y){ var ada=(BOOT.tahunAda||[]).indexOf(y)>=0; return '<option value="'+y+'"'+(y===BOOT.ta?' selected':'')+'>TA '+y+(ada?'':' (belum ada data)')+'</option>'; }).join('')+'</select></label>'+
-    '<div class="tools"><button type="button" class="btn primary" id="gtOk">Buka tahun ini</button><button type="button" class="btn" data-modal-close>Batal</button></div></div>';
+  m.innerHTML='<div class="modal-hd"><div><span class="note">Tahun anggaran sesi</span><h3>TA '+BOOT.ta+'</h3></div><button type="button" class="icon" data-modal-close aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>'+
+    '<div class="rd-form"><p class="note" style="margin:0">Semua menu hanya menampilkan data <b>TA '+BOOT.ta+'</b>. Tahun anggaran dipilih di halaman Masuk: untuk membuka tahun lain, keluar lalu pilih tahunnya saat masuk kembali.</p>'+
+    '<div class="tools"><button type="button" class="btn primary" data-out>Keluar &amp; pilih tahun</button><button type="button" class="btn" data-modal-close>Tutup</button></div></div>';
   m.hidden=false; $('modalBd').hidden=false; requestAnimationFrame(function(){ m.classList.add('open'); $('modalBd').classList.add('open'); });
-  $('gtOk').onclick=function(){ var y=+$('gtTa').value; if (y===BOOT.ta){ closeModal(); return; } simpanTA(y); location.reload(); };
 }
 /* Escape menutup jendela (modal) yang sedang terbuka */
 document.addEventListener('keydown',function(e){ if (e.key==='Escape' && !$('modal').hidden) closeModal(); });

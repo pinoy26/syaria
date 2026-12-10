@@ -3,11 +3,11 @@
    Tidak dicentang = menu & halamannya TIDAK MUNCUL untuk peran itu (tidak ada lagi tampilan "terkunci + catatan").
    Disimpan di tabel modul_akses per TA sebagai peran (boleh mengakses); kunci & catatan selalu dikosongkan.
    Tanpa baris = aturan bawaan (lihatBawaan di nav.js). */
-import { $, esc, toast, errMsg } from '../utils.js?v=202612100902';
-import { BOOT } from '../state.js?v=202612100902';
-import { card } from '../ui-components.js?v=202612100902';
-import { SB } from '../api.js?v=202612100902';
-import { PAGES, PERAN_MODUL, MODUL_TETAP, lihatBawaan, kunciBawaan, aturanModul, refresh, renderNav } from '../nav.js?v=202612100902';
+import { $, esc, toast, errMsg } from '../utils.js?v=202612100909';
+import { BOOT } from '../state.js?v=202612100909';
+import { card } from '../ui-components.js?v=202612100909';
+import { SB } from '../api.js?v=202612100909';
+import { PAGES, PERAN_MODUL, MODUL_TETAP, lihatBawaan, kunciBawaan, aturanModul, refresh, renderNav } from '../nav.js?v=202612100909';
 
 var F = { draf: null, kotor: false, simpan: false };
 var HAK_NAMA = { unggah: 'Kelola Data', berita: 'Berita', periksa: 'Periksa', setujui: 'Setujui', sakti: 'SAKTI', periode: 'Periode', usulan: 'Usulan' };
@@ -58,7 +58,7 @@ export function renderKelolaFitur(){
   var infoTA = '<div class="status-box ' + (warisan ? 'us-telaah' : 's-ok') + '" style="margin-bottom:10px"><div>Pengaturan ini berlaku untuk <b>TA ' + BOOT.ta + '</b> saja; TA lain tidak berubah.' +
     (warisan ? ' TA ' + BOOT.ta + ' belum punya pengaturan sendiri — sementara memakai pengaturan TA ' + BOOT.modulTahun + '. Klik Simpan untuk menjadikannya pengaturan TA ' + BOOT.ta + '.' : '') + '</div></div>';
   return '<div class="page-sec grid">' + card('ft', 'Kelola Fitur & Akses TA ' + BOOT.ta, 'Centang peran yang dapat mengakses setiap modul pada tahun anggaran ini.', infoTA + ket + tabel + tombol, '') +
-    card('ftTa', 'Tutup buku TA ' + BOOT.ta, 'Mulai 1 Januari pukul 00.00 WIT, TA sebelumnya otomatis ditutup. TA lain diatur lewat sesi tahun itu (Ganti tahun anggaran).', kartuTA(), '') + '</div>';
+    card('ftTa', 'Tutup buku TA ' + BOOT.ta, 'Mulai 1 Januari pukul 00.00 WIT, TA sebelumnya otomatis ditutup. TA lain diatur lewat sesi tahun itu (pilih tahun di halaman Masuk).', kartuTA(), '') + '</div>';
 }
 
 /* ---------- tutup buku TA: status per tahun & buka sementara (khusus Super admin) ---------- */
