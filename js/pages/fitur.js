@@ -3,11 +3,11 @@
    Catatan per modul: bila diisi, peran yang tidak dicentang tetap melihat menunya dengan 🔒 dan catatan ini;
    bila kosong, menu disembunyikan. Disimpan di tabel modul_akses sebagai peran (melihat menu) & kunci
    (melihat dalam keadaan dikunci); tanpa baris = aturan bawaan (lihatBawaan/kunciBawaan di nav.js). */
-import { $, esc, toast, errMsg } from '../utils.js?v=202612100821';
-import { BOOT } from '../state.js?v=202612100821';
-import { card } from '../ui-components.js?v=202612100821';
-import { SB } from '../api.js?v=202612100821';
-import { PAGES, PERAN_MODUL, MODUL_TETAP, lihatBawaan, kunciBawaan, aturanModul, refresh, renderNav } from '../nav.js?v=202612100821';
+import { $, esc, toast, errMsg } from '../utils.js?v=202612100829';
+import { BOOT } from '../state.js?v=202612100829';
+import { card } from '../ui-components.js?v=202612100829';
+import { SB } from '../api.js?v=202612100829';
+import { PAGES, PERAN_MODUL, MODUL_TETAP, lihatBawaan, kunciBawaan, aturanModul, refresh, renderNav } from '../nav.js?v=202612100829';
 
 var F = { draf: null, kotor: false, simpan: false };
 var HAK_NAMA = { unggah: 'Kelola Data', berita: 'Berita', periksa: 'Periksa', setujui: 'Setujui', sakti: 'SAKTI', periode: 'Periode', usulan: 'Usulan' };
@@ -56,16 +56,14 @@ export function renderKelolaFitur(){
     '<button class="btn primary" type="button" data-ft-simpan' + (F.kotor && !F.simpan ? '' : ' disabled') + '>' + (F.simpan ? 'Menyimpan…' : 'Simpan pengaturan') + '</button></div>';
   setTimeout(ikat, 0);
   return '<div class="page-sec grid">' + card('ft', 'Kelola Fitur & Akses', 'Centang peran yang dapat mengakses setiap modul.', ket + tabel + tombol, '') +
-    card('ftTa', 'Tutup buku Tahun Anggaran', 'Mulai 1 Januari pukul 00.00 WIT, TA sebelumnya otomatis ditutup.', kartuTA(), '') + '</div>';
+    card('ftTa', 'Tutup buku TA ' + BOOT.ta, 'Mulai 1 Januari pukul 00.00 WIT, TA sebelumnya otomatis ditutup. TA lain diatur lewat sesi tahun itu (Ganti tahun anggaran).', kartuTA(), '') + '</div>';
 }
 
 /* ---------- tutup buku TA: status per tahun & buka sementara (khusus Super admin) ---------- */
 function hariWIT(){ return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jayapura' }).format(new Date()); }
 function waktuWIT(t){ return new Date(t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jayapura' }) + ' WIT'; }
 function kartuTA(){
-  var kini = hariWIT(), th = (BOOT.tahunAda || []).slice();
-  if (th.indexOf(BOOT.ta) < 0) th.push(BOOT.ta);
-  th.sort(function(a, b){ return b - a; });
+  var kini = hariWIT(), th = [BOOT.ta];   /* hanya TA sesi; TA lain diatur lewat sesi tahun itu */
   var baris = th.map(function(y){
     var lewat = kini > y + '-12-31', b = (BOOT.taBuka || []).filter(function(x){ return x.tahun === y; })[0];
     var st = !lewat ? '<span class="pill st-good"><i></i>Berjalan</span><br><span class="note">ditutup otomatis 1 Jan ' + (y + 1) + ' 00.00 WIT</span>'

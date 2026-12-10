@@ -1,13 +1,13 @@
 /* js/pages/kelola.js — Kelola Data & Kelola Pengguna (admin) */
-import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612100821';
-import { S, FAK_ORDER, DB, BOOT, sess, isSuperAdmin, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612100821';
-import { card, openModal } from '../ui-components.js?v=202612100821';
-import { SB } from '../api.js?v=202612100821';
-import { refresh } from '../nav.js?v=202612100821';
-import { reboot, loadData } from '../main.js?v=202612100821';
-import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612100821';
-import { periodeSezaman } from '../blokir.js?v=202612100821';
-import { lupakanAnggaran } from './anggaran.js?v=202612100821';
+import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612100829';
+import { S, FAK_ORDER, DB, BOOT, sess, isSuperAdmin, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612100829';
+import { card, openModal } from '../ui-components.js?v=202612100829';
+import { SB } from '../api.js?v=202612100829';
+import { refresh } from '../nav.js?v=202612100829';
+import { reboot, loadData } from '../main.js?v=202612100829';
+import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612100829';
+import { periodeSezaman } from '../blokir.js?v=202612100829';
+import { lupakanAnggaran } from './anggaran.js?v=202612100829';
 
 /* ================= data admin bersama (dipakai Kelola Data & Kelola Pengguna) ================= */
 function ensureAdmin(){
@@ -19,8 +19,10 @@ function ensureAdmin(){
 
 /* ================= Kelola Data: unggah, riwayat, aturan unit kerja ================= */
 export function renderKelola(){
-  var A=ensureAdmin(); if (!A) return '<div class="loading">Memuat data admin…</div>';
-  var thAktif=A.periods.length?String(A.periods[A.periods.length-1].periode).slice(0,4):'';
+  var A0=ensureAdmin(); if (!A0) return '<div class="loading">Memuat data admin…</div>';
+  /* hanya data Tahun Anggaran sesi: posisi realisasi & versi RKK tahun lain tidak ditampilkan */
+  var A=Object.assign({},A0,{ periods:A0.periods.filter(function(p){ return +String(p.periode).slice(0,4)===BOOT.ta; }), rkk:(A0.rkk||[]).filter(function(v){ return v.tahun===BOOT.ta; }) });
+  var thAktif=String(BOOT.ta);
   var up='<div class="form"><label class="f" for="upJenis">Jenis file<select id="upJenis"><option value="REALISASI">Laporan Ketersediaan Dana Detail</option><option value="RKK">Rincian Kertas Kerja Satker (anggaran lengkap &amp; sumber dana)</option></select></label>'+
     '<label class="f" for="upTgl" id="upTglWrap">Tanggal posisi (tanggal unduh dari SAKTI)<input type="date" id="upTgl"></label>'+
     '<label class="f" for="upTahun" id="upTahunWrap" hidden>Tahun anggaran RKK<input type="number" id="upTahun" min="2000" max="2100" step="1" inputmode="numeric"></label>'+
@@ -214,20 +216,19 @@ function rkkHtml(A){
 /* pratinjau rapikan arsip per tahun anggaran lama (sebelum tahun data terbaru) */
 var KB_PER_BARIS=0.65; /* ukuran rata-rata satu baris realisasi beserta indeksnya (terukur ±0,65 KB) */
 function arsipHtml(A,thAktif){
-  var th=+thAktif, perTahun={};
-  A.periods.forEach(function(p){ var y=+String(p.periode).slice(0,4); (perTahun[y]=perTahun[y]||[]).push(p); });
-  var lama=Object.keys(perTahun).map(Number).filter(function(y){ return th && y<th; }).sort();
-  var catatan='<p class="note">Untuk tahun anggaran yang sudah selesai, posisi terakhir di setiap bulan (termasuk posisi akhir Desember) disisakan; posisi lain di tahun itu dihapus permanen. Tahun anggaran berjalan (TA '+(th||'—')+') tidak bisa dirapikan.</p>';
-  if (!lama.length) return '<div class="empty">Belum ada tahun anggaran yang selesai. Fitur ini aktif setelah data tahun anggaran berikutnya diunggah'+(th?' (mulai TA '+(th+1)+')':'')+'.</div>'+catatan;
+  /* hanya TA sesi; dapat dirapikan setelah TA itu berakhir (lewat 31 Desember WIT) */
+  var th=+thAktif, ps=A.periods.slice();
+  var catatan='<p class="note">Untuk tahun anggaran yang sudah selesai, posisi terakhir di setiap bulan (termasuk posisi akhir Desember) disisakan; posisi lain di tahun itu dihapus permanen. Rapikan TA lama lewat sesi tahun itu (menu akun → Ganti tahun anggaran).</p>';
+  if (!BOOT.taLewat) return '<div class="empty">TA '+th+' masih berjalan. Arsip TA '+th+' dapat dirapikan setelah tahun anggaran berakhir (mulai 1 Januari '+(th+1)+').</div>'+catatan;
+  if (!ps.length) return '<div class="empty">Belum ada data realisasi TA '+th+'.</div>'+catatan;
+  var akhir={};
+  ps.forEach(function(p){ var m=String(p.periode).slice(0,7); if(!akhir[m]||p.periode>akhir[m]) akhir[m]=p.periode; });
+  var sisa=Object.keys(akhir).length, hapus=ps.filter(function(p){ return akhir[String(p.periode).slice(0,7)]!==p.periode; });
+  var baris=hapus.reduce(function(a,p){ return a+(+p.jumlah||0); },0), mb=baris*KB_PER_BARIS/1024;
   return '<div class="tbl"><table><thead><tr><th>Tahun anggaran</th><th class="n">Posisi tersimpan</th><th class="n">Disisakan (akhir bulan)</th><th class="n">Akan dihapus</th><th class="n">Perkiraan ruang dihemat</th><th></th></tr></thead><tbody>'+
-    lama.map(function(y){
-      var ps=perTahun[y], akhir={};
-      ps.forEach(function(p){ var m=String(p.periode).slice(0,7); if(!akhir[m]||p.periode>akhir[m]) akhir[m]=p.periode; });
-      var sisa=Object.keys(akhir).length, hapus=ps.filter(function(p){ return akhir[String(p.periode).slice(0,7)]!==p.periode; });
-      var baris=hapus.reduce(function(a,p){ return a+(+p.jumlah||0); },0), mb=baris*KB_PER_BARIS/1024;
-      return '<tr><td><b>TA '+y+'</b></td><td class="n">'+ps.length+'</td><td class="n">'+sisa+'</td><td class="n">'+hapus.length+' posisi · '+rp(baris)+' baris</td><td class="n">± '+mb.toLocaleString('id-ID',{maximumFractionDigits:1})+' MB</td><td>'+
-        (hapus.length?'<button class="btn" type="button" data-arsip="'+y+'" data-n="'+hapus.length+'" data-sisa="'+sisa+'">Rapikan TA '+y+'</button>':'<span class="note">Sudah rapi</span>')+'</td></tr>';
-    }).join('')+'</tbody></table></div>'+catatan;
+    '<tr><td><b>TA '+th+'</b></td><td class="n">'+ps.length+'</td><td class="n">'+sisa+'</td><td class="n">'+hapus.length+' posisi · '+rp(baris)+' baris</td><td class="n">± '+mb.toLocaleString('id-ID',{maximumFractionDigits:1})+' MB</td><td>'+
+      (hapus.length?'<button class="btn" type="button" data-arsip="'+th+'" data-n="'+hapus.length+'" data-sisa="'+sisa+'">Rapikan TA '+th+'</button>':'<span class="note">Sudah rapi</span>')+'</td></tr>'+
+    '</tbody></table></div>'+catatan;
 }
 function bindKelolaData(){
   ikatAturan();
