@@ -1,11 +1,11 @@
 /* js/auth.js — halaman depan publik (beranda) & halaman masuk.
    Alur: beranda → tombol "Masuk" → halaman masuk (#masuk). Tombol kembali browser/HP kembali ke beranda. */
-import { $, esc, errMsg, perluKonfirmasi } from './utils.js?v=202612110207';
-import { THEME_BTN } from './theme.js?v=202612110207';
-import { SBC, SB } from './api.js?v=202612110207';
-import { mulai, perluMuatUlang } from './main.js?v=202612110207';
-import { simpanTA, taTersimpan, urutTahun, tahunKini } from './state.js?v=202612110207';
-import { tandaiAktif } from './sesi.js?v=202612110207';
+import { $, esc, errMsg, perluKonfirmasi } from './utils.js?v=202612110300';
+import { THEME_BTN } from './theme.js?v=202612110300';
+import { SBC, SB } from './api.js?v=202612110300';
+import { mulai, perluMuatUlang } from './main.js?v=202612110300';
+import { simpanTA, taTersimpan, urutTahun, tahunKini, KONSOL } from './state.js?v=202612110300';
+import { tandaiAktif } from './sesi.js?v=202612110300';
 
 var HASH_MASUK = '#masuk';
 var VIEW = '';
@@ -101,6 +101,7 @@ var LOGIN_ART = '<svg viewBox="0 0 520 420" aria-hidden="true">' +
 /* ================= titik masuk ================= */
 export function tampilMasuk(catatan){
   $('app').hidden = true; $('boot').hidden = true; $('gate').hidden = false;
+  if (KONSOL){ halamanMasuk(catatan); return; }   /* konsol: langsung formulir masuk, tanpa beranda publik */
   if (catatan || location.hash === HASH_MASUK){
     if (location.hash !== HASH_MASUK) history.replaceState({ gate: 'masuk' }, '', HASH_MASUK);
     halamanMasuk(catatan);
@@ -156,11 +157,11 @@ function halamanMasuk(catatan){
         '<p>LANTERA — Layanan Perencanaan Anggaran Terintegrasi. Memantau pagu, realisasi, dan revisi anggaran dalam satu tempat.</p></div>' +
         '<div class="lg-ilus">' + LOGIN_ART + '</div></aside>' +
       '<main class="lg-main">' +
-        '<div class="lg-top"><button type="button" class="btn lg-back" data-ke-beranda>' + IC_KEMBALI + 'Beranda</button>' + THEME_BTN + '</div>' +
+        '<div class="lg-top">' + (KONSOL ? '<a class="btn lg-back" href="./">' + IC_KEMBALI + 'Aplikasi LANTERA</a>' : '<button type="button" class="btn lg-back" data-ke-beranda>' + IC_KEMBALI + 'Beranda</button>') + THEME_BTN + '</div>' +
         '<div class="lg-box">' + BRAND +
           '<div class="lg-card">' +
-            '<h2>Masuk ke LANTERA</h2>' +
-            '<p class="note lg-note">' + esc(catatan || 'Masukkan email dan kata sandi yang diberikan admin keuangan.') + '</p>' +
+            '<h2>' + (KONSOL ? 'Konsol Super admin' : 'Masuk ke LANTERA') + '</h2>' +
+            '<p class="note lg-note">' + esc(catatan || (KONSOL ? 'Khusus Super admin: pengaturan pengguna, fitur & akses, aturan unit kerja, tutup buku, dan aturan revisi.' : 'Masukkan email dan kata sandi yang diberikan admin keuangan.')) + '</p>' +
             '<form id="loginForm" class="lg-form">' +
               '<label class="f" for="lgId">Email<input type="email" id="lgId" autocomplete="username" required></label>' +
               '<label class="f" for="lgPw">Kata sandi<input type="password" id="lgPw" autocomplete="current-password" required></label>' +
@@ -168,7 +169,7 @@ function halamanMasuk(catatan){
               '<button class="btn primary lg-btn" type="submit" id="lgBtn">Masuk</button>' +
               '<div id="lgMsg" class="note" role="status" aria-live="polite"></div></form>' +
             '<button class="btn lg-lupa" type="button" id="lgLupa">Lupa kata sandi</button>' +
-            '<p class="note lg-akun">Belum punya akun? Akun dibuatkan oleh admin keuangan.</p>' +
+            (KONSOL ? '' : '<p class="note lg-akun">Belum punya akun? Akun dibuatkan oleh admin keuangan.</p>') +
           '</div>' +
           LOGO_DERET +
           '<p class="lg-foot">© ' + TAHUN + ' · LANTERA · IAIN Ternate</p>' +

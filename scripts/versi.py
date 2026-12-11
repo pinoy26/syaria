@@ -31,7 +31,9 @@ for f in sorted(glob.glob(os.path.join(AKAR, 'js', '**', '*.js'), recursive=True
     total += ganti(f, r"""(from\s+['"])(\.{1,2}/[^'"?]+\.js)(\?v=[^'"]*)?(['"])""",
                    lambda m: m.group(1) + m.group(2) + '?v=' + versi + m.group(4))
 # index.html: styles.css, config.js, js/main.js
-total += ganti(os.path.join(AKAR, 'index.html'),
-               r"""((?:href|src)=")((?:styles\.css)|(?:config\.js)|(?:js/main\.js))(\?v=[^"]*)?(")""",
-               lambda m: m.group(1) + m.group(2) + '?v=' + versi + m.group(4))
+for html in ('index.html', 'konsol.html'):
+    if os.path.exists(os.path.join(AKAR, html)):
+        total += ganti(os.path.join(AKAR, html),
+                       r"""((?:href|src)=")((?:styles\.css)|(?:config\.js)|(?:js/main\.js))(\?v=[^"]*)?(")""",
+                       lambda m: m.group(1) + m.group(2) + '?v=' + versi + m.group(4))
 print('Versi %s dipasang pada %d rujukan berkas.' % (versi, total))

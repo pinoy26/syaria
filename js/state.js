@@ -12,6 +12,8 @@ export var KODE_KL='025.04';
 export var KODE_IND={prog:4,keg:16,kro:16,ro:16,komp:44,sub:58,akun:30};
 
 /* ================= state boot/data (diisi dari main.js) ================= */
+/* konsol.html: halaman khusus Super admin untuk pengaturan sistem */
+export var KONSOL=typeof window!=='undefined' && !!window.LANTERA_KONSOL;
 export var BOOT=null, DB=null, ALL=[], D=null, WAKTU=0, AK={};
 export function setBoot(b){ BOOT=b; }
 /* Tahun Anggaran sesi (dipilih saat masuk, seperti SAKTI): semua menu hanya menampilkan data tahun ini */

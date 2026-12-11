@@ -1,18 +1,18 @@
 /* js/pages/kelola.js — Kelola Data & Kelola Pengguna (admin) */
-import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612110207';
-import { S, FAK_ORDER, DB, BOOT, sess, isSuperAdmin, isPengelola, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612110207';
-import { card, openModal } from '../ui-components.js?v=202612110207';
-import { SB } from '../api.js?v=202612110207';
-import { refresh } from '../nav.js?v=202612110207';
-import { reboot, loadData } from '../main.js?v=202612110207';
-import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612110207';
-import { periodeSezaman } from '../blokir.js?v=202612110207';
-import { lupakanAnggaran } from './anggaran.js?v=202612110207';
+import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612110300';
+import { S, FAK_ORDER, DB, BOOT, sess, isSuperAdmin, isPengelola, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612110300';
+import { card, openModal } from '../ui-components.js?v=202612110300';
+import { SB } from '../api.js?v=202612110300';
+import { refresh } from '../nav.js?v=202612110300';
+import { reboot, loadData } from '../main.js?v=202612110300';
+import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612110300';
+import { periodeSezaman } from '../blokir.js?v=202612110300';
+import { lupakanAnggaran } from './anggaran.js?v=202612110300';
 
 /* ================= data admin bersama (dipakai Kelola Data & Kelola Pengguna) ================= */
 function ensureAdmin(){
   if (S.admin) return S.admin;
-  SB.adminInfo().then(function(x){ S.admin=x; if(S.page==='kelola'||S.page==='kelola-user') refresh(); })
+  SB.adminInfo().then(function(x){ S.admin=x; if(S.page==='kelola'||S.page==='kelola-user'||S.page==='konsol-unit') refresh(); })
     .catch(function(e){ $('page').innerHTML='<div class="glass card">'+esc(errMsg(e))+'</div>'; });
   return null;
 }
@@ -33,13 +33,12 @@ export function renderKelola(){
     '<p class="note">Setelah revisi DIPA/POK: unggah RKK terlebih dahulu, lalu Laporan Ketersediaan Dana. Mengunggah ulang tanggal yang sama akan menggantikan data tanggal tersebut. <b>Awal tahun anggaran baru:</b> unggah RKK dengan tahun anggaran baru sebelum data realisasi pertama tahun itu; RKK tahun lain tidak ikut berubah.</p>';
   var log='<div class="tbl"><table><thead><tr><th>Posisi</th><th>Diunggah</th><th>File</th><th class="n">Detail</th><th class="n">Pagu</th><th class="n">Realisasi</th><th class="n">%</th><th>Cek</th><th></th></tr></thead><tbody>'+
     A.periods.slice().reverse().map(function(p){ var ok=Number(p.cekPagu)===0&&Number(p.cekReal)===0&&p.cekPagu!==''; return '<tr><td><b>'+tgl(p.periode)+'</b></td><td>'+esc(p.diunggah)+'<br><span class="note">'+esc(p.pengunggah)+'</span></td><td>'+esc(p.file)+'</td><td class="n">'+rp(p.jumlah)+'</td><td class="n">'+rp(p.pagu)+'</td><td class="n">'+rp(p.sd)+'</td><td class="n">'+pc(p.persen)+'</td><td><span class="pill '+(ok?'st-good':'st-crit')+'"><i></i>'+(ok?'Cocok':'Periksa')+'</span></td><td><button class="btn" type="button" data-delp="'+p.periode+'">Hapus</button></td></tr>'; }).join('')+'</tbody></table></div>';
-  var rules=aturanHtml(A,thAktif);
   setTimeout(bindKelolaData,0);
   return '<div class="page-sec grid">'+card('k-up','Unggah laporan SAKTI','File dibaca di browser, dicocokkan dengan baris JUMLAH SELURUHNYA, lalu disimpan per tanggal posisi.',up)+
     card('k-log','Riwayat unggahan','Cek harus "Cocok": total detail sama dengan baris JUMLAH SELURUHNYA pada laporan.',log)+
     card('k-rkk','Versi RKK (Monev Anggaran)','Setiap unggahan RKK disimpan utuh sebagai satu versi per tanggal posisi; unggah ulang tanggal yang sama menggantikan versinya. Nomor revisi menjadi label "DIPA – Revisi ke N" yang dilihat unit di Status Histori — samakan dengan nomor revisi di SAKTI.',rkkHtml(A))+
     card('k-arsip','Arsip tahun anggaran','Tahun anggaran yang sudah selesai cukup menyimpan satu posisi per bulan untuk menghemat ruang database.',arsipHtml(A,thAktif))+
-    card('k-rule','Aturan unit kerja TA '+BOOT.ta,'Menentukan Fakultas/unit Rektorat setiap sub komponen. Unggah RKK ditolak bila ada anggaran yang tidak punya unit.',rules)+'</div>';
+    '<p class="note">Aturan unit kerja (pemetaan sub komponen ke fakultas/unit) diatur Super admin di Konsol.</p></div>';
 }
 /* ================= Aturan unit kerja per TA (Super admin mengubah; peran lain melihat) =================
    Urutan pemakaian sama dengan fn_unit di database: kode lengkap → huruf pertama → komponen → selain itu "Lainnya".
@@ -205,6 +204,28 @@ function periksaUrutanFA(tg){
     }).catch(function(){ return true; });
   };
 }
+/* tombol di kartu aturan unit kerja: salin aturan TA lain & terapkan ke realisasi */
+function ikatTombolAturan(){
+  if ($('btnSalinAturan')) $('btnSalinAturan').onclick=function(){
+    var b=this, dari=+b.dataset.dari, ke=+b.dataset.ke;
+    tanya({ judul:'Salin aturan unit kerja ke TA '+ke+'?', pesan:'Semua aturan unit kerja TA '+dari+' disalin menjadi aturan TA '+ke+'. Setelah itu aturan TA '+ke+' bisa diubah tanpa memengaruhi data TA '+dari+'.', ya:'Salin', bahaya:false }).then(function(ya){
+      if(!ya) return; b.disabled=true;
+      SB.salinAturanUnit(dari,ke).then(function(r){ toast(r.pesan,'ok','Aturan unit kerja disalin'); S.admin=null; refresh(); })
+        .catch(function(e){ b.disabled=false; toast(errMsg(e),'err','Gagal menyalin aturan'); });
+    });
+  };
+  /* hasil ditampilkan lewat notifikasi: loadData memuat ulang halaman sehingga #mapMsg ikut hilang */
+  var remap=function(scope,btn){ btn.disabled=true; $('mapMsg').textContent='Memproses…'; SB.terapkanUlang(scope,function(i,n,per){ if($('mapMsg')) $('mapMsg').textContent='Memproses posisi '+i+' dari '+n+' ('+tgl(per)+')…'; }).then(function(r){ toast(r.pesan||'Aturan unit kerja berhasil diterapkan.','ok','Aturan unit kerja diterapkan'); S.trend={}; S.cmp=null; if (DB && DB.periode) loadData(DB.periode); else if ($('mapMsg')) $('mapMsg').textContent=r.pesan||''; }).catch(function(e){ btn.disabled=false; $('mapMsg').textContent=errMsg(e); toast(errMsg(e),'err','Gagal menerapkan aturan'); }); };
+  if ($('btnRemap')) $('btnRemap').onclick=function(){ remap('terbaru',this); };
+  if ($('btnRemapAll')) $('btnRemapAll').onclick=function(){ var btn=this; var th=(BOOT.periods.length?BOOT.periods[BOOT.periods.length-1].periode:'').slice(0,4); tanya({ judul:'Terapkan ke semua posisi TA '+th+'?', pesan:'Aturan terbaru akan diterapkan ke semua posisi data tahun anggaran '+th+'. Data tahun anggaran sebelumnya tidak ikut diubah.', ya:'Terapkan', bahaya:false }).then(function(ya){ if(ya) remap('semua',btn); }); };
+}
+/* Konsol Super admin → Aturan Unit Kerja (TA dipilih di konsol) */
+export function renderAturanUnit(){
+  var A0=ensureAdmin(); if (!A0) return '<div class="loading">Memuat aturan unit kerja…</div>';
+  var A=Object.assign({},A0,{ periods:A0.periods.filter(function(p){ return +String(p.periode).slice(0,4)===BOOT.ta; }), rkk:(A0.rkk||[]).filter(function(v){ return v.tahun===BOOT.ta; }) });
+  setTimeout(function(){ ikatAturan(); ikatTombolAturan(); },0);
+  return '<div class="page-sec grid">'+card('k-rule','Aturan unit kerja TA '+BOOT.ta,'Menentukan Fakultas/unit Rektorat setiap sub komponen. Unggah RKK ditolak bila ada anggaran yang tidak punya unit.',aturanHtml(A,String(BOOT.ta)))+'</div>';
+}
 /* daftar versi RKK yang tersimpan */
 function rkkHtml(A){
   var v=(A.rkk||[]).slice().reverse();
@@ -260,14 +281,6 @@ function bindKelolaData(){
   $('upJenis').onchange=function(){ var rkk=this.value==='RKK'; $('upTahunWrap').hidden=!rkk; $('upRevisiWrap').hidden=!rkk; $('upTotalWrap').hidden=!rkk; };
   $('upTotal').oninput=function(){ var d=this.value.replace(/\D/g,''); this.value=d?new Intl.NumberFormat('id-ID').format(+d):''; };
 
-  if ($('btnSalinAturan')) $('btnSalinAturan').onclick=function(){
-    var b=this, dari=+b.dataset.dari, ke=+b.dataset.ke;
-    tanya({ judul:'Salin aturan unit kerja ke TA '+ke+'?', pesan:'Semua aturan unit kerja TA '+dari+' disalin menjadi aturan TA '+ke+'. Setelah itu aturan TA '+ke+' bisa diubah tanpa memengaruhi data TA '+dari+'.', ya:'Salin', bahaya:false }).then(function(ya){
-      if(!ya) return; b.disabled=true;
-      SB.salinAturanUnit(dari,ke).then(function(r){ toast(r.pesan,'ok','Aturan unit kerja disalin'); S.admin=null; refresh(); })
-        .catch(function(e){ b.disabled=false; toast(errMsg(e),'err','Gagal menyalin aturan'); });
-    });
-  };
   $('btnUp').onclick=doUpload;
   [].forEach.call(document.querySelectorAll('[data-delp]'),function(b){ b.onclick=function(){
     tanya({ judul:'Hapus data posisi '+tgl(b.dataset.delp)+'?', pesan:'Seluruh data realisasi pada tanggal posisi ini akan dihapus. Tindakan ini tidak bisa dibatalkan.', ya:'Hapus' }).then(function(ya){
@@ -275,10 +288,7 @@ function bindKelolaData(){
       b.disabled=true; SB.hapusPeriode(b.dataset.delp).then(function(r){ toast(r.pesan,'ok','Data posisi dihapus'); reboot(); }).catch(function(e){ b.disabled=false; toast(errMsg(e),'err','Gagal menghapus data posisi'); });
     });
   }; });
-  /* hasil ditampilkan lewat notifikasi: loadData memuat ulang halaman sehingga #mapMsg ikut hilang */
-  var remap=function(scope,btn){ btn.disabled=true; $('mapMsg').textContent='Memproses…'; SB.terapkanUlang(scope,function(i,n,per){ if($('mapMsg')) $('mapMsg').textContent='Memproses posisi '+i+' dari '+n+' ('+tgl(per)+')…'; }).then(function(r){ toast(r.pesan||'Aturan unit kerja berhasil diterapkan.','ok','Aturan unit kerja diterapkan'); S.trend={}; S.cmp=null; loadData(DB.periode); }).catch(function(e){ btn.disabled=false; $('mapMsg').textContent=errMsg(e); toast(errMsg(e),'err','Gagal menerapkan aturan'); }); };
-  $('btnRemap').onclick=function(){ remap('terbaru',this); };
-  $('btnRemapAll').onclick=function(){ var btn=this; var th=(BOOT.periods.length?BOOT.periods[BOOT.periods.length-1].periode:'').slice(0,4); tanya({ judul:'Terapkan ke semua posisi TA '+th+'?', pesan:'Aturan terbaru akan diterapkan ke semua posisi data tahun anggaran '+th+'. Data tahun anggaran sebelumnya tidak ikut diubah.', ya:'Terapkan', bahaya:false }).then(function(ya){ if(ya) remap('semua',btn); }); };
+
 }
 /* kotak status di bawah formulir unggah: 'busy' (sedang diproses), 'ok', 'err' */
 function upStatus(type,text){

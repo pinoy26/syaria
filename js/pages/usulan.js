@@ -2,15 +2,15 @@
    Daftar usulan, editor (pemeriksaan langsung di browser), detail + tindakan per peran,
    Matriks Usulan Revisi (PDF/Excel) dan pencocokan dengan RKK baru setelah diinput ke SAKTI.
    Aturan yang sama diperiksa ulang di database saat disimpan/diajukan/disetujui. */
-import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612110207';
-import { S, DB, ALL, BOOT, FAK_ORDER, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan, TAHAP_DISPO, namaTahap, labelStatus, antreanSaya, bolehVerifikasi, taTutup, isPengelola } from '../state.js?v=202612110207';
-import { htmlProgres, htmlAntrean, periodeAktif } from './pantau.js?v=202612110207';
-import { card, openModal, closeModal } from '../ui-components.js?v=202612110207';
-import { SB } from '../api.js?v=202612110207';
-import { refresh, keepScroll, daftarSub } from '../nav.js?v=202612110207';
-import { kunciItem } from './anggaran.js?v=202612110207';
-import { muatPdfLib } from './laporan.js?v=202612110207';
-import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202612110207';
+import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612110300';
+import { S, DB, ALL, BOOT, FAK_ORDER, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan, TAHAP_DISPO, namaTahap, labelStatus, antreanSaya, bolehVerifikasi, taTutup, isPengelola } from '../state.js?v=202612110300';
+import { htmlProgres, htmlAntrean, periodeAktif } from './pantau.js?v=202612110300';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612110300';
+import { SB } from '../api.js?v=202612110300';
+import { refresh, keepScroll, daftarSub } from '../nav.js?v=202612110300';
+import { kunciItem } from './anggaran.js?v=202612110300';
+import { muatPdfLib } from './laporan.js?v=202612110300';
+import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202612110300';
 
 /* dipakai di dua menu: Monev Anggaran → Usulan Revisi (pengusul) dan Admin → Kelola Usulan Revisi (Admin perencanaan) */
 export var HAL_USULAN = ['anggaran-usulan', 'kelola-usulan'];
@@ -189,7 +189,7 @@ function renderPantau(){
   if (atur) tabs.push(['atur', 'Pengaturan']);
   var bar = '<div class="seg-row noprint"><div class="seg" role="group" aria-label="Pemeriksaan revisi">' + tabs.map(function(t){ return '<button type="button" data-pt-tab="' + t[0] + '" aria-pressed="' + (KT.tab === t[0]) + '">' + esc(t[1]) + '</button>'; }).join('') + '</div></div>';
   if (KT.tab === 'semua') return bar + renderDaftar();
-  if (KT.tab === 'atur') return bar + '<div class="page-sec grid">' + kartuPeriode() + (isSuperAdmin() ? kartuAlur() + kartuAturan() + kartuTemplat() : '') + '</div>' + ikat();
+  if (KT.tab === 'atur') return bar + '<div class="page-sec grid">' + kartuPeriode() + '<p class="note">Alur disposisi, aturan revisi, dan templat surat diatur Super admin di Konsol.</p></div>' + ikat();
   if (KT.tab === 'antrean'){
     KT.urut = antre.map(function(u){ return u.id; });
     var ket = ketAntrean();
@@ -213,7 +213,7 @@ function kartuAlur(){
   return card('pt-alur', 'Alur disposisi', '', isi, '');
 }
 function kartuAturan(){
-  if (!KT.aturan){ SB.aturanRevisi().then(function(l){ KT.aturan = l; if (S.page === 'kelola-usulan') keepScroll(); }).catch(function(){ KT.aturan = []; }); return card('pt-aturan', 'Aturan revisi fakultas/unit', '', '<div class="loading">Memuat aturan…</div>', ''); }
+  if (!KT.aturan){ SB.aturanRevisi().then(function(l){ KT.aturan = l; if (S.page === 'kelola-usulan' || S.page === 'konsol-revisi') keepScroll(); }).catch(function(){ KT.aturan = []; }); return card('pt-aturan', 'Aturan revisi fakultas/unit', '', '<div class="loading">Memuat aturan…</div>', ''); }
   var TK = { bebas: ['st-good', 'Bebas'], dibatasi: ['st-warn', 'Dibatasi'], dilarang: ['st-crit', 'Dilarang'] };
   var isi = '<div class="tbl"><table><thead><tr><th>Aturan</th><th>Tingkat</th></tr></thead><tbody>' + KT.aturan.map(function(a){
     return '<tr><td>' + esc(a.nama) + '</td><td>' + (a.ubah ? '<select data-pt-aturan="' + esc(a.kode) + '" aria-label="Tingkat aturan">' + ['bebas', 'dibatasi', 'dilarang'].map(function(t){ return '<option value="' + t + '"' + (t === a.tingkat ? ' selected' : '') + '>' + TK[t][1] + '</option>'; }).join('') + '</select>'
@@ -699,7 +699,7 @@ function renderPengajuanForm(){
   if (pemilikU) tandaiUsulanDilihat(u.id, u.status, u.tahap);
   var draf = u.status === 'draf' || u.status === 'dikembalikan';
   if (draf && !U.jenis[u.id]){ U.jenis[u.id] = 'muat'; SB.jenisUsulan(u.id).then(function(j){ U.jenis[u.id] = j; if (HAL_USULAN.indexOf(S.page) >= 0) keepScroll(); }).catch(function(){ U.jenis[u.id] = []; }); }
-  if (U.templat === undefined){ U.templat = null; SB.templatSurat().then(function(t){ U.templat = t || false; if (HAL_USULAN.indexOf(S.page) >= 0) keepScroll(); }).catch(function(){ U.templat = false; }); }
+  if (U.templat === undefined){ U.templat = null; SB.templatSurat().then(function(t){ U.templat = t || false; if (HAL_USULAN.indexOf(S.page) >= 0 || S.page === 'konsol-revisi') keepScroll(); }).catch(function(){ U.templat = false; }); }
   var jenis = draf ? (Array.isArray(U.jenis[u.id]) ? U.jenis[u.id] : null) : (u.jenis_revisi || []);
   var selisih = (u.pagu_usulan || 0) - (u.pagu_awal || 0), kembali = d.log.filter(function(l){ return l.aksi === 'dikembalikan'; }).pop();
   if (modeKelola() && !U.list) muatDaftar();
@@ -975,6 +975,15 @@ function bindPeriode(pg, on){
   });
 }
 export function renderKelolaUsulan(){ return renderUsulan(); }
+/* Konsol Super admin → Pengaturan Revisi: alur disposisi, aturan revisi, templat surat */
+export function renderPengaturanRevisi(){
+  if (!KT.alur){
+    if (!KT.alurMuat){ KT.alurMuat = true; SB.alurDisposisi().then(function(a){ KT.alur = a || { atur: '', aktif: [], pejabat: {} }; }).catch(function(){ KT.alur = { atur: '', aktif: [], pejabat: {} }; })
+      .then(function(){ KT.alurMuat = false; if (S.page === 'konsol-revisi') refresh(); }); }
+    return '<div class="loading">Memuat pengaturan revisi…</div>';
+  }
+  return '<div class="page-sec grid">' + kartuAlur() + kartuAturan() + kartuTemplat() + '</div>' + ikat();
+}
 function bindPantau(pg, on){
   on('[data-pt-tab]', function(el){ KT.tab = el.getAttribute('data-pt-tab'); U.view = 'daftar'; U.id = null; refresh(); window.scrollTo(0, 0); });
   on('[data-pt-saring]', function(el){ KT.saring = el.getAttribute('data-pt-saring'); keepScroll(); });
