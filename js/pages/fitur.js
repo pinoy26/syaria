@@ -3,11 +3,11 @@
    Tidak dicentang = menu & halamannya TIDAK MUNCUL untuk peran itu (tidak ada lagi tampilan "terkunci + catatan").
    Disimpan di tabel modul_akses per TA sebagai peran (boleh mengakses); kunci & catatan selalu dikosongkan.
    Tanpa baris = aturan bawaan (lihatBawaan di nav.js). */
-import { $, esc, toast, errMsg } from '../utils.js?v=202612110300';
-import { BOOT } from '../state.js?v=202612110300';
-import { card } from '../ui-components.js?v=202612110300';
-import { SB } from '../api.js?v=202612110300';
-import { PAGES, PERAN_MODUL, MODUL_TETAP, lihatBawaan, kunciBawaan, aturanModul, refresh, renderNav } from '../nav.js?v=202612110300';
+import { $, esc, toast, errMsg } from '../utils.js?v=202612111107';
+import { BOOT } from '../state.js?v=202612111107';
+import { card } from '../ui-components.js?v=202612111107';
+import { SB } from '../api.js?v=202612111107';
+import { PAGES, PERAN_MODUL, MODUL_TETAP, lihatBawaan, kunciBawaan, aturanModul, refresh, renderNav } from '../nav.js?v=202612111107';
 
 var F = { draf: null, kotor: false, simpan: false };
 var HAK_NAMA = { unggah: 'Kelola Data', berita: 'Berita', periksa: 'Periksa', setujui: 'Setujui', sakti: 'SAKTI', periode: 'Periode', usulan: 'Usulan' };

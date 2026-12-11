@@ -1,6 +1,6 @@
 /* js/api.js — Lapisan Supabase: autentikasi, baca data, unggah, kelola pengguna */
-import { BOOT, taTersimpan } from './state.js?v=202612110300';
-import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612110300';
+import { BOOT, taTersimpan } from './state.js?v=202612111107';
+import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612111107';
 
 export var SBC = null; // klien supabase
 export var SB = {};
@@ -14,8 +14,10 @@ export function sbInit(){
     return false;
   }
   /* TA sesi ikut di setiap permintaan (header x-lantera-ta): database memakai pengaturan Kelola Fitur & Akses tahun itu */
-  SBC = window.supabase.createClient(c.url, c.anonKey, { auth: { persistSession: true, autoRefreshToken: true },
-    global: { headers: { 'x-lantera-ta': String(taTersimpan() || '') } } });
+  /* header x-lantera-ta HANYA untuk permintaan database (PostgREST), bukan untuk Edge Function: header tambahan
+     ditolak CORS fungsi admin-create-user dkk. ("Failed to send a request to the Edge Function") */
+  SBC = window.supabase.createClient(c.url, c.anonKey, { auth: { persistSession: true, autoRefreshToken: true } });
+  pasangTASesi(taTersimpan());
   return true;
 }
 export function pasangTASesi(ta){ try { if (SBC && SBC.rest && SBC.rest.headers) SBC.rest.headers['x-lantera-ta'] = String(ta || ''); } catch (e) {} }
