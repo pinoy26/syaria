@@ -47,7 +47,9 @@ export var S = { page:'ringkasan', open:{}, q:'', pg:0, f:EMPTY_F(), trend:{}, c
 try { localStorage.removeItem('dasbor-v2'); } catch(e){}
 export function persist(){}
 export function sess(){ return BOOT.session; }
-export function isAdmin(){ return sess().role==='ADMIN'||sess().role==='SUPERADMIN'; }
+export function isAdmin(){ return sess().role==='ADMIN'||sess().role==='SUPERADMIN'||sess().role==='UTAMA'; }
+/* pengelola pekerjaan anggaran: Admin Utama (dan Super admin selama masa peralihan) */
+export function isPengelola(){ var r=sess().role; return r==='SUPERADMIN'||r==='UTAMA'; }
 /* hak akses per pengguna (Super admin punya semua; Admin perencanaan/keuangan sesuai centang di Kelola Pengguna) */
 export var HAK=[
   ['usulan','Membuat & mengedit usulan revisi'],
@@ -60,10 +62,10 @@ export var HAK=[
   ['berita','Mengelola berita']
 ];
 export var HAK_AWAL={PERENCANAAN:[],KATIM:[],ADMIN:[]};
-export var NAMA_PERAN={SUPERADMIN:'Super admin',PERENCANAAN:'Admin perencanaan',KATIM:'Ketua Tim Perencanaan',ADMIN:'Admin keuangan',PIMPINAN:'Pimpinan',UNIT:'Admin fakultas/unit'};
+export var NAMA_PERAN={SUPERADMIN:'Super admin',UTAMA:'Admin Utama',PERENCANAAN:'Admin perencanaan',KATIM:'Ketua Tim Perencanaan',ADMIN:'Admin keuangan',PIMPINAN:'Pimpinan',UNIT:'Admin fakultas/unit'};
 /* peran staf yang haknya diatur per centang di Kelola Pengguna */
 export function perenStaf(r){ return r==='PERENCANAAN'||r==='KATIM'||r==='ADMIN'; }
-export function punya(h){ var s=sess(); return !!s && (s.role==='SUPERADMIN' || (perenStaf(s.role) && (s.hak||[]).indexOf(h)>=0)); }
+export function punya(h){ var s=sess(); return !!s && (s.role==='SUPERADMIN' || s.role==='UTAMA' || (perenStaf(s.role) && (s.hak||[]).indexOf(h)>=0)); }
 export function punyaSalah(l){ return l.some(punya); }
 /* unit yang boleh dibuatkan usulan revisi oleh pengguna ini (sama dengan fn_unit_usulan di database) */
 export function bolehUnitUsulan(kat, unit){
@@ -77,7 +79,7 @@ export function bolehUnitUsulan(kat, unit){
 /* ---------- alur usulan revisi fakultas: disposisi pimpinan → pemeriksaan → persetujuan Super admin ---------- */
 export var JABATAN=[['REKTOR','Rektor'],['WAREK2','Wakil Rektor II'],['KARO','Kepala Biro'],['KATIM','Ketua Tim Perencanaan']];
 export var TAHAP_DISPO=['REKTOR','WAREK2','KARO','KATIM'];
-export function namaTahap(t){ var j=JABATAN.filter(function(x){ return x[0]===t; })[0]; return j?j[1]:t==='PERIKSA'?'Pemeriksaan':t==='VERIF'?'Persetujuan Super admin':(t||''); }
+export function namaTahap(t){ var j=JABATAN.filter(function(x){ return x[0]===t; })[0]; return j?j[1]:t==='PERIKSA'?'Pemeriksaan':t==='VERIF'?'Persetujuan Admin Utama':(t||''); }
 /* status tampil: usulan Diajukan dirinci menurut tahapnya */
 export function labelStatus(u){
   if (u.status!=='diajukan') return null;
@@ -91,10 +93,10 @@ export function perluTindakan(u){
   var s=sess(); if (!s || u.status!=='diajukan') return false;
   var t=u.tahap||'PERIKSA';
   if (TAHAP_DISPO.indexOf(t)>=0) return !!s.jabatan && s.jabatan===t;
-  if (s.role==='SUPERADMIN') return true;
+  if (s.role==='SUPERADMIN'||s.role==='UTAMA') return true;
   return t==='PERIKSA' && punya('periksa') && cakupPeriksa(u.kategori, u.unit);
 }
-export function bolehVerifikasi(u){ return !taTutup() && u.status==='diajukan' && (u.tahap||'PERIKSA')==='PERIKSA' && sess().role!=='SUPERADMIN' && punya('periksa') && cakupPeriksa(u.kategori, u.unit); }
+export function bolehVerifikasi(u){ return !taTutup() && u.status==='diajukan' && (u.tahap||'PERIKSA')==='PERIKSA' && !isPengelola() && punya('periksa') && cakupPeriksa(u.kategori, u.unit); }
 /* antrean: yang paling lama menunggu di depan */
 export function antreanSaya(list){ return (list||[]).filter(perluTindakan).sort(function(a,b){ return String(a.tahap_sejak||a.diajukan_pada||'') < String(b.tahap_sejak||b.diajukan_pada||'') ? -1 : 1; }); }
 export function isSuperAdmin(){ return sess().role==='SUPERADMIN'; }

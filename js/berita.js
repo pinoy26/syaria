@@ -1,8 +1,8 @@
 /* js/berita.js — Berita & Pengumuman: tampilan bersama (halaman login, lonceng dasbor, halaman baca berita) */
-import { $, esc, tgl, toast, errMsg } from './utils.js?v=202612100909';
-import { SB } from './api.js?v=202612100909';
-import { BOOT, sess, antreanSaya, TAHAP_DISPO, namaTahap } from './state.js?v=202612100909';
-import { openModal, closeModal } from './ui-components.js?v=202612100909';
+import { $, esc, tgl, toast, errMsg } from './utils.js?v=202612110207';
+import { SB } from './api.js?v=202612110207';
+import { BOOT, sess, antreanSaya, TAHAP_DISPO, namaTahap } from './state.js?v=202612110207';
+import { openModal, closeModal } from './ui-components.js?v=202612110207';
 
 export var JENIS = { info: ['st-info', 'Info'], penting: ['st-crit', 'Penting'], tenggat: ['st-warn', 'Tenggat'] };
 export var IC_BERITA = '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>';
@@ -252,7 +252,7 @@ function notifUsulan(){
   var antre = antreanSaya(USULAN.list).map(function(u){
     var t = u.tahap || 'PERIKSA';
     return { id: u.id, teks: 'Usulan #' + u.id + ' dari ' + (u.lintas_unit ? 'lintas unit' : (u.unit || u.kategori || 'seluruh satker')) + (TAHAP_DISPO.indexOf(t) >= 0 ? ' menunggu disposisi Anda' : t === 'VERIF' ? ' terverifikasi, menunggu persetujuan' : ' menunggu pemeriksaan'), judul: u.judul, telaah: u.perlu_telaah, kunci: null }; });
-  if (s.role === 'SUPERADMIN') return antre;
+  if (s.role === 'SUPERADMIN' || s.role === 'UTAMA') return antre;
   var dilihat = ambilSet(K_USULAN);
   return antre.concat(USULAN.list.filter(function(u){ var t = teksPemilik(u); return u.dibuat_email === s.email && t && dilihat.indexOf(kunciNotif(u.id, u.status, u.tahap)) < 0; }).map(function(u){
     return { id: u.id, teks: 'Usulan #' + u.id + ' ' + teksPemilik(u), judul: u.judul, telaah: false, kunci: kunciNotif(u.id, u.status, u.tahap) }; }));
@@ -264,7 +264,7 @@ function teksPemilik(u){
   if (u.status !== 'diajukan') return u.gabungan_id && u.status === 'disetujui' ? 'tergabung dalam DIPA Usulan' : TEKS_ST[u.status] || '';
   if (u.tahap_sejak && u.diajukan_pada && Math.abs(Date.parse(u.tahap_sejak) - Date.parse(u.diajukan_pada)) < 60000) return '';
   var t = u.tahap || 'PERIKSA';
-  return TAHAP_DISPO.indexOf(t) >= 0 ? 'diteruskan ke ' + namaTahap(t) : t === 'VERIF' ? 'terverifikasi, menunggu persetujuan Super admin' : 'masuk tahap pemeriksaan';
+  return TAHAP_DISPO.indexOf(t) >= 0 ? 'diteruskan ke ' + namaTahap(t) : t === 'VERIF' ? 'terverifikasi, menunggu persetujuan Admin Utama' : 'masuk tahap pemeriksaan';
 }
 export function tandaiUsulanDilihat(id, status, tahap){
   var a = ambilSet(K_USULAN), k = kunciNotif(id, status, tahap);
@@ -275,7 +275,7 @@ export function hitungMenuUsulan(){
   var s = sess(); if (!s || !s.role) return {};
   var m = {};
   if (s.role !== 'UNIT') m['kelola-usulan'] = antreanSaya(USULAN.list).length;
-  if (s.role === 'SUPERADMIN') return m;
+  if (s.role === 'SUPERADMIN' || s.role === 'UTAMA') return m;
   m['anggaran-usulan'] = USULAN.list.filter(function(u){ return u.dibuat_email === s.email && u.status === 'dikembalikan'; }).length;
   return m;
 }

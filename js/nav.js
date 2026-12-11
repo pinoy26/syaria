@@ -1,22 +1,22 @@
 /* js/nav.js — navigasi: menu horizontal di header (desktop), bottom tab bar & sheet "Lainnya" (mobile), refresh halaman */
-import { $, esc, toast } from './utils.js?v=202612100909';
-import { S, BOOT, DB, EMPTY_F, sess, isAdmin, isSuperAdmin, punyaSalah, NAMA_PERAN, scopeLabel, persist, activeFilterCount, unitCaption } from './state.js?v=202612100909';
-import { bindTips, bindTreeSearch, hideTip, clearPageState, openLevel, openAll, openModal, closeModal } from './ui-components.js?v=202612100909';
-import { THEME_BTN } from './theme.js?v=202612100909';
-import { renderFilters } from './filters.js?v=202612100909';
-import { pdfCard, printCard, printAll } from './export.js?v=202612100909';
-import { renderRingkasan, loadTrend } from './pages/ringkasan.js?v=202612100909';
-import { renderUnit, renderUnitRincian, unitModalHtml, renderSumber, renderJenis, renderDipa } from './pages/analisis.js?v=202612100909';
-import { renderRiwayat, loadCompare } from './pages/riwayat.js?v=202612100909';
-import { renderPerhatian } from './pages/perhatian.js?v=202612100909';
-import { renderKelola, renderKelolaUser } from './pages/kelola.js?v=202612100909';
-import { renderLaporan } from './pages/laporan.js?v=202612100909';
-import { renderAnggaran, renderAnggaranUnit, renderAnggaranRKK, renderAnggaranRevisi, HAL_ANGGARAN } from './pages/anggaran.js?v=202612100909';
-import { renderUsulan, renderKelolaUsulan, renderMonitor } from './pages/usulan.js?v=202612100909';
-import { renderCocok } from './pages/cocok.js?v=202612100909';
-import { renderKelolaFitur } from './pages/fitur.js?v=202612100909';
-import { renderKelolaBerita } from './pages/berita.js?v=202612100909';
-import { IC_BERITA, isiPanelBerita, hitungMenuUsulan, bacaBaruDitutup } from './berita.js?v=202612100909';
+import { $, esc, toast } from './utils.js?v=202612110207';
+import { S, BOOT, DB, EMPTY_F, sess, isAdmin, isSuperAdmin, isPengelola, punyaSalah, NAMA_PERAN, scopeLabel, persist, activeFilterCount, unitCaption } from './state.js?v=202612110207';
+import { bindTips, bindTreeSearch, hideTip, clearPageState, openLevel, openAll, openModal, closeModal } from './ui-components.js?v=202612110207';
+import { THEME_BTN } from './theme.js?v=202612110207';
+import { renderFilters } from './filters.js?v=202612110207';
+import { pdfCard, printCard, printAll } from './export.js?v=202612110207';
+import { renderRingkasan, loadTrend } from './pages/ringkasan.js?v=202612110207';
+import { renderUnit, renderUnitRincian, unitModalHtml, renderSumber, renderJenis, renderDipa } from './pages/analisis.js?v=202612110207';
+import { renderRiwayat, loadCompare } from './pages/riwayat.js?v=202612110207';
+import { renderPerhatian } from './pages/perhatian.js?v=202612110207';
+import { renderKelola, renderKelolaUser } from './pages/kelola.js?v=202612110207';
+import { renderLaporan } from './pages/laporan.js?v=202612110207';
+import { renderAnggaran, renderAnggaranUnit, renderAnggaranRKK, renderAnggaranRevisi, HAL_ANGGARAN } from './pages/anggaran.js?v=202612110207';
+import { renderUsulan, renderKelolaUsulan, renderMonitor } from './pages/usulan.js?v=202612110207';
+import { renderCocok } from './pages/cocok.js?v=202612110207';
+import { renderKelolaFitur } from './pages/fitur.js?v=202612110207';
+import { renderKelolaBerita } from './pages/berita.js?v=202612110207';
+import { IC_BERITA, isiPanelBerita, hitungMenuUsulan, bacaBaruDitutup } from './berita.js?v=202612110207';
 
 /* ================= navigasi ================= */
 export var PAGES=[
@@ -70,10 +70,10 @@ var ROLE_NAME=NAMA_PERAN;
 function lencana(id,H){ var n=H[id]||0; return n?'<span class="nav-badge" aria-label="'+n+' perlu tindakan">'+(n>9?'9+':n)+'</span>':''; }
 document.addEventListener('notif-usulan',function(){ if($('app') && !$('app').hidden && BOOT && BOOT.session && BOOT.session.allowed) renderNav(); });
 /* hak tampil menu: hak akses (salah satu), superadmin, sembunyikan dari Super admin (notSuper) atau pengguna unit (notUnit) */
-function tampilBawaan(p){ return (!p.peran||p.peran.indexOf(sess().role)>=0) && (!p.admin||isAdmin()) && (!p.superadmin||isSuperAdmin()) && (!p.notSuper||!isSuperAdmin()) && (!p.notUnit||sess().role!=='UNIT'); }
+function tampilBawaan(p){ return (!p.peran||p.peran.indexOf(sess().role)>=0) && (!p.admin||isAdmin()) && (!p.superadmin||isSuperAdmin()) && (!p.notSuper||!isPengelola()) && (!p.notUnit||sess().role!=='UNIT'); }
 /* Super admin: aturan bawaan; peran lain: izin lihat dari Kelola Fitur & Akses (bila sudah diatur). Hak tindakan tetap berlaku. */
 /* modul yang tidak diizinkan (tidak dicentang, atau tersimpan sebagai terkunci) TIDAK MUNCUL sama sekali untuk peran itu */
-function tampil(p){ var r=sess().role; return (r==='SUPERADMIN'||MODUL_TETAP.indexOf(p.id)>=0 ? tampilBawaan(p) : (lihatPeran(p,r) && !kunciPeran(p,r))) && (!p.hak||punyaSalah(p.hak)) && (DB||p.noData); }
+function tampil(p){ var r=sess().role; return (r==='SUPERADMIN'||r==='UTAMA'||MODUL_TETAP.indexOf(p.id)>=0 ? tampilBawaan(p) : (lihatPeran(p,r) && !kunciPeran(p,r))) && (!p.hak||punyaSalah(p.hak)) && (DB||p.noData); }
 /* ================= Kelola Fitur & Akses: izin lihat per peran & kunci dengan catatan =================
    Tanpa baris pengaturan (modul_akses) berlaku aturan bawaan di bawah, sama dengan sebelum fitur ini ada. */
 export var PERAN_MODUL=[['PERENCANAAN','Admin perencanaan'],['KATIM','Ketua Tim'],['ADMIN','Admin keuangan'],['PIMPINAN','Pimpinan'],['UNIT','Fakultas/unit']];
@@ -91,7 +91,7 @@ function dikunciUntuk(p){ return PERAN_MODUL.filter(function(x){ return lihatPer
 var ANGGARAN_DIKEMBANGKAN=true;
 /* sudah dibuka untuk fakultas/unit: alur usulan revisi (susun di Belanja Redesain, kirim di Usulan Revisi, pantau di Monitoring) */
 var TERBUKA_UNIT=['anggaran-usulan','anggaran-rkk','anggaran-monitor'];
-function terkunci(p){ var r=sess().role; return r!=='SUPERADMIN' && kunciPeran(p, r); }
+function terkunci(p){ var r=sess().role; return r!=='SUPERADMIN' && r!=='UTAMA' && kunciPeran(p, r); }
 var CATATAN_KUNCI='Fitur ini sedang dalam pengembangan.';
 function halPengembangan(p){
   var a=aturanModul(p.id), cat=(a && a.catatan) || (a ? CATATAN_KUNCI : 'Menu ini sedang disiapkan oleh Admin perencanaan dan belum dapat diakses oleh fakultas/unit. Fitur ini akan dibuka setelah selesai diuji. Sementara itu, menu Dasbor dan Monev Realisasi tetap dapat digunakan seperti biasa.');
@@ -102,7 +102,7 @@ function halPengembangan(p){
 /* tutup buku TA: penanda di atas setiap halaman */
 function bannerTA(){
   var ta=BOOT.ta, b=BOOT.taBukaIni;
-  if (BOOT.taTutup) return '<div class="status-box ta-banner noprint"><div>🔒 <b>TA '+ta+' sudah ditutup</b> (tutup buku 31 Desember '+ta+') — hanya dapat dilihat. Usulan revisi, Belanja Redesain dan disposisi tidak dapat dibuat atau diubah lagi.'+(sess().role==='SUPERADMIN'?' Unggah data TA ini tetap dapat dilakukan Super admin; buka sementara lewat Admin → Kelola Fitur &amp; Akses.':'')+'</div></div>';
+  if (BOOT.taTutup) return '<div class="status-box ta-banner noprint"><div>🔒 <b>TA '+ta+' sudah ditutup</b> (tutup buku 31 Desember '+ta+') — hanya dapat dilihat. Usulan revisi, Belanja Redesain dan disposisi tidak dapat dibuat atau diubah lagi.'+(isPengelola()?' Unggah data TA ini tetap dapat dilakukan Admin Utama; buka sementara oleh Super admin.':'')+'</div></div>';
   if (b) return '<div class="status-box us-telaah ta-banner noprint"><div>🔓 <b>TA '+ta+' dibuka sementara</b> sampai '+esc(new Date(b.sampai).toLocaleString('id-ID',{ dateStyle:'medium', timeStyle:'short', timeZone:'Asia/Jayapura' }))+' WIT. Alasan: '+esc(b.alasan)+'</div></div>';
   return '';
 }

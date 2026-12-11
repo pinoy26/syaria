@@ -2,23 +2,23 @@
    Daftar usulan, editor (pemeriksaan langsung di browser), detail + tindakan per peran,
    Matriks Usulan Revisi (PDF/Excel) dan pencocokan dengan RKK baru setelah diinput ke SAKTI.
    Aturan yang sama diperiksa ulang di database saat disimpan/diajukan/disetujui. */
-import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612100909';
-import { S, DB, ALL, BOOT, FAK_ORDER, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan, TAHAP_DISPO, namaTahap, labelStatus, antreanSaya, bolehVerifikasi, taTutup } from '../state.js?v=202612100909';
-import { htmlProgres, htmlAntrean, periodeAktif } from './pantau.js?v=202612100909';
-import { card, openModal, closeModal } from '../ui-components.js?v=202612100909';
-import { SB } from '../api.js?v=202612100909';
-import { refresh, keepScroll, daftarSub } from '../nav.js?v=202612100909';
-import { kunciItem } from './anggaran.js?v=202612100909';
-import { muatPdfLib } from './laporan.js?v=202612100909';
-import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202612100909';
+import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612110207';
+import { S, DB, ALL, BOOT, FAK_ORDER, sess, isSuperAdmin, punya, punyaSalah, bolehUnitUsulan, TAHAP_DISPO, namaTahap, labelStatus, antreanSaya, bolehVerifikasi, taTutup, isPengelola } from '../state.js?v=202612110207';
+import { htmlProgres, htmlAntrean, periodeAktif } from './pantau.js?v=202612110207';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612110207';
+import { SB } from '../api.js?v=202612110207';
+import { refresh, keepScroll, daftarSub } from '../nav.js?v=202612110207';
+import { kunciItem } from './anggaran.js?v=202612110207';
+import { muatPdfLib } from './laporan.js?v=202612110207';
+import { muatNotifUsulan, tandaiUsulanDilihat } from '../berita.js?v=202612110207';
 
 /* dipakai di dua menu: Monev Anggaran → Usulan Revisi (pengusul) dan Admin → Kelola Usulan Revisi (Admin perencanaan) */
 export var HAL_USULAN = ['anggaran-usulan', 'kelola-usulan'];
 function modeKelola(){ return S.page === 'kelola-usulan'; }
-/* menu Pemeriksaan Revisi: semua peran selain fakultas/unit (pimpinan, Ketua Tim, operator, Super admin) */
+/* menu Pemeriksaan Revisi: semua peran selain fakultas/unit (pimpinan, Ketua Tim, operator, Admin Utama) */
 function bisaKelola(){ return sess().role !== 'UNIT'; }
-/* bebas periode revisi: Super admin & pemegang hak usulan (sama dengan fn_jaga_periode_usulan) */
-function bebasPeriode(){ return isSuperAdmin() || (sess().role !== 'UNIT' && punya('usulan')); }
+/* bebas periode revisi: Admin Utama & pemegang hak usulan (sama dengan fn_jaga_periode_usulan) */
+function bebasPeriode(){ return isPengelola() || (sess().role !== 'UNIT' && punya('usulan')); }
 var FL = { status: 'diajukan', unit: '', telaah: false };
 /* dari lonceng / Monitoring: buka langsung detail usulan di menu yang sesuai peran */
 document.addEventListener('buka-usulan', function(e){
@@ -141,7 +141,7 @@ function renderPengajuan(){
   if (!modeKelola() && U.view === 'daftar' && !U.semua && !U.err){
     if (!U.list){ muatDaftar(); return '<div class="loading">Memuat pengajuan revisi…</div>'; }
     var aktif = U.list.filter(function(u){ return u.histori && AKTIF.indexOf(u.status) >= 0; });
-    /* lebih dari satu (Super admin / cakupan beberapa unit): buka usulan unit yang dipilih di Status Histori */
+    /* lebih dari satu (Admin Utama / cakupan beberapa unit): buka usulan unit yang dipilih di Status Histori */
     if (aktif.length > 1 && HS.unit) aktif = aktif.filter(function(u){ return kunciUnit(u.kategori, u.unit) === HS.unit; });
     if (aktif.length === 1){ U.view = 'detail'; U.id = aktif[0].id; U.detail = null; }
   }
@@ -171,19 +171,19 @@ function dataProgres(){
     if (!m[k]){ m[k] = 1; units.push({ k: k, kat: u.kategori || '', unit: u.unit || '', nama: namaUnit(u) }); } });
   units.sort(urutUnit);
   var gab = U.list.filter(function(u){ return u.gabungan && u.versi_id === v.id; }).sort(function(a, b){ return b.id - a.id; })[0] || null;
-  return { v: v, units: units, usulan: us, per: periodeAktif(KT.alur ? KT.alur.triwulan : false, PR.list), antre: antreanSaya(U.list).length, gab: gab, sa: isSuperAdmin() };
+  return { v: v, units: units, usulan: us, per: periodeAktif(KT.alur ? KT.alur.triwulan : false, PR.list), antre: antreanSaya(U.list).length, gab: gab, sa: isPengelola() };
 }
 function ketAntrean(){
   var s = sess();
   if (s.jabatan) return 'Usulan yang menunggu disposisi Anda sebagai ' + namaTahap(s.jabatan) + '. Buka usulan, baca surat dan drafnya, lalu centang Setuju/teruskan atau Kembalikan dengan catatan.';
-  if (isSuperAdmin()) return 'Usulan yang sudah melewati disposisi pimpinan & Ketua Tim: periksa rincian, lalu Setujui atau Un-approve. Usulan yang sudah diverifikasi operator ditandai Terverifikasi.';
+  if (isPengelola()) return 'Usulan yang sudah melewati disposisi pimpinan & Ketua Tim: periksa rincian, lalu Setujui atau Un-approve. Usulan yang sudah diverifikasi operator ditandai Terverifikasi.';
   if (punya('periksa')) return 'Usulan fakultas dalam cakupan Anda yang menunggu verifikasi (izin pemeriksaan dari Super admin).';
   return '';
 }
 function renderPantau(){
   if (KT.err) return '<div class="glass card"><h2>Pemeriksaan revisi</h2><p class="note">' + esc(KT.err) + '</p></div>';
   if (!KT.data || !U.list){ muatPantau(); return '<div class="loading">Memuat progres revisi…</div>'; }
-  var antre = antreanSaya(U.list), atur = isSuperAdmin() || punya('periode');
+  var antre = antreanSaya(U.list), atur = isPengelola() || punya('periode');
   if (KT.tab === 'atur' && !atur) KT.tab = 'progres';
   var tabs = [['progres', 'Progres fakultas'], ['antrean', 'Antrean saya' + (antre.length ? ' (' + antre.length + ')' : '')], ['semua', 'Semua usulan']];
   if (atur) tabs.push(['atur', 'Pengaturan']);
@@ -198,17 +198,17 @@ function renderPantau(){
   }
   var d = dataProgres();
   if (!d) return bar + '<div class="page-sec grid">' + card('pt-progres', 'Progres revisi fakultas', '', '<div class="empty">Belum ada RKK.</div>', '') + '</div>' + ikat();
-  return bar + '<div class="page-sec grid">' + card('pt-progres', 'Progres revisi fakultas', 'Usulan revisi dari ' + esc(labelVersi(d.v)) + ' — setiap fakultas dipantau sampai disetujui Super admin. Alur: Draf → Disposisi pimpinan → Ketua Tim → Pemeriksaan → Disetujui → SAKTI.',
+  return bar + '<div class="page-sec grid">' + card('pt-progres', 'Progres revisi fakultas', 'Usulan revisi dari ' + esc(labelVersi(d.v)) + ' — setiap fakultas dipantau sampai disetujui Admin Utama. Alur: Draf → Disposisi pimpinan → Ketua Tim → Pemeriksaan → Disetujui → SAKTI.',
     htmlProgres(d, KT.saring), '<button class="btn" type="button" data-pt-muat>Muat ulang</button>') + '</div>' + ikat();
 }
-/* ---------- pengaturan: jenjang disposisi & aturan revisi (Super admin) ---------- */
+/* ---------- pengaturan: jenjang disposisi & aturan revisi (Admin Utama) ---------- */
 function kartuAlur(){
   var a = KT.alur; if (!a) return '';
   var atur = String(a.atur || '').split(','), pj = a.pejabat || {};
   var isi = '<p class="note">Centang jenjang yang ikut disposisi (urutan tetap: Rektor → Wakil Rektor II → Kepala Biro → Ketua Tim). Jenjang tanpa pejabat aktif otomatis dilewati. Jabatan pejabat diatur di Kelola Pengguna.</p><div class="pt-alur">' +
     TAHAP_DISPO.map(function(j){ var n = pj[j] || 0;
       return '<label class="chk"><input type="checkbox" data-pt-alur="' + j + '"' + (atur.indexOf(j) >= 0 ? ' checked' : '') + '><span><b>' + esc(namaTahap(j)) + '</b> <span class="note">' + (n ? n + ' pejabat aktif' : 'belum ada pejabat — dilewati') + '</span></span></label>'; }).join('') + '</div>' +
-    '<p class="note">Berlaku sekarang: <b>' + esc((a.aktif || []).map(namaTahap).concat(['Pemeriksaan Super admin']).join(' → ')) + '</b></p>' +
+    '<p class="note">Berlaku sekarang: <b>' + esc((a.aktif || []).map(namaTahap).concat(['Persetujuan Admin Utama']).join(' → ')) + '</b></p>' +
     '<div class="tools" style="margin-top:10px"><button class="btn primary" type="button" data-pt-simpan-alur>Simpan pengaturan alur</button></div>';
   return card('pt-alur', 'Alur disposisi', '', isi, '');
 }
@@ -243,7 +243,7 @@ function renderDaftar(){
   var adaAktif = !modeKelola() && U.list.some(function(u){ return u.histori && AKTIF.indexOf(u.status) >= 0; });
   var pesanUnit = modeKelola() || adaAktif ? '' : '<div class="status-box us-telaah">Belum ada usulan revisi yang sedang disusun. Bentuk usulan lewat tab <b>Status Histori</b>, ubah rinciannya di <b>Belanja Redesain</b>, lalu kirim dari tab ini.</div>';
   return '<div class="page-sec grid">' + card('us-daftar', modeKelola() ? 'Semua usulan revisi' : 'Riwayat usulan revisi',
-    (modeKelola() ? 'Seluruh usulan revisi dari fakultas/unit beserta statusnya.' : 'Usulan perubahan anggaran unit Anda: disposisi pimpinan, diperiksa, lalu disetujui Super admin sebelum diinput ke SAKTI.'),
+    (modeKelola() ? 'Seluruh usulan revisi dari fakultas/unit beserta statusnya.' : 'Usulan perubahan anggaran unit Anda: disposisi pimpinan, diperiksa, lalu disetujui Admin Utama sebelum diinput ke SAKTI.'),
     pesanUnit + saring + isi, modeKelola() && bolehBuat() ? '<button class="btn primary" type="button" data-us-baru>Buat usulan</button>' : '') + '</div>' + ikat();
 }
 
@@ -326,7 +326,7 @@ function renderDetail(){
     esc(String(l.waktu).slice(0, 16).replace('T', ' ')) + ' · ' + esc(l.email) + (l.catatan ? '<br><span class="note">' + esc(l.catatan) + '</span>' : '') + '</li>'; }).join('') + '</ol>';
   /* tindakan sesuai peran & status */
   var aksi = '';
-  if ((pemilik || isSuperAdmin()) && (u.status === 'draf' || u.status === 'dikembalikan'))
+  if ((pemilik || isPengelola()) && (u.status === 'draf' || u.status === 'dikembalikan'))
     aksi += '<div class="tools">' + (u.histori ? '<button class="btn" type="button" data-us-redesain="' + u.id + '">Edit di Belanja Redesain</button>' : '<button class="btn" type="button" data-us-edit>Ubah usulan</button>') + '<button class="btn primary" type="button" data-us-ajukan>Ajukan</button><button class="btn" type="button" data-us-hapus>Hapus</button></div>';
   if (punyaSalah(['periksa', 'setujui']) && u.status === 'diajukan')
     aksi += kotakProses();
@@ -483,7 +483,7 @@ function bind(){
   });
   on('[data-gb-lepas]', function(el){
     var unit = el.getAttribute('data-gb-lepas'), g = U.detail.u;
-    tanya({ judul: 'Lepas ambil alih ' + unit + '?', pesan: 'Semua perubahan Super admin pada anggaran ' + unit + ' di DIPA Usulan dibuang; anggarannya kembali ke DIPA asli dan ' + unit + ' dapat mengajukan usulan lagi.', ya: 'Lepas ambil alih', bahaya: true }).then(function(ya){
+    tanya({ judul: 'Lepas ambil alih ' + unit + '?', pesan: 'Semua perubahan Admin Utama pada anggaran ' + unit + ' di DIPA Usulan dibuang; anggarannya kembali ke DIPA asli dan ' + unit + ' dapat mengajukan usulan lagi.', ya: 'Lepas ambil alih', bahaya: true }).then(function(ya){
       if (!ya) return; el.disabled = true;
       SB.lepasAlihFakultas(g.id, unit).then(function(){ U.alihId = null; toast('Ambil alih ' + unit + ' dilepas.', 'ok', 'Ambil alih'); U.detail = null; refresh(); }).catch(function(e){ el.disabled = false; toast(errMsg(e), 'err', 'Gagal melepas'); });
     });
@@ -523,10 +523,10 @@ function bind(){
     if (aksi === 'kembalikan' && cat.trim().length < 3){ toast('Tuliskan catatan perbaikan untuk pengusul sebelum mengembalikan usulan.', 'err', 'Catatan wajib diisi'); if ($('usCatatan')) $('usCatatan').focus(); return; }
     var batal = el.hasAttribute('data-batal-setuju');
     var judul = batal ? 'Batalkan persetujuan usulan #' + U.id + '?' : { setujui: 'Setujui usulan #' + U.id + '?', verifikasi: 'Tandai usulan #' + U.id + ' terverifikasi?', kembalikan: 'Un-approve usulan #' + U.id + '?' }[aksi];
-    var pesan = batal ? 'Usulan kembali berstatus Dikembalikan. Lembar kerja dapat diedit lagi, lalu dikirim dan divalidasi ulang.' : aksi === 'setujui' ? 'Usulan disetujui (satu pintu Super admin) dan masuk antrean input SAKTI.' : aksi === 'verifikasi' ? 'Usulan diteruskan ke Super admin untuk disetujui.' : 'Usulan kembali ke fakultas untuk diperbaiki dengan catatan Anda.';
+    var pesan = batal ? 'Usulan kembali berstatus Dikembalikan. Lembar kerja dapat diedit lagi, lalu dikirim dan divalidasi ulang.' : aksi === 'setujui' ? 'Usulan disetujui (satu pintu Admin Utama) dan masuk antrean input SAKTI.' : aksi === 'verifikasi' ? 'Usulan diteruskan ke Admin Utama untuk disetujui.' : 'Usulan kembali ke fakultas untuk diperbaiki dengan catatan Anda.';
     tanya({ judul: judul, pesan: pesan, ya: batal ? 'Batalkan persetujuan' : { setujui: 'Setujui', verifikasi: 'Terverifikasi', kembalikan: 'Un-approve' }[aksi] }).then(function(ya){
       if (!ya) return; el.disabled = true;
-      SB.prosesUsulan(U.id, aksi, cat).then(function(r){ muatUlang(r.tahap === 'VERIF' ? 'Usulan terverifikasi, diteruskan ke Super admin.' : 'Status usulan: ' + ((ST[r.status] || [0, r.status])[1]) + '.', 'Usulan diproses'); }).catch(function(e){ el.disabled = false; toast(errMsg(e), 'err', 'Gagal memproses'); });
+      SB.prosesUsulan(U.id, aksi, cat).then(function(r){ muatUlang(r.tahap === 'VERIF' ? 'Usulan terverifikasi, diteruskan ke Admin Utama.' : 'Status usulan: ' + ((ST[r.status] || [0, r.status])[1]) + '.', 'Usulan diproses'); }).catch(function(e){ el.disabled = false; toast(errMsg(e), 'err', 'Gagal memproses'); });
     });
   });
   on('[data-us-tolak-djpb]', function(el){
@@ -552,11 +552,11 @@ var FIELD = [
   ['pengusul_jabatan', 'Jabatan pengusul', 'mis. Operator perencanaan FTIK', 150],
   ['pengusul_hp', 'Nomor HP pengusul', 'mis. 0812 3456 7890', 30]
 ];
-/* surat usulan wajib hanya untuk revisi dari fakultas/unit (bukan usulan Super admin / Admin perencanaan) */
+/* surat usulan wajib hanya untuk revisi dari fakultas/unit (bukan usulan Admin Utama / Admin perencanaan) */
 /* nama unit usulan: usulan histori tanpa unit = seluruh satker; usulan lama lintas unit */
 function namaUnit(u){ return u.gabungan ? 'Seluruh satker (DIPA Usulan)' : u.unit || u.kategori || (u.histori ? 'Seluruh satker' : u.lintas_unit ? 'Lintas unit' : '—'); }
 function wajibSurat(u){ return ['SUPERADMIN', 'PERENCANAAN', 'KATIM', 'ADMIN'].indexOf(u.pembuat_peran || '') < 0; }
-function bisaUbahPj(u){ return !taTutup() && (u.dibuat_email === sess().email || isSuperAdmin()) && (u.status === 'draf' || u.status === 'dikembalikan'); }
+function bisaUbahPj(u){ return !taTutup() && (u.dibuat_email === sess().email || isPengelola()) && (u.status === 'draf' || u.status === 'dikembalikan'); }
 function formPj(u){
   if (!U.form[u.id]){ var f = { kotor: false, alasan: u.alasan || '' }; FIELD.forEach(function(x){ f[x[0]] = u[x[0]] || ''; }); U.form[u.id] = f; }
   return U.form[u.id];
@@ -581,11 +581,11 @@ function kotakTolakDjpb(){
     '<label class="f" for="usTolak">Alasan penolakan (wajib)<textarea id="usTolak" rows="3" maxlength="2000" placeholder="mis. Ditolak Kanwil DJPb: struktur sub komponen 052 perlu disesuaikan."></textarea></label>' +
     '<div class="tools" style="margin-top:8px"><button class="btn danger" type="button" data-us-tolak-djpb>Buka kembali untuk diperbaiki</button></div></details>';
 }
-/* pemeriksaan: operator (izin Super admin) memverifikasi; persetujuan satu pintu oleh Super admin */
+/* pemeriksaan: operator (izin Super admin) memverifikasi; persetujuan satu pintu oleh Admin Utama */
 function kotakProses(u){
-  var sa = isSuperAdmin(), op = bolehVerifikasi(u), t = u.tahap || 'PERIKSA';
+  var sa = isPengelola(), op = bolehVerifikasi(u), t = u.tahap || 'PERIKSA';
   if (!u || u.status !== 'diajukan' || TAHAP_DISPO.indexOf(t) >= 0 || (!sa && !op)) return '';
-  return (t === 'VERIF' ? '<div class="status-box s-ok"><div>Sudah <b>diverifikasi</b>' + (u.diverifikasi_oleh ? ' oleh ' + esc(u.diverifikasi_oleh) : '') + '. Menunggu persetujuan Super admin.</div></div>' : '') +
+  return (t === 'VERIF' ? '<div class="status-box s-ok"><div>Sudah <b>diverifikasi</b>' + (u.diverifikasi_oleh ? ' oleh ' + esc(u.diverifikasi_oleh) : '') + '. Menunggu persetujuan Admin Utama.</div></div>' : '') +
     '<label class="f" for="usCatatan">Catatan (wajib bila Un-approve)<textarea id="usCatatan" rows="3" maxlength="2000" placeholder="mis. Volume akun 521211 pada sub 062.DA belum sesuai TOR."></textarea></label>' +
     '<div class="tools" style="margin-top:8px">' + (op ? '<button class="btn primary" type="button" data-us-proses="verifikasi">Terverifikasi</button>' : '') +
     (sa ? '<button class="btn primary" type="button" data-us-proses="setujui">Setujui</button>' : '') +
@@ -595,12 +595,12 @@ function kotakProses(u){
 function tahapBerikut(t){
   if (!KT.alur){ SB.alurDisposisi().then(function(a){ KT.alur = a; if (HAL_USULAN.indexOf(S.page) >= 0) keepScroll(); }).catch(function(){}); return ''; }
   var a = KT.alur.aktif || [], i = a.indexOf(t);
-  return i >= 0 && i < a.length - 1 ? namaTahap(a[i + 1]) : 'Pemeriksaan Super admin';
+  return i >= 0 && i < a.length - 1 ? namaTahap(a[i + 1]) : 'Pemeriksaan Admin Utama';
 }
 /* disposisi pimpinan: centang setuju & teruskan + catatan, atau kembalikan; Ketua Tim memutuskan izin pergeseran dibatasi */
 function kotakDispo(u){
   var t = u.tahap; if (u.status !== 'diajukan' || TAHAP_DISPO.indexOf(t) < 0) return '';
-  var pemegang = sess().jabatan === t, sa = isSuperAdmin(); if (!pemegang && !sa) return '';
+  var pemegang = sess().jabatan === t, sa = isPengelola(); if (!pemegang && !sa) return '';
   var b = (u.hasil_periksa && u.hasil_periksa.dibatasi) || [], ke = tahapBerikut(t);
   var isi = (t === 'KATIM' && b.length ? '<div class="status-box us-telaah"><div><b>Pergeseran dibatasi (' + b.length + ')</b><ul class="us-list">' + b.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
       '<label class="chk"><input type="checkbox" id="usIzin"><span><b>Izinkan</b> pergeseran yang dibatasi</span></label><p class="note" style="margin:4px 0 0">Tuliskan dasar izin pada catatan (mis. arahan Warek II / ketentuan Kanwil). Bila tidak diizinkan, kembalikan ke fakultas.</p></div></div>' : '') +
@@ -627,10 +627,10 @@ function ikutKunci(x, g){
   return '<span class="note">' + esc(ST[u.status] ? ST[u.status][1] : u.status) + ' · tetap DIPA asli</span>';
 }
 function renderGabungan(d){
-  var u = d.u, sa = isSuperAdmin(), buka = u.status === 'draf' || u.status === 'dikembalikan';
+  var u = d.u, sa = isPengelola(), buka = u.status === 'draf' || u.status === 'dikembalikan';
   if (!U.list) muatDaftar();
   if (!KT.data && modeKelola() && !KT.memuat) muatPantau();
-  /* fakultas yang anggarannya diambil alih Super admin */
+  /* fakultas yang anggarannya diambil alih Admin Utama */
   if (U.alihId !== u.id){ U.alihId = u.id; U.alih = null; SB.alihGabungan(u.id).then(function(l){ U.alih = l; if (HAL_USULAN.indexOf(S.page) >= 0) keepScroll(); }).catch(function(){ U.alih = []; }); }
   var alih = {}; (U.alih || []).forEach(function(a){ alih[a.unit] = a; });
   var AKTIF_F = ['draf', 'diajukan', 'dikembalikan', 'disetujui'];
@@ -643,12 +643,12 @@ function renderGabungan(d){
     (u.no_revisi ? '<div><span class="note">No. Revisi SAKTI</span><b>' + esc(u.no_revisi) + '</b></div>' : '') + '</div>';
   var tabel = '<div class="tbl"><table><thead><tr><th>Fakultas</th><th>Usulan</th><th>Status</th><th class="n">Pagu usulan</th><th>Penggabungan</th><th></th></tr></thead><tbody>' +
     ang.map(function(x){ var f = x.u; return '<tr><td><b>' + esc(x.unit) + '</b></td><td>' + (f ? esc(f.judul) + ' <span class="note">#' + f.id + '</span>' : '—') + '</td><td>' + (f ? pillU(f) : '—') + '</td>' +
-      '<td class="n">' + (f ? rp(f.pagu_usulan) : '—') + '</td><td>' + (alih[x.unit] ? '<span class="pill st-warn ag-bl"><i></i>✏ Diambil alih Super admin</span><br><span class="note">' + esc(alih[x.unit].alasan) + '</span>' : ikutKunci(x, u)) + '</td>' +
+      '<td class="n">' + (f ? rp(f.pagu_usulan) : '—') + '</td><td>' + (alih[x.unit] ? '<span class="pill st-warn ag-bl"><i></i>✏ Diambil alih Admin Utama</span><br><span class="note">' + esc(alih[x.unit].alasan) + '</span>' : ikutKunci(x, u)) + '</td>' +
       '<td class="row-actions">' + (f ? '<button class="btn" type="button" data-us-buka="' + f.id + '">Buka</button>' : '') +
         (sa && buka && U.alih ? (alih[x.unit] ? '<button class="btn" type="button" data-gb-lepas="' + esc(x.unit) + '">Lepas ambil alih</button>'
           : f && AKTIF_F.indexOf(f.status) >= 0 ? '' : '<button class="btn" type="button" data-gb-alih="' + esc(x.unit) + '">Ambil alih</button>') : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
-    (sa && buka ? '<p class="note" style="margin-top:8px"><b>Ambil alih</b>: Super admin merevisi langsung anggaran fakultas di DIPA Usulan (alasan wajib; fakultas diberi tahu dan tidak dapat mengajukan usulan selama diambil alih). Hanya untuk fakultas yang tidak sedang memiliki usulan; <b>Lepas</b> mengembalikan anggarannya ke DIPA asli.</p>' : '');
-  var kartu1 = card('gb-info', esc(u.judul), 'Buku besar revisi seluruh satker periode ini. 🔒 Anggaran fakultas terkunci untuk Super admin (kecuali yang <b>diambil alih</b>): perubahan fakultas masuk dari usulan fakultas yang disetujui saat <b>Selesai &amp; Kunci</b>. Unit non-fakultas direvisi langsung di Belanja Redesain.',
+    (sa && buka ? '<p class="note" style="margin-top:8px"><b>Ambil alih</b>: Admin Utama merevisi langsung anggaran fakultas di DIPA Usulan (alasan wajib; fakultas diberi tahu dan tidak dapat mengajukan usulan selama diambil alih). Hanya untuk fakultas yang tidak sedang memiliki usulan; <b>Lepas</b> mengembalikan anggarannya ke DIPA asli.</p>' : '');
+  var kartu1 = card('gb-info', esc(u.judul), 'Buku besar revisi seluruh satker periode ini. 🔒 Anggaran fakultas terkunci untuk Admin Utama (kecuali yang <b>diambil alih</b>): perubahan fakultas masuk dari usulan fakultas yang disetujui saat <b>Selesai &amp; Kunci</b>. Unit non-fakultas direvisi langsung di Belanja Redesain.',
     info + (u.hasil_periksa && !buka ? kotakPeriksa(u.hasil_periksa, u) : '') +
     '<div class="tools"><button class="btn' + (sa && buka ? ' primary' : '') + '" type="button" data-us-' + (sa && buka ? 'redesain' : 'lihat') + '="' + u.id + '">' + (sa && buka ? 'Revisi di Belanja Redesain' : 'Lihat di Belanja Redesain') + '</button>' +
     '<button class="btn" type="button" data-us-matriks="pdf">Matriks (PDF)</button><button class="btn" type="button" data-us-matriks="xlsx">Matriks (Excel)</button><button class="btn" type="button" data-pj-konsep>Konsep RKK menjadi (Excel)</button></div>',
@@ -675,7 +675,7 @@ function lembarDispo(d){
   if (!d.dispo || !d.dispo.length) return '';
   return card('us-dispo', 'Lembar disposisi', 'Catatan setiap jenjang pimpinan, terbaru di bawah.', '<div class="tbl"><table><thead><tr><th>Jenjang</th><th>Disposisi</th><th>Catatan</th><th>Oleh</th><th>Waktu</th></tr></thead><tbody>' +
     d.dispo.map(function(x){ return '<tr><td><b>' + esc(namaTahap(x.tahap)) + '</b></td><td>' + (x.aksi === 'teruskan' ? '☑ Setuju → ' + esc(x.ke) : '<span class="neg">Dikembalikan ke fakultas</span>') + (x.izin ? '<br><span class="pill st-good ag-bl"><i></i>Izin pergeseran dibatasi</span>' : '') + '</td>' +
-      '<td>' + esc(x.catatan || '—') + '</td><td>' + esc(x.email) + (x.atas_nama ? '<br><span class="note">atas nama (Super admin)</span>' : '') + '</td><td>' + esc(String(x.waktu).slice(0, 16).replace('T', ' ')) + '</td></tr>'; }).join('') + '</tbody></table></div>', '');
+      '<td>' + esc(x.catatan || '—') + '</td><td>' + esc(x.email) + (x.atas_nama ? '<br><span class="note">atas nama (Admin Utama)</span>' : '') + '</td><td>' + esc(String(x.waktu).slice(0, 16).replace('T', ' ')) + '</td></tr>'; }).join('') + '</tbody></table></div>', '');
 }
 /* navigasi antrean di detail: ‹ Sebelumnya · 2 dari 5 · Berikutnya › */
 function navAntrean(id){
@@ -729,12 +729,12 @@ function renderPengajuanForm(){
       return '<label class="f' + (x[0] === 'perihal' ? ' pj-lebar' : '') + '" for="pj_' + x[0] + '">' + x[1] + '<input type="text" id="pj_' + x[0] + '" data-pj="' + x[0] + '" maxlength="' + x[3] + '"' + (/nip|hp/.test(x[0]) ? ' inputmode="numeric"' : '') + ' value="' + esc(f[x[0]]) + '" placeholder="' + esc(x[2]) + '"' + dis + '></label>'; }).join('') +
     '<label class="f pj-lebar" for="pj_alasan">Keterangan / alasan revisi<textarea id="pj_alasan" data-pj="alasan" rows="4" maxlength="5000" placeholder="Jelaskan latar belakang dan tujuan pergeseran anggaran."' + dis + '>' + esc(f.alasan) + '</textarea></label></div>';
   var kartu2 = card('pj-surat', 'Data surat usulan' + (wajib ? '' : ' (tidak wajib)'), wajib ? 'Isian ini tercantum pada surat usulan dan matriks. Pimpinan unit diisi manual.' :
-    'Usulan ini dibentuk Super admin / Admin perencanaan: isian surat boleh dikosongkan. Keterangan / alasan revisi tetap wajib.', isian, '');
+    'Usulan ini dibentuk Admin Utama / Admin perencanaan: isian surat boleh dikosongkan. Keterangan / alasan revisi tetap wajib.', isian, '');
   var templat = U.templat ? '<div class="pj-lamp"><div class="pj-lamp-t"><b>Templat surat usulan</b><span class="note">Disediakan Admin perencanaan. Unduh, isi, tanda tangani, lalu unggah sebagai PDF.</span></div><div class="pj-lamp-isi"><button class="btn" type="button" data-pj-lihat="' + esc(U.templat.path) + '" data-nama="' + esc(U.templat.nama) + '">Unduh ' + esc(U.templat.nama) + '</button></div></div>' :
     U.templat === false ? '<div class="pj-lamp"><div class="pj-lamp-t"><b>Templat surat usulan</b><span class="note">Belum disediakan Admin perencanaan.</span></div></div>' : '';
   /* TOR/KAK wajib bila usulan memuat kegiatan baru (sub komponen baru), sama dengan pemeriksaan kirim_usulan */
   var kegBaru = (jenis || []).indexOf('Penambahan sub komponen baru') >= 0, wajibTor = wajib && kegBaru;
-  var kartu3 = card('pj-lamp', 'Lampiran', (wajib ? 'Surat usulan wajib (PDF, maks. 10 MB).' : 'Surat usulan tidak wajib untuk usulan Super admin / Admin perencanaan.') + ' TOR/KAK wajib untuk kegiatan baru (sub komponen baru). Dokumen pendukung bila ada (PDF/ZIP, maks. 20 MB).',
+  var kartu3 = card('pj-lamp', 'Lampiran', (wajib ? 'Surat usulan wajib (PDF, maks. 10 MB).' : 'Surat usulan tidak wajib untuk usulan Admin Utama / Admin perencanaan.') + ' TOR/KAK wajib untuk kegiatan baru (sub komponen baru). Dokumen pendukung bila ada (PDF/ZIP, maks. 20 MB).',
     templat + lampiranHtml(u, 'surat', 'Surat usulan', wajib ? 'PDF · maks. 10 MB · ditandatangani Dekan / pimpinan unit' : 'Tidak wajib · PDF · maks. 10 MB', '.pdf,application/pdf', bisa, wajib) +
     lampiranHtml(u, 'tor', 'TOR / KAK', (wajibTor ? 'Wajib — usulan memuat kegiatan baru (sub komponen baru)' : 'Wajib bila ada kegiatan baru (sub komponen baru)') + ' · PDF · maks. 10 MB', '.pdf,application/pdf', bisa, wajibTor) +
     lampiranHtml(u, 'pendukung', 'Dokumen pendukung', 'PDF atau ZIP · maks. 20 MB · mis. RAB, rincian harga, data dukung', '.pdf,.zip,application/pdf,application/zip', bisa, false), '');
@@ -874,10 +874,10 @@ function infoPeriode(tahun, kat, unit){
 }
 function kotakPeriode(per, nama){
   if (taTutup()) return '<div class="status-box us-telaah">🔒 TA ' + BOOT.ta + ' sudah ditutup (tutup buku 31 Desember ' + BOOT.ta + '). Usulan revisi tidak dapat dibuat, diubah, atau dikirim lagi — hanya dapat dilihat.</div>';
-  if (bebasPeriode()) return '<p class="note pr-sa">' + (isSuperAdmin() ? 'Super admin' : 'Admin perencanaan') + ' dapat membentuk, mengedit, dan mengirim usulan kapan saja, di luar periode revisi.</p>';
+  if (bebasPeriode()) return '<p class="note pr-sa">' + (isPengelola() ? 'Admin Utama' : 'Admin perencanaan') + ' dapat membentuk, mengedit, dan mengirim usulan kapan saja, di luar periode revisi.</p>';
   if (!per) return '';
   if (per.buka) return '<div class="status-box s-ok">Periode revisi dibuka: <b>' + esc(per.p.nama) + '</b>, sampai ' + esc(waktu(per.p.selesai)) + '.' + (per.p.catatan ? ' ' + esc(per.p.catatan) : '') + '</div>';
-  return '<div class="status-box us-telaah"><div>Periode revisi untuk <b>' + esc(nama || 'unit Anda') + '</b> sedang ditutup. Revisi dibuka setiap awal triwulan tanggal 1–7' + (per.nextTw ? ' (berikutnya: <b>' + esc(per.nextTw) + '</b>)' : '') + ', atau melalui periode khusus yang dibuka Super admin' +
+  return '<div class="status-box us-telaah"><div>Periode revisi untuk <b>' + esc(nama || 'unit Anda') + '</b> sedang ditutup. Revisi dibuka setiap awal triwulan tanggal 1–7' + (per.nextTw ? ' (berikutnya: <b>' + esc(per.nextTw) + '</b>)' : '') + ', atau melalui periode khusus yang dibuka Admin Utama' +
     (per.next ? ': <b>' + esc(per.next.nama) + '</b>, mulai ' + esc(waktu(per.next.mulai)) + '.' : '.') + ' Usulan yang dikembalikan tetap dapat diperbaiki dan dikirim ulang.</div></div>';
 }
 function cakupanLabel(p){
@@ -892,7 +892,7 @@ function kartuPeriode(){
   var tw = periodeAktif(KT.alur ? KT.alur.triwulan : true, []);
   var ring = (tw.buka ? '<div class="status-box s-ok"><div><b>Periode triwulan dibuka otomatis:</b> ' + esc(tw.nama) + '</div></div>' : '') +
     (buka.length ? '<div class="status-box s-ok"><div><b>Periode khusus dibuka:</b> ' + buka.map(function(p){ return esc(p.nama) + ' (' + esc(cakupanLabel(p)) + ', sampai ' + esc(waktu(p.selesai)) + ')'; }).join('; ') + '</div></div>' : '') +
-    (!tw.buka && !buka.length ? '<div class="status-box us-telaah">Revisi fakultas/unit sedang <b>ditutup</b>.' + (tw.next ? ' Periode triwulan berikutnya: <b>' + esc(tw.next) + '</b>.' : ' Periode triwulan otomatis dimatikan.') + ' Super admin dapat membuka periode khusus kapan saja dengan alasan kebijakan internal.</div>' : '');
+    (!tw.buka && !buka.length ? '<div class="status-box us-telaah">Revisi fakultas/unit sedang <b>ditutup</b>.' + (tw.next ? ' Periode triwulan berikutnya: <b>' + esc(tw.next) + '</b>.' : ' Periode triwulan otomatis dimatikan.') + ' Admin Utama dapat membuka periode khusus kapan saja dengan alasan kebijakan internal.</div>' : '');
   var tabel = !PR.list.length ? '<p class="note">Belum ada periode revisi.</p>' :
     '<div class="tbl"><table><thead><tr><th>Periode</th><th>TA</th><th>Mulai</th><th>Selesai</th><th>Cakupan</th><th>Status</th><th></th></tr></thead><tbody>' +
     PR.list.slice(0, 12).map(function(p){ var st = stPeriode(p), x = ST_PR[st];
@@ -1027,13 +1027,13 @@ function renderHistori(){
   if (!HS.v || !U.list){ muatHistori(); return '<div class="loading">Memuat status histori…</div>'; }
   var v = HS.v, units = HS.units;
   if (!units.length) return '<div class="page-sec grid">' + card('us-hist', judulKartu, labelVersi(v), '<div class="empty">Tidak ada anggaran dalam cakupan Anda pada ' + esc(labelVersi(v)) + '.</div>', '') + '</div>' + ikat();
-  /* Super admin: pilihan "Semua" = satu usulan berisi seluruh DIPA satker (lintas unit) */
+  /* Admin Utama: pilihan "Semua" = satu usulan berisi seluruh DIPA satker (lintas unit) */
   if (punya('satker') && (!units.length || units[0].k !== '|')) units.unshift({ k: '|', kat: '', unit: '', nama: 'Semua (seluruh satker)', pagu: units.reduce(function(a, x){ return a + x.pagu; }, 0) });
   if (!units.some(function(x){ return x.k === HS.unit; })) HS.unit = units[0].k;
   var un = units.filter(function(x){ return x.k === HS.unit; })[0], aktif = usulanAktif(v.tahun, un);
   var dipa = labelVersi(v) + ' — ' + tgl(v.posisi), noBaru = (v.revisi_ke || 0) + 1;
   var per = infoPeriode(v.tahun, un.kat, un.unit), tutup = !bebasPeriode() && per && !per.buka;
-  /* fakultas: usulan hanya dapat dibentuk bila DIPA Usulan periode ini sudah dibentuk & belum dikunci Super admin */
+  /* fakultas: usulan hanya dapat dibentuk bila DIPA Usulan periode ini sudah dibentuk & belum dikunci Admin Utama */
   var alihSaya = sess().role === 'UNIT' && HS.gab && (HS.gab.alih || []).filter(function(a){ return a.unit === un.unit; })[0];
   var gabTutup = sess().role === 'UNIT' && un.k !== '|' && !aktif && !!HS.gab && (!HS.gab.ada || HS.gab.dikunci || !!alihSaya);
   var satkerAktif = un.k !== '|' && !aktif ? usulanAktif(v.tahun, { k: '|' }) : null;
@@ -1045,7 +1045,7 @@ function renderHistori(){
     (units.length > 1 ? '<label class="f" for="usHistUnit">Unit<select id="usHistUnit">' + units.map(function(x){ return '<option value="' + esc(x.k) + '"' + (x.k === HS.unit ? ' selected' : '') + '>' + esc(x.nama + (x.unit && x.kat ? ' (' + x.kat + ')' : '')) + '</option>'; }).join('') + '</select></label>' : '') +
     '<label class="f" for="usHistAwal">Histori Awal<select id="usHistAwal" disabled><option>' + esc(labelVersi(v)) + '</option></select></label>' +
     '<label class="f" for="usHistTujuan">Histori Tujuan<select id="usHistTujuan" disabled><option>' + esc(tujuan) + '</option></select></label>' +
-    (bolehBuat() ? '<div><button class="btn primary" type="button" data-us-histori' + (aktif ? ' disabled title="Unit ini masih memiliki usulan aktif"' : tutup ? ' disabled title="Periode revisi sedang ditutup"' : gabTutup ? ' disabled title="' + (alihSaya ? 'Anggaran unit ini diambil alih Super admin' : HS.gab.ada ? 'DIPA Usulan periode ini sudah dikunci' : 'DIPA Usulan belum dibentuk') + '"' : satkerAktif || lainAktif.length ? ' disabled title="Masih ada usulan aktif yang bertumpuk"' : '') + '>Usulan Revisi</button></div>' : '') + '</div>';
+    (bolehBuat() ? '<div><button class="btn primary" type="button" data-us-histori' + (aktif ? ' disabled title="Unit ini masih memiliki usulan aktif"' : tutup ? ' disabled title="Periode revisi sedang ditutup"' : gabTutup ? ' disabled title="' + (alihSaya ? 'Anggaran unit ini diambil alih Admin Utama' : HS.gab.ada ? 'DIPA Usulan periode ini sudah dikunci' : 'DIPA Usulan belum dibentuk') + '"' : satkerAktif || lainAktif.length ? ' disabled title="Masih ada usulan aktif yang bertumpuk"' : '') + '>Usulan Revisi</button></div>' : '') + '</div>';
   var ket;
   if (!aktif && satkerAktif) ket = '<div class="status-box us-telaah"><div>Sedang ada <b>' + esc(satkerAktif.judul) + '</b> untuk seluruh satker (' + (ST[satkerAktif.status] || [0, satkerAktif.status])[1] + '). Usulan unit dapat dibentuk setelah usulan itu selesai atau dibatalkan.' +
     '<div class="tools" style="margin-top:10px"><button class="btn" type="button" data-us-buka="' + satkerAktif.id + '">Buka usulan seluruh satker</button></div></div></div>';
@@ -1055,16 +1055,16 @@ function renderHistori(){
   else if (!aktif) ket = '<div class="status-box us-telaah">Klik <b>Usulan Revisi</b> untuk membentuk <b>Usulan Revisi ke ' + noBaru + '</b> dari ' + esc(labelVersi(v)) + '. Seluruh rincian anggaran ' + esc(un.nama) + ' disalin sebagai bahan revisi; DIPA aslinya tidak berubah. Satu unit hanya dapat memiliki satu usulan aktif.</div>';
   else if (aktif.status === 'draf' || aktif.status === 'dikembalikan') ket = '<div class="status-box s-ok"><div><b>' + esc(aktif.judul) + '</b> sedang disusun (' + (ST[aktif.status] || [0, aktif.status])[1] + '). Ubah rincian anggarannya di menu <b>Belanja Redesain</b>, lalu ajukan lewat tab <b>Pengajuan Revisi</b>. Riwayatnya tampil di menu Monitoring Submit &amp; Approve.' +
     '<div class="tools" style="margin-top:10px"><button class="btn primary" type="button" data-us-redesain="' + aktif.id + '">Edit di Belanja Redesain</button><button class="btn" type="button" data-us-buka="' + aktif.id + '">Buka usulan</button>' +
-    (aktif.dibuat_email === sess().email || isSuperAdmin() ? '<button class="btn danger" type="button" data-us-batal="' + aktif.id + '" data-judul="' + esc(aktif.judul) + '">Batalkan usulan</button>' : '') + '</div></div></div>';
+    (aktif.dibuat_email === sess().email || isPengelola() ? '<button class="btn danger" type="button" data-us-batal="' + aktif.id + '" data-judul="' + esc(aktif.judul) + '">Batalkan usulan</button>' : '') + '</div></div></div>';
   else if (aktif.status === 'diinput_sakti') ket = '<div class="status-box us-telaah"><div><b>' + esc(aktif.judul) + '</b> sudah diinput ke SAKTI' + (aktif.no_revisi ? ' (No. Revisi ' + esc(aktif.no_revisi) + ')' : '') + '. Usulan revisi berikutnya dibentuk dari DIPA hasil revisi itu: unggah <b>RKK DIPA – Revisi ke ' + noBaru + '</b> di Kelola Data lebih dulu.' +
     '<div class="tools" style="margin-top:10px"><button class="btn" type="button" data-us-buka="' + aktif.id + '">Lihat usulan</button></div></div></div>';
   else ket = '<div class="status-box us-telaah"><div><b>' + esc(aktif.judul) + '</b> sedang diproses (' + esc(labelStatus(aktif) || (ST[aktif.status] || [0, aktif.status])[1]) + '). Usulan baru dapat dibentuk setelah usulan itu diinput ke SAKTI dan RKK hasil revisinya diunggah.' +
     '<div class="tools" style="margin-top:10px"><button class="btn" type="button" data-us-buka="' + aktif.id + '">Lihat usulan</button></div></div></div>';
   if (gabTutup && !tutup) ket = '<div class="status-box us-telaah"><div>' + (alihSaya
-    ? 'Anggaran <b>' + esc(un.nama) + '</b> pada periode ini sedang direvisi langsung oleh Super admin. Alasan: ' + esc(alihSaya.alasan) + '. Usulan revisi tidak dapat dibentuk selama diambil alih; hubungi Admin perencanaan.'
+    ? 'Anggaran <b>' + esc(un.nama) + '</b> pada periode ini sedang direvisi langsung oleh Admin Utama. Alasan: ' + esc(alihSaya.alasan) + '. Usulan revisi tidak dapat dibentuk selama diambil alih; hubungi Admin perencanaan.'
     : HS.gab.ada
-    ? '<b>' + esc(HS.gab.judul) + '</b> sudah dikunci Super admin untuk diinput ke SAKTI. Usulan baru dapat dibentuk pada periode revisi berikutnya.'
-    : 'Periode revisi belum siap: Super admin belum membuka periode revisi (DIPA Usulan belum dibentuk). Tombol <b>Usulan Revisi</b> aktif setelah periode dibuka.') + '</div></div>';
+    ? '<b>' + esc(HS.gab.judul) + '</b> sudah dikunci Admin Utama untuk diinput ke SAKTI. Usulan baru dapat dibentuk pada periode revisi berikutnya.'
+    : 'Periode revisi belum siap: Admin Utama belum membuka periode revisi (DIPA Usulan belum dibentuk). Tombol <b>Usulan Revisi</b> aktif setelah periode dibuka.') + '</div></div>';
   return '<div class="page-sec grid">' + card('us-hist', judulKartu, 'Bentuk usulan revisi dari DIPA terakhir, seperti menu Memilih Status History di SAKTI.', info + kotakPeriode(per, un.nama) + form + ket, '') + '</div>' + ikat();
 }
 function buatHistori(btn){
@@ -1087,7 +1087,7 @@ function batalHistori(id, judul){
 
 /* ================= tahap 8: Monitoring Submit & Approve ================= */
 var MO = { data: null, unit: '', tahun: 0, memuat: false, err: null };
-function pemilik(u){ var st = u.status; return st === 'draf' || st === 'dikembalikan' ? 'Unit' : st === 'diajukan' ? namaTahap(u.tahap || 'PERIKSA') : st === 'disetujui' ? 'Super admin' : st === 'ditolak' ? '—' : 'SAKTI'; }
+function pemilik(u){ var st = u.status; return st === 'draf' || st === 'dikembalikan' ? 'Unit' : st === 'diajukan' ? namaTahap(u.tahap || 'PERIKSA') : st === 'disetujui' ? 'Admin Utama' : st === 'ditolak' ? '—' : 'SAKTI'; }
 function muatMonitor(){
   if (MO.memuat) return; MO.memuat = true; MO.err = null;
   Promise.all([SB.anggaranVersi(), SB.paguUnitVersi(), SB.usulanDaftar()]).then(function(r){

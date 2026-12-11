@@ -1,6 +1,6 @@
 /* js/api.js — Lapisan Supabase: autentikasi, baca data, unggah, kelola pengguna */
-import { BOOT, taTersimpan } from './state.js?v=202612100909';
-import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612100909';
+import { BOOT, taTersimpan } from './state.js?v=202612110207';
+import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612110207';
 
 export var SBC = null; // klien supabase
 export var SB = {};
@@ -65,7 +65,7 @@ SB.boot = function(){
       tahunAda.sort(function(a, b){ return b - a; });
       var kini = +new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jayapura', year: 'numeric' }).format(new Date()), pilih = taTersimpan();
       var boleh = tahunAda.concat([kini]);
-      var adminData = p && p.aktif && (p.peran === 'SUPERADMIN' || ((p.peran === 'PERENCANAAN' || p.peran === 'KATIM' || p.peran === 'ADMIN') && (p.hak || []).indexOf('unggah') >= 0));
+      var adminData = p && p.aktif && (p.peran === 'SUPERADMIN' || p.peran === 'UTAMA' || ((p.peran === 'PERENCANAAN' || p.peran === 'KATIM' || p.peran === 'ADMIN') && (p.hak || []).indexOf('unggah') >= 0));
       if (adminData) boleh.push(kini + 1);   /* menyiapkan tahun berikutnya dari TAHUN BERJALAN (bukan dari tahun terbaru yang punya data) */
       var ta = boleh.indexOf(pilih) >= 0 ? pilih : kini;   /* bawaan = tahun berjalan, bukan tahun terbaru yang punya data */
       var aktif = !!(p && p.aktif);
@@ -76,7 +76,7 @@ SB.boot = function(){
       var lewat = hariWIT > ta + '-12-31';
       var sess = {
         uid: user.id, email: (p && p.email) || user.email, via: 'sandi', allowed: aktif,
-        role: p ? p.peran : '', all: !!p && (p.peran === 'ADMIN' || p.peran === 'SUPERADMIN' || p.peran === 'PIMPINAN' || p.peran === 'PERENCANAAN' || p.peran === 'KATIM'),
+        role: p ? p.peran : '', all: !!p && (p.peran === 'ADMIN' || p.peran === 'SUPERADMIN' || p.peran === 'UTAMA' || p.peran === 'PIMPINAN' || p.peran === 'PERENCANAAN' || p.peran === 'KATIM'),
         hak: (p && p.hak) || [], jabatan: (p && p.jabatan) || '',
         scopes: cak.map(function(c){ return { kat: c.kategori, unit: c.unit }; })
       };
@@ -290,7 +290,7 @@ SB.simpanPengguna = function(id, peran, kategori, unit, keterangan, hak, jabatan
 SB.buatPengguna = function(email, password, peran, kategori, unit, keterangan, hak, jabatan){
   /* Edge Function hanya mengenal peran lama: akun Admin perencanaan / akun berhak dibuat sebagai Pimpinan (baca saja),
      lalu peran & haknya ditetapkan lewat simpan_pengguna */
-  var duaLangkah = peran === 'PERENCANAAN' || peran === 'KATIM' || (hak && hak.length) || !!jabatan;
+  var duaLangkah = peran === 'PERENCANAAN' || peran === 'KATIM' || peran === 'UTAMA' || (hak && hak.length) || !!jabatan;
   return SB._buatAkun(email, password, duaLangkah ? 'PIMPINAN' : peran, kategori, unit, keterangan).then(function(r){
     if (!duaLangkah) return r;
     if (!r.id) throw new Error('Akun ' + email + ' dibuat sebagai Pimpinan, tetapi perannya belum dapat ditetapkan. Ubah perannya lewat tombol Ubah.');

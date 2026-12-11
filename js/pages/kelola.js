@@ -1,13 +1,13 @@
 /* js/pages/kelola.js — Kelola Data & Kelola Pengguna (admin) */
-import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612100909';
-import { S, FAK_ORDER, DB, BOOT, sess, isSuperAdmin, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612100909';
-import { card, openModal } from '../ui-components.js?v=202612100909';
-import { SB } from '../api.js?v=202612100909';
-import { refresh } from '../nav.js?v=202612100909';
-import { reboot, loadData } from '../main.js?v=202612100909';
-import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612100909';
-import { periodeSezaman } from '../blokir.js?v=202612100909';
-import { lupakanAnggaran } from './anggaran.js?v=202612100909';
+import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612110207';
+import { S, FAK_ORDER, DB, BOOT, sess, isSuperAdmin, isPengelola, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612110207';
+import { card, openModal } from '../ui-components.js?v=202612110207';
+import { SB } from '../api.js?v=202612110207';
+import { refresh } from '../nav.js?v=202612110207';
+import { reboot, loadData } from '../main.js?v=202612110207';
+import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612110207';
+import { periodeSezaman } from '../blokir.js?v=202612110207';
+import { lupakanAnggaran } from './anggaran.js?v=202612110207';
 
 /* ================= data admin bersama (dipakai Kelola Data & Kelola Pengguna) ================= */
 function ensureAdmin(){
@@ -311,7 +311,7 @@ function doUpload(){
   /* Tahun Anggaran sesi: unggahan harus untuk tahun yang sedang dibuka agar data antar tahun tidak tercampur */
   var thData=jenis==='RKK'?tahun:parseInt(String(tg).slice(0,4),10);
   if (BOOT.ta && thData!==BOOT.ta){ upStatus('err','Sesi ini dibuka untuk TA '+BOOT.ta+', sedangkan data yang diunggah TA '+thData+'. Keluar lalu pilih TA '+thData+' di halaman Masuk, kemudian unggah lagi.'); return; }
-  if (BOOT.taTutup && sess().role!=='SUPERADMIN'){ upStatus('err','TA '+BOOT.ta+' sudah ditutup (tutup buku 31 Desember '+BOOT.ta+'). Hanya Super admin yang dapat mengunggah data TA yang sudah ditutup.'); return; }
+  if (BOOT.taTutup && !isPengelola()){ upStatus('err','TA '+BOOT.ta+' sudah ditutup (tutup buku 31 Desember '+BOOT.ta+'). Hanya Admin Utama yang dapat mengunggah data TA yang sudah ditutup.'); return; }
   var totalSakti=jenis==='RKK'?$('upTotal').value.replace(/\D/g,''):'';
   if (jenis==='RKK' && !totalSakti){ upStatus('err','Isi total pagu RKK sesuai layar SAKTI (mis. 49.385.981.000). Unggahan hanya diterima bila total file sama persis.'); return; }
   if (jenis==='RKK' && revisi!=='' && !(/^\d{1,3}$/.test(revisi))){ upStatus('err','Nomor revisi DIPA harus angka 0–999, atau kosongkan agar dihitung otomatis.'); return; }
@@ -366,13 +366,14 @@ export function renderKelolaUser(){
   var peranName=NAMA_PERAN, HAK_PENDEK={usulan:'Usulan',satker:'Seluruh satker',periksa:'Periksa usulan',setujui:'Setujui',sakti:'SAKTI',periode:'Periode',blokir:'Blokir',unggah:'Kelola Data',berita:'Berita'};
   var cakupanUser=function(u){ var p=String(u[1]).toUpperCase(), hak=u[8]||[];
     if (p==='UNIT') return u[2]?esc(u[2])+(u[3]?' › '+esc(u[3]):' (semua)'):'—';
-    if (p==='SUPERADMIN') return 'Seluruh satker';
+    if (p==='SUPERADMIN'||p==='UTAMA') return 'Seluruh satker';
     if (hak.indexOf('satker')>=0) return 'Seluruh satker<br><span class="note">usulan: semua unit</span>';
     if (hak.indexOf('usulan')>=0||hak.indexOf('periksa')>=0) return 'Seluruh satker<br><span class="note">'+(hak.indexOf('usulan')>=0?'usulan':'periksa')+': '+(u[2]?esc(u[2])+(u[3]?' › '+esc(u[3]):' (semua)'):'semua unit')+'</span>';
     return 'Seluruh satker <span class="note">(baca)</span>'; };
   var hakUser=function(u){ var p=String(u[1]).toUpperCase(), hak=u[8]||[];
     if (u[9]) return '<br><span class="pill st-info ag-bl"><i></i>Disposisi: '+esc(namaTahap(u[9]))+'</span>'+((p==='PERENCANAAN'||p==='KATIM')&&hak.length?'<br><span class="note">'+hak.map(function(h){ return HAK_PENDEK[h]||h; }).join(' · ')+'</span>':'');
-    if (p==='SUPERADMIN') return '<br><span class="note">Semua hak · persetujuan usulan</span>';
+    if (p==='SUPERADMIN') return '<br><span class="note">Pengaturan sistem</span>';
+    if (p==='UTAMA') return '<br><span class="note">Semua fitur anggaran · persetujuan usulan</span>';
     if (p!=='PERENCANAAN'&&p!=='KATIM'&&p!=='ADMIN') return p==='PIMPINAN'?'<br><span class="note">Baca saja</span>':'';
     return '<br><span class="note">'+(hak.length?hak.map(function(h){ return HAK_PENDEK[h]||h; }).join(' · '):'Baca saja')+'</span>'; };
   var emailSaya=sess().email;
@@ -386,7 +387,7 @@ export function renderKelolaUser(){
     '<label class="f" for="uEmail">Email pengguna<input type="text" id="uEmail" placeholder="nama@kampus.ac.id"></label>'+
     '<label class="f" for="uPassword" id="uPasswordWrap"><span id="uPwLabel">Kata sandi awal</span><span class="pw-wrap"><input type="password" id="uPassword" placeholder="Minimal 8 karakter" autocomplete="new-password">'+
       '<button type="button" class="icon pw-eye" id="uPwEye" aria-label="Tampilkan kata sandi" aria-pressed="false" title="Tampilkan kata sandi">'+IC_EYE+'</button></span></label>'+
-    '<label class="f" for="uPeran">Peran<select id="uPeran"><option value="UNIT">Admin fakultas/unit</option><option value="PERENCANAAN">Admin perencanaan</option><option value="KATIM">Ketua Tim Perencanaan</option><option value="ADMIN">Admin keuangan</option><option value="PIMPINAN">Pimpinan</option></select></label>'+
+    '<label class="f" for="uPeran">Peran<select id="uPeran"><option value="UNIT">Admin fakultas/unit</option><option value="PERENCANAAN">Admin perencanaan</option><option value="KATIM">Ketua Tim Perencanaan</option><option value="UTAMA">Admin Utama</option><option value="ADMIN">Admin keuangan</option><option value="PIMPINAN">Pimpinan</option></select></label>'+
     '<label class="f" for="uJab" id="uJabWrap">Jabatan disposisi<select id="uJab"><option value="">— tidak ikut disposisi —</option>'+JABATAN.map(function(j){ return '<option value="'+j[0]+'">'+esc(j[1])+'</option>'; }).join('')+'</select></label>'+
     '<label class="f" for="uKat"><span id="uKatLbl">Kategori</span><select id="uKat"><option value="" id="uKatSemua">Semua unit</option><option value="Fakultas">Fakultas</option><option value="Rektorat">Rektorat</option></select></label>'+
     '<label class="f" for="uUnit">Unit<select id="uUnit"></select></label>'+

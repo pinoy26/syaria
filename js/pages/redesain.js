@@ -7,13 +7,13 @@
    → Akun → Header 1 (">") → Header 2 (">>") → Detail. Pilih baris, lalu pakai tombol di bilah alat:
    Rekam Header 1 / Rekam Header 2 / Rekam Detail / Ubah / Hapus. Perubahan disimpan ke database lewat
    simpan_salinan (struktur & item terblokir dijaga di server; aturan revisi diperiksa saat diajukan). */
-import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612100909';
-import { S, sess, isSuperAdmin, punya, KODE_KL, KODE_IND, labelStatus, taTutup } from '../state.js?v=202612100909';
-import { card, openModal, closeModal } from '../ui-components.js?v=202612100909';
-import { SB } from '../api.js?v=202612100909';
-import { refresh, daftarSub } from '../nav.js?v=202612100909';
-import { bandingRKK } from './anggaran.js?v=202612100909';
-import { lupakanUsulan } from './usulan.js?v=202612100909';
+import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612110207';
+import { S, sess, isSuperAdmin, isPengelola, punya, KODE_KL, KODE_IND, labelStatus, taTutup } from '../state.js?v=202612110207';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612110207';
+import { SB } from '../api.js?v=202612110207';
+import { refresh, daftarSub } from '../nav.js?v=202612110207';
+import { bandingRKK } from './anggaran.js?v=202612110207';
+import { lupakanUsulan } from './usulan.js?v=202612110207';
 
 var BISA_EDIT = ['draf', 'dikembalikan'], AKTIF = ['draf', 'diajukan', 'dikembalikan', 'disetujui'];
 var R = { lihat: null, cekKey: {}, daftar: null, mode: null, u: null, rows: null, basis: null, bl: {}, rk: {}, bas: [], vs: null, dv: null, sel: null, kotor: false, memuat: false, err: null, simpan: false };
@@ -46,11 +46,11 @@ function jumlahDari(r, b){ return b && r.volume === b.volume && r.harga === b.ha
 /* ---------- mode: lihat DIPA atau edit/lihat usulan histori ---------- */
 function usulanSaya(){
   var me = sess().email;
-  /* Super admin: semua usulan unit yang masih dapat diedit; pengguna lain: usulannya sendiri */
-  return (R.daftar || []).filter(function(u){ return u.histori && AKTIF.indexOf(u.status) >= 0 && (isSuperAdmin() || u.dibuat_email === me) && bolehUbah(u); });
+  /* Admin Utama: semua usulan unit yang masih dapat diedit; pengguna lain: usulannya sendiri */
+  return (R.daftar || []).filter(function(u){ return u.histori && AKTIF.indexOf(u.status) >= 0 && (isPengelola() || u.dibuat_email === me) && bolehUbah(u); });
 }
-function bolehUbah(u){ return !!u && !taTutup() && BISA_EDIT.indexOf(u.status) >= 0 && (u.dibuat_email === sess().email || (isSuperAdmin() && u.pembuat_peran !== 'UNIT')); }
-/* DIPA Usulan aktif (Super admin langsung membuka lembar kerja ini) */
+function bolehUbah(u){ return !!u && !taTutup() && BISA_EDIT.indexOf(u.status) >= 0 && (u.dibuat_email === sess().email || (isPengelola() && u.pembuat_peran !== 'UNIT')); }
+/* DIPA Usulan aktif (Admin Utama langsung membuka lembar kerja ini) */
 function dipaUsulanAktif(){ return (R.daftar || []).filter(function(u){ return u.gabungan && BISA_EDIT.indexOf(u.status) >= 0; })[0] || null; }
 function muatDaftar(){
   if (R.memuat) return; R.memuat = true; R.err = null;
@@ -59,8 +59,8 @@ function muatDaftar(){
     var ada = usulanSaya();
     var dilihat = R.lihat && R.lihat === R.mode && l.some(function(u){ return u.id === R.lihat; });
     if (!dilihat) R.lihat = null;
-    /* Super admin membuka lembar kerja DIPA lebih dulu (untuk blokir manual); usulan unit dipilih dari daftar */
-    if (!dilihat && !ada.some(function(u){ return u.id === R.mode; })){ var gab = isSuperAdmin() ? dipaUsulanAktif() : null; R.mode = gab ? gab.id : ada.length && !isSuperAdmin() ? ada[0].id : 'dipa'; }
+    /* Admin Utama membuka lembar kerja DIPA lebih dulu (untuk blokir manual); usulan unit dipilih dari daftar */
+    if (!dilihat && !ada.some(function(u){ return u.id === R.mode; })){ var gab = isPengelola() ? dipaUsulanAktif() : null; R.mode = gab ? gab.id : ada.length && !isPengelola() ? ada[0].id : 'dipa'; }
     if (S.page === 'anggaran-rkk') refresh();
   }).catch(function(e){ R.memuat = false; R.daftar = []; R.mode = 'dipa'; R.err = errMsg(e); if (S.page === 'anggaran-rkk') refresh(); });
 }
@@ -104,7 +104,7 @@ function muatDrafFakultas(u, r){
     r[1].forEach(function(b){ if (b.kategori === 'Fakultas') awal[b.unit] = (awal[b.unit] || 0) + b.jumlah; });
     rows.forEach(function(x){ if (x.kategori !== 'Fakultas') return; var f = per[x.unit];
       draf[x.unit] = (draf[x.unit] || 0) + x.jumlah;
-      if (alih[x.unit]) return;   /* diambil alih Super admin: dapat diedit di DIPA Usulan */
+      if (alih[x.unit]) return;   /* diambil alih Admin Utama: dapat diedit di DIPA Usulan */
       x._kunci = { unit: x.unit, teks: f ? f.judul + ' #' + f.id + ' · ' + (labelStatus(f) || ST[f.status] || f.status) : 'belum mengajukan (DIPA asli)' };
     });
     R.fak = Object.keys(awal).sort().map(function(k){ return { unit: k, u: per[k] || null, awal: awal[k], draf: draf[k] || 0, alih: alih[k] || null }; });
@@ -128,7 +128,7 @@ function panelFakultas(u){
   var setuju = sisa.filter(function(x){ return x.u && (x.u.status === 'disetujui' || x.u.gabungan_id === u.id); }).length, proses = sisa.filter(function(x){ return x.u && x.u.status === 'diajukan'; }).length;
   return '<details class="rd-fak noprint"><summary>🔒 Fakultas ' + f.length + ' · ' + setuju + ' disetujui · ' + proses + ' dalam proses · ' + (sisa.length - setuju - proses) + ' draf/belum mengajukan' + (alih ? ' · ✏ ' + alih + ' diambil alih' : '') + '</summary>' +
     '<div class="tbl"><table><thead><tr><th>Fakultas</th><th>Usulan</th><th class="n">Pagu awal (DIPA)</th><th class="n">Draf</th><th class="n">Selisih</th></tr></thead><tbody>' +
-    f.map(function(x){ var d = x.draf - x.awal; return '<tr><td><b>' + esc(x.unit) + '</b></td><td>' + (x.alih ? '<span class="pill st-warn ag-bl"><i></i>Diambil alih Super admin</span><br><span class="note">' + esc(x.alih.alasan) + '</span>' : x.u ? esc(x.u.judul + ' #' + x.u.id) + '<br><span class="note">' + esc(labelStatus(x.u) || ST[x.u.status] || x.u.status) + '</span>' : '<span class="note">Belum mengajukan</span>') + '</td>' +
+    f.map(function(x){ var d = x.draf - x.awal; return '<tr><td><b>' + esc(x.unit) + '</b></td><td>' + (x.alih ? '<span class="pill st-warn ag-bl"><i></i>Diambil alih Admin Utama</span><br><span class="note">' + esc(x.alih.alasan) + '</span>' : x.u ? esc(x.u.judul + ' #' + x.u.id) + '<br><span class="note">' + esc(labelStatus(x.u) || ST[x.u.status] || x.u.status) + '</span>' : '<span class="note">Belum mengajukan</span>') + '</td>' +
       '<td class="n">' + rp(x.awal) + '</td><td class="n">' + rp(x.draf) + '</td><td class="n' + (d ? ' neg' : '') + '">' + (d ? tanda(d) : 'Rp 0') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
     '<p class="note" style="margin:6px 0 0">Saat <b>Selesai &amp; Kunci</b>, hanya usulan fakultas yang <b>disetujui</b> yang digabung; fakultas lain tetap DIPA asli. Fakultas yang <b>diambil alih</b> dapat diedit langsung di lembar kerja ini (ambil alih / lepas di Pemeriksaan Revisi → DIPA Usulan).</p></details>';
 }
@@ -206,7 +206,7 @@ function muatDipa(){
 /* Belanja Redesain langsung terbuka dalam mode edit bila unit punya usulan yang sedang disusun.
    Pemilih hanya muncul bila pengguna memegang lebih dari satu usulan (mis. cakupan beberapa unit). */
 export function barMode(){
-  var ada = usulanSaya(), sa = isSuperAdmin(); if (ada.length < (sa ? 1 : 2)) return '';
+  var ada = usulanSaya(), sa = isPengelola(); if (ada.length < (sa ? 1 : 2)) return '';
   /* pilihan kecil di pojok kanan judul kartu */
   return '<label class="rd-tampil noprint" for="rdUsulan"><span>' + (sa ? 'Tampilan' : 'Usulan') + '</span><select id="rdUsulan">' +
     (sa ? '<option value="dipa"' + (R.mode === 'dipa' ? ' selected' : '') + '>Lembar kerja DIPA (lihat & blokir)</option>' : '') +
@@ -378,7 +378,7 @@ export function renderRedesain(){
         '<p class="note rd-petunjuk"' + (sel.ket || sel.ketPaste ? '' : ' hidden') + '>' + esc([sel.ket, sel.ketPaste].filter(Boolean).join(' · ')) + '</p>';
   }
   if (u && u.gabungan){
-    sub = esc('Seluruh satker · basis DIPA – Revisi ke ' + ((u.revisi_ke || 1) - 1) + ' · TA ' + u.tahun) + '. 🔒 Anggaran fakultas terkunci (tampil draf usulan fakultas terkini); revisi Super admin untuk unit non-fakultas.';
+    sub = esc('Seluruh satker · basis DIPA – Revisi ke ' + ((u.revisi_ke || 1) - 1) + ' · TA ' + u.tahun) + '. 🔒 Anggaran fakultas terkunci (tampil draf usulan fakultas terkini); revisi Admin Utama untuk unit non-fakultas.';
     ring = ringGabungan(u, pagu, totBl);
     alat = panelFakultas(u) + alat;
   }

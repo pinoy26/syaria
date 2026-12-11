@@ -1,10 +1,10 @@
 /* js/pages/pantau.js — Pemeriksaan Revisi (Admin): progres usulan revisi semua fakultas/unit dan antrean tindakan.
    Hanya menyusun HTML; data, tab, dan tombol (data-us-buka, data-pt-*) diatur js/pages/usulan.js. */
-import { esc, rp } from '../utils.js?v=202612100909';
-import { TAHAP_DISPO, labelStatus, namaTahap, taTutup, BOOT } from '../state.js?v=202612100909';
+import { esc, rp } from '../utils.js?v=202612110207';
+import { TAHAP_DISPO, labelStatus, namaTahap, taTutup, BOOT } from '../state.js?v=202612110207';
 
 var LANGKAH = ['Draf', 'Disposisi', 'Ketua Tim', 'Pemeriksaan', 'Disetujui', 'SAKTI'];
-var NAMA_ST = { draf: 'Draf (belum dikirim)', dikembalikan: 'Dikembalikan ke fakultas', disetujui: 'Disetujui Super admin', diinput_sakti: 'Diinput SAKTI', selesai: 'Selesai', ditolak: 'Ditolak' };
+var NAMA_ST = { draf: 'Draf (belum dikirim)', dikembalikan: 'Dikembalikan ke fakultas', disetujui: 'Disetujui Admin Utama', diinput_sakti: 'Diinput SAKTI', selesai: 'Selesai', ditolak: 'Ditolak' };
 
 /* posisi usulan pada jalur langkah (−1 = belum membuat usulan) */
 export function langkahKe(u){
@@ -74,7 +74,7 @@ export function htmlProgres(d, saring){
   var gb = d.gab ? '<div class="pt-dipa"><div class="pt-dipa-t"><b>' + esc(d.gab.judul) + '</b> · ' + esc({ draf: 'disusun', dikembalikan: 'dibuka kembali', disetujui: 'dikunci', diinput_sakti: 'diinput SAKTI', selesai: 'selesai' }[d.gab.status] || d.gab.status) +
       '<br><span class="note">Buku besar revisi seluruh satker · selisih bagian non-fakultas ' + ((d.gab.pagu_usulan - d.gab.pagu_awal) ? 'Rp ' + rp(d.gab.pagu_usulan - d.gab.pagu_awal) : 'Rp 0') + '</span></div>' +
       '<button class="btn primary" type="button" data-us-buka="' + d.gab.id + '">Buka DIPA Usulan</button></div>'
-    : '<div class="pt-dipa kosong"><div class="pt-dipa-t"><b>Belum ada DIPA Usulan</b><br><span class="note">DIPA Usulan terbentuk saat Super admin membuka periode revisi; fakultas baru dapat mengajukan setelahnya.</span></div>' + (d.sa ? '<button class="btn primary" type="button" data-pt-tab="atur">Buka periode revisi</button>' : '') + '</div>';
+    : '<div class="pt-dipa kosong"><div class="pt-dipa-t"><b>Belum ada DIPA Usulan</b><br><span class="note">DIPA Usulan terbentuk saat Admin Utama membuka periode revisi; fakultas baru dapat mengajukan setelahnya.</span></div>' + (d.sa ? '<button class="btn primary" type="button" data-pt-tab="atur">Buka periode revisi</button>' : '') + '</div>';
   return kepalaPeriode(d.per) + gb + '<div class="pt-kepala">' + bar + (d.antre ? '<button class="btn primary" type="button" data-pt-tab="antrean">Antrean saya · ' + d.antre + '</button>' : '') + '</div>' + chip + tabel;
 }
 
