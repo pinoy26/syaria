@@ -1,14 +1,14 @@
 /* js/main.js — titik masuk: memuat data, mengikat event top-level, boot aplikasi */
-import { $, tgl, blnTahun, esc, errMsg, toast, yearFrac } from './utils.js?v=202612111107';
-import { S, setDB, setD, setWAKTU, setALL, setBoot, setAK, BOOT, ALL, EMPTY_F, KONSOL, simpanTA, urutTahun, tahunKini } from './state.js?v=202612111107';
-import { SB, SBC, sbInit, pasangTASesi } from './api.js?v=202612111107';
-import { closeModal } from './ui-components.js?v=202612111107';
-import { refresh, pulihkanDariAlamat, openSheet, closeSheet, sheetOpen, openFilterDrawer, closeFilterDrawer, filterDrawerOpen } from './nav.js?v=202612111107';
-import { tampilMasuk } from './auth.js?v=202612111107';
-import { bukaUbahSandi } from './akun.js?v=202612111107';
-import { rkkUntuk, hitungBlokir, barisBlokir } from './blokir.js?v=202612111107';
-import { muatBeritaDasbor, bukaBeritaDasbor, bukaDariUrl } from './berita.js?v=202612111107';
-import { periksaAwal, pantauAktivitas, pesanKeluar } from './sesi.js?v=202612111107';
+import { $, tgl, blnTahun, esc, errMsg, toast, yearFrac } from './utils.js?v=202612111126';
+import { S, setDB, setD, setWAKTU, setALL, setBoot, setAK, BOOT, ALL, EMPTY_F, KONSOL, simpanTA, urutTahun, tahunKini } from './state.js?v=202612111126';
+import { SB, SBC, sbInit, pasangTASesi } from './api.js?v=202612111126';
+import { closeModal } from './ui-components.js?v=202612111126';
+import { refresh, pulihkanDariAlamat, openSheet, closeSheet, sheetOpen, openFilterDrawer, closeFilterDrawer, filterDrawerOpen } from './nav.js?v=202612111126';
+import { tampilMasuk } from './auth.js?v=202612111126';
+import { bukaUbahSandi } from './akun.js?v=202612111126';
+import { rkkUntuk, hitungBlokir, barisBlokir } from './blokir.js?v=202612111126';
+import { muatBeritaDasbor, bukaBeritaDasbor, bukaDariUrl } from './berita.js?v=202612111126';
+import { periksaAwal, pantauAktivitas, pesanKeluar } from './sesi.js?v=202612111126';
 
 export function setData(d){
   setDB(d); setD(d.dims); setWAKTU(yearFrac(d.periode));
@@ -136,6 +136,8 @@ export function mulai(){
       return;
     }
     /* konsol khusus Super admin; peran lain diarahkan ke aplikasi utama (sesinya tidak diputus) */
+    /* Super admin hanya bekerja di Konsol: aplikasi utama langsung mengarahkan ke konsol.html (sesi tetap) */
+    if (!KONSOL && b.session.role === 'SUPERADMIN'){ location.replace('konsol.html'); return; }
     if (KONSOL && b.session.role !== 'SUPERADMIN'){ tampilMasuk('Konsol ini khusus Super admin. Akun ' + b.session.email + ' memakai aplikasi utama LANTERA (tombol di kiri atas).'); return; }
     DIMUAT_UNTUK = b.session.uid;
     setAK(b.akunNames || {});

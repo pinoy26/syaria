@@ -50,8 +50,8 @@ try { localStorage.removeItem('dasbor-v2'); } catch(e){}
 export function persist(){}
 export function sess(){ return BOOT.session; }
 export function isAdmin(){ return sess().role==='ADMIN'||sess().role==='SUPERADMIN'||sess().role==='UTAMA'; }
-/* pengelola pekerjaan anggaran: Admin Utama (dan Super admin selama masa peralihan) */
-export function isPengelola(){ var r=sess().role; return r==='SUPERADMIN'||r==='UTAMA'; }
+/* pengelola pekerjaan anggaran: Admin Utama */
+export function isPengelola(){ return sess().role==='UTAMA'; }   /* Super admin hanya di Konsol (tahap 3) */
 /* hak akses per pengguna (Super admin punya semua; Admin perencanaan/keuangan sesuai centang di Kelola Pengguna) */
 export var HAK=[
   ['usulan','Membuat & mengedit usulan revisi'],

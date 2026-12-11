@@ -1,22 +1,22 @@
 /* js/nav.js — navigasi: menu horizontal di header (desktop), bottom tab bar & sheet "Lainnya" (mobile), refresh halaman */
-import { $, esc, toast } from './utils.js?v=202612111107';
-import { S, BOOT, DB, EMPTY_F, sess, isAdmin, isSuperAdmin, isPengelola, KONSOL, punyaSalah, NAMA_PERAN, scopeLabel, persist, activeFilterCount, unitCaption } from './state.js?v=202612111107';
-import { bindTips, bindTreeSearch, hideTip, clearPageState, openLevel, openAll, openModal, closeModal } from './ui-components.js?v=202612111107';
-import { THEME_BTN } from './theme.js?v=202612111107';
-import { renderFilters } from './filters.js?v=202612111107';
-import { pdfCard, printCard, printAll } from './export.js?v=202612111107';
-import { renderRingkasan, loadTrend } from './pages/ringkasan.js?v=202612111107';
-import { renderUnit, renderUnitRincian, unitModalHtml, renderSumber, renderJenis, renderDipa } from './pages/analisis.js?v=202612111107';
-import { renderRiwayat, loadCompare } from './pages/riwayat.js?v=202612111107';
-import { renderPerhatian } from './pages/perhatian.js?v=202612111107';
-import { renderKelola, renderKelolaUser, renderAturanUnit } from './pages/kelola.js?v=202612111107';
-import { renderLaporan } from './pages/laporan.js?v=202612111107';
-import { renderAnggaran, renderAnggaranUnit, renderAnggaranRKK, renderAnggaranRevisi, HAL_ANGGARAN } from './pages/anggaran.js?v=202612111107';
-import { renderUsulan, renderKelolaUsulan, renderMonitor, renderPengaturanRevisi } from './pages/usulan.js?v=202612111107';
-import { renderCocok } from './pages/cocok.js?v=202612111107';
-import { renderKelolaFitur } from './pages/fitur.js?v=202612111107';
-import { renderKelolaBerita } from './pages/berita.js?v=202612111107';
-import { IC_BERITA, isiPanelBerita, hitungMenuUsulan, bacaBaruDitutup } from './berita.js?v=202612111107';
+import { $, esc, toast } from './utils.js?v=202612111126';
+import { S, BOOT, DB, EMPTY_F, sess, isAdmin, isSuperAdmin, isPengelola, KONSOL, punyaSalah, NAMA_PERAN, scopeLabel, persist, activeFilterCount, unitCaption } from './state.js?v=202612111126';
+import { bindTips, bindTreeSearch, hideTip, clearPageState, openLevel, openAll, openModal, closeModal } from './ui-components.js?v=202612111126';
+import { THEME_BTN } from './theme.js?v=202612111126';
+import { renderFilters } from './filters.js?v=202612111126';
+import { pdfCard, printCard, printAll } from './export.js?v=202612111126';
+import { renderRingkasan, loadTrend } from './pages/ringkasan.js?v=202612111126';
+import { renderUnit, renderUnitRincian, unitModalHtml, renderSumber, renderJenis, renderDipa } from './pages/analisis.js?v=202612111126';
+import { renderRiwayat, loadCompare } from './pages/riwayat.js?v=202612111126';
+import { renderPerhatian } from './pages/perhatian.js?v=202612111126';
+import { renderKelola, renderKelolaUser, renderAturanUnit } from './pages/kelola.js?v=202612111126';
+import { renderLaporan } from './pages/laporan.js?v=202612111126';
+import { renderAnggaran, renderAnggaranUnit, renderAnggaranRKK, renderAnggaranRevisi, HAL_ANGGARAN } from './pages/anggaran.js?v=202612111126';
+import { renderUsulan, renderKelolaUsulan, renderMonitor, renderPengaturanRevisi } from './pages/usulan.js?v=202612111126';
+import { renderCocok } from './pages/cocok.js?v=202612111126';
+import { renderKelolaFitur } from './pages/fitur.js?v=202612111126';
+import { renderKelolaBerita } from './pages/berita.js?v=202612111126';
+import { IC_BERITA, isiPanelBerita, hitungMenuUsulan, bacaBaruDitutup } from './berita.js?v=202612111126';
 
 /* ================= navigasi ================= */
 export var PAGES=[
@@ -149,7 +149,7 @@ export function renderNav(){
         '<div class="sn-uinfo">'+esc(s.email)+'<span>'+scopeNote+'</span></div>'+
         '<div class="sn-fly-l">'+
           '<button type="button" data-ganti-ta><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg><span>Tahun anggaran '+(BOOT&&BOOT.ta||'')+'</span></button>'+
-          (KONSOL ? '<a href="./" class="sn-link"><svg viewBox="0 0 24 24"><path d="M3 12h18M13 6l6 6-6 6"/></svg><span>Buka aplikasi LANTERA</span></a>' : (isSuperAdmin() ? '<a href="konsol.html" class="sn-link"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>Buka Konsol Super admin</span></a>' : ''))+
+          (KONSOL ? '' : (isSuperAdmin() ? '<a href="konsol.html" class="sn-link"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>Buka Konsol Super admin</span></a>' : ''))+
           '<button type="button" data-pw><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M17 6l3 3M14 9l2 2"/></svg><span>Ubah sandi</span></button>'+
           '<button type="button" data-out><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg><span>Keluar</span></button>'+
         '</div></div></div>';
