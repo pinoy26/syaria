@@ -5,11 +5,13 @@
       dipakai bersama semua tab dan hilang saat browser ditutup. Sesi tersimpan tanpa cookie ini = browser
       sudah ditutup → sesi diakhiri. Tab baru tidak lagi bergantung pada jawaban tab lain (yang bisa sedang
       ditidurkan browser), sehingga membuka tab baru tidak meminta login ulang. */
-import { SBC } from './api.js?v=202612111126';
+import { SBC } from './api.js?v=202612112201';
 
-export var BATAS_MENIT = 60;
+/* Konsol Super admin: sesi lebih pendek (30 menit) & penanda aktivitas terpisah dari aplikasi utama */
+var DI_KONSOL = typeof window !== 'undefined' && !!window.LANTERA_KONSOL;
+export var BATAS_MENIT = DI_KONSOL ? 30 : 60;
 var BATAS = BATAS_MENIT * 60 * 1000, PERINGATAN = 2 * 60 * 1000;
-var KUNCI = 'lentera-aktif', TANDA_TAB = 'lentera-tab', COOKIE = 'lantera-browser';
+var KUNCI = DI_KONSOL ? 'lantera-konsol-aktif' : 'lentera-aktif', TANDA_TAB = 'lentera-tab', COOKIE = 'lantera-browser';
 var alasan = '';
 
 function bacaAktif(){ try { return +localStorage.getItem(KUNCI) || 0; } catch (e) { return 0; } }

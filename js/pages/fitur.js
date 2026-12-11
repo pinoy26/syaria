@@ -3,11 +3,11 @@
    Tidak dicentang = menu & halamannya TIDAK MUNCUL untuk peran itu (tidak ada lagi tampilan "terkunci + catatan").
    Disimpan di tabel modul_akses per TA sebagai peran (boleh mengakses); kunci & catatan selalu dikosongkan.
    Tanpa baris = aturan bawaan (lihatBawaan di nav.js). */
-import { $, esc, toast, errMsg } from '../utils.js?v=202612111126';
-import { BOOT } from '../state.js?v=202612111126';
-import { card } from '../ui-components.js?v=202612111126';
-import { SB } from '../api.js?v=202612111126';
-import { PAGES, PERAN_MODUL, MODUL_TETAP, lihatBawaan, kunciBawaan, aturanModul, refresh, renderNav } from '../nav.js?v=202612111126';
+import { $, esc, toast, errMsg } from '../utils.js?v=202612112201';
+import { BOOT } from '../state.js?v=202612112201';
+import { card } from '../ui-components.js?v=202612112201';
+import { SB } from '../api.js?v=202612112201';
+import { PAGES, PERAN_MODUL, MODUL_TETAP, lihatBawaan, kunciBawaan, aturanModul, refresh, renderNav } from '../nav.js?v=202612112201';
 
 var F = { draf: null, kotor: false, simpan: false };
 var HAK_NAMA = { unggah: 'Kelola Data', berita: 'Berita', periksa: 'Periksa', setujui: 'Setujui', sakti: 'SAKTI', periode: 'Periode', usulan: 'Usulan' };
@@ -57,16 +57,16 @@ export function renderKelolaFitur(){
   var warisan = BOOT.modulTahun != null && BOOT.modulTahun !== BOOT.ta;
   var infoTA = '<div class="status-box ' + (warisan ? 'us-telaah' : 's-ok') + '" style="margin-bottom:10px"><div>Pengaturan ini berlaku untuk <b>TA ' + BOOT.ta + '</b> saja; TA lain tidak berubah.' +
     (warisan ? ' TA ' + BOOT.ta + ' belum punya pengaturan sendiri — sementara memakai pengaturan TA ' + BOOT.modulTahun + '. Klik Simpan untuk menjadikannya pengaturan TA ' + BOOT.ta + '.' : '') + '</div></div>';
-  return '<div class="page-sec grid">' + card('ft', 'Kelola Fitur & Akses TA ' + BOOT.ta, 'Centang peran yang dapat mengakses setiap modul pada tahun anggaran ini.', infoTA + ket + tabel + tombol, '') +
-    card('ftTa', 'Tutup buku TA ' + BOOT.ta, 'Mulai 1 Januari pukul 00.00 WIT, TA sebelumnya otomatis ditutup. TA lain diatur lewat sesi tahun itu (pilih tahun di halaman Masuk).', kartuTA(), '') + '</div>';
+  return '<div class="page-sec grid">' + card('ft', 'Kelola Fitur & Akses TA ' + BOOT.ta, 'Centang peran yang dapat mengakses setiap modul pada tahun anggaran ini.', infoTA + ket + tabel + tombol, '') + '</div>';
 }
 
 /* ---------- tutup buku TA: status per tahun & buka sementara (khusus Super admin) ---------- */
 function hariWIT(){ return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jayapura' }).format(new Date()); }
 function waktuWIT(t){ return new Date(t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jayapura' }) + ' WIT'; }
-function kartuTA(){
-  var kini = hariWIT(), th = [BOOT.ta];   /* hanya TA sesi; TA lain diatur lewat sesi tahun itu */
-  var baris = th.map(function(y){
+/* status & tindakan tutup buku satu TA (dipakai menu Konsol → Tahun Anggaran) */
+export function tutupBukuTA(y){
+  var kini = hariWIT();
+  {
     var lewat = kini > y + '-12-31', b = (BOOT.taBuka || []).filter(function(x){ return x.tahun === y; })[0];
     var st = !lewat ? '<span class="pill st-good"><i></i>Berjalan</span><br><span class="note">ditutup otomatis 1 Jan ' + (y + 1) + ' 00.00 WIT</span>'
       : b ? '<span class="pill st-warn"><i></i>Dibuka sementara</span><br><span class="note">sampai ' + esc(waktuWIT(b.sampai)) + ' · ' + esc(b.alasan) + ' · ' + esc(b.oleh) + '</span>'
@@ -75,13 +75,10 @@ function kartuTA(){
       : '<div class="ta-buka-f"><label class="f">Buka sampai<input type="date" data-ta-sampai="' + y + '" min="' + kini + '"></label>' +
         '<label class="f">Alasan<input type="text" data-ta-alasan="' + y + '" maxlength="300" placeholder="mis. revisi DIPA disahkan 30 Des, input SAKTI terlambat"></label>' +
         '<button class="btn" type="button" data-ta-buka="' + y + '">Buka sementara</button></div>';
-    return '<tr><td><b>TA ' + y + '</b></td><td>' + st + '</td><td>' + aksi + '</td></tr>';
-  }).join('');
-  return '<p class="note">TA yang sudah ditutup hanya dapat dilihat oleh semua peran: usulan revisi, Belanja Redesain, disposisi, periode revisi/DIPA Usulan, dan ambil alih tidak dapat dibuat atau diubah (dijaga database). ' +
-    'Unggah/hapus data realisasi dan RKK TA itu tetap dapat dilakukan Super admin. Buka sementara paling lama 90 hari; setelah tanggalnya lewat, TA otomatis tertutup lagi.</p>' +
-    '<div class="tbl"><table><thead><tr><th>Tahun</th><th>Status</th><th>Tindakan</th></tr></thead><tbody>' + baris + '</tbody></table></div>';
+    return { st: st, aksi: aksi };
+  }
 }
-function ikatTA(pg){
+export function ikatTA(pg){
   [].forEach.call(pg.querySelectorAll('[data-ta-buka]'), function(el){ el.onclick = function(){
     var y = el.getAttribute('data-ta-buka'), tg = pg.querySelector('[data-ta-sampai="' + y + '"]').value, al = pg.querySelector('[data-ta-alasan="' + y + '"]').value.trim();
     if (!tg){ toast('Isi tanggal batas buka sementara.', 'err', 'TA ' + y); return; }
@@ -103,7 +100,6 @@ function ikatTA(pg){
 function tandaiKotor(){ if (!F.kotor){ F.kotor = true; var b = document.querySelector('[data-ft-simpan]'), c = document.querySelector('[data-ft-batal]'); if (b) b.disabled = false; if (c) c.disabled = false; } }
 function ikat(){
   var pg = $('page'); if (!pg || !pg.querySelector('.ft-tbl')) return;
-  ikatTA(pg);
   [].forEach.call(pg.querySelectorAll('[data-ft-akses]'), function(el){ el.onchange = function(){
     var k = el.getAttribute('data-ft-akses').split('|'), d = F.draf[k[0]];
     d.akses = d.akses.filter(function(r){ return r !== k[1]; }); if (el.checked) d.akses.push(k[1]);

@@ -1,6 +1,6 @@
 /* js/api.js — Lapisan Supabase: autentikasi, baca data, unggah, kelola pengguna */
-import { BOOT, taTersimpan } from './state.js?v=202612111126';
-import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612111126';
+import { BOOT, taTersimpan } from './state.js?v=202612112201';
+import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612112201';
 
 export var SBC = null; // klien supabase
 export var SB = {};
@@ -639,3 +639,13 @@ SB.aturBukaTA = function(tahun, sampai, alasan){ return rpc('atur_buka_ta', { p_
 /* ---------- aturan unit kerja per TA (Kelola Data) ---------- */
 SB.simpanAturanUnit = function(tahun, rows){ return rpc('simpan_aturan_unit', { p_tahun: +tahun, p_rows: rows }); };
 SB.terapkanAturanRKK = function(tahun){ return rpc('terapkan_aturan_rkk', { p_tahun: +tahun }); };
+/* ---------- Konsol Super admin: ringkasan, tahun anggaran, pengaturan umum, catatan audit ---------- */
+SB.dataKonsol = function(){
+  var q = function(t, kol){ return SBC.from(t).select(kol).then(function(r){ if (r.error) throw r.error; return r.data || []; }); };
+  return Promise.all([q('pengguna', 'peran,aktif'), q('anggaran_versi', 'tahun,revisi_ke,posisi'), q('periode', 'periode'),
+                      q('ref_unit', 'tahun'), q('modul_akses', 'tahun'), q('ta_buka', '*'), q('pengaturan', 'kunci,nilai')])
+    .then(function(r){ return { pengguna: r[0], rkk: r[1], periode: r[2], unit: r[3], modul: r[4], buka: r[5], set: r[6] }; });
+};
+SB.auditPengaturan = function(n){ return SBC.from('audit_pengaturan').select('*').order('id', { ascending: false }).limit(n || 200).then(function(r){ if (r.error) throw r.error; return r.data || []; }); };
+/* pengaturan fitur & akses milik TA tertentu (TA yang masih mewarisi: disalin dari tahun warisan) */
+SB.buatModulAksesTahun = function(tahun){ return rpc('simpan_modul_akses', { p_rows: [], p_tahun: +tahun }); };

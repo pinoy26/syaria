@@ -1913,3 +1913,7 @@ td.at-beda{ font-weight:700; }
 .sn-fly-l a.sn-link svg{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .sn-fly-l a.sn-link:hover{color:#fff;background:rgba(255,255,255,.07)}
 body.konsol #pageTools, body.konsol #btnFilterToggle, body.konsol #btnBerita, body.konsol #filters{display:none!important}
+.kn-cek{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}
+.kn-cek li{padding:8px 10px;border:1px solid var(--line, #e4e7ee);border-radius:10px}
+tr.kn-aktif td{background:rgba(37,99,235,.05)}
+.kn-rinci{font-size:12.5px;max-width:520px}
