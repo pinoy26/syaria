@@ -2,3 +2,5 @@
 .claude/settings.local.json
 supabase/.temp/
 .cursor/
+backup_*.sql
+*.sql.bak
