@@ -1,6 +1,6 @@
 /* js/api.js — Lapisan Supabase: autentikasi, baca data, unggah, kelola pengguna */
-import { BOOT, taTersimpan } from './state.js?v=202612300857';
-import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612300857';
+import { BOOT, taTersimpan } from './state.js?v=202612300930';
+import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612300930';
 
 export var SBC = null; // klien supabase
 export var SB = {};
@@ -213,6 +213,7 @@ SB.unggah = function(jenis, tanggal, namaFile, rowsX, tahun, revisi, totalSakti,
         pesan: 'RKK TA ' + d.tahun + ' posisi ' + tanggal + (nRev != null ? ' (DIPA – Revisi ke ' + nRev + ')' : '') + ' tersimpan: ' + rp(d.jumlah_item) + ' item, pagu Rp ' + rp(d.pagu) +
           (d.item_blokir ? ', ' + d.item_blokir + ' item bertanda blokir (*)' : '') + '. Pemetaan sumber dana diperbarui (' + rp(d.akun_sumber) + ' akun). ' +
           'Klik "Terapkan ke posisi terbaru" bila data realisasi tahun ini sudah pernah diunggah.' +
+          (d.blokir_dari != null ? ' BLOKIR: dibawa otomatis dari DIPA – Revisi ke ' + d.blokir_dari + ' (' + rp(d.blokir_bawa) + ' detail' + (d.blokir_tinjau ? '; ' + d.blokir_tinjau + ' detail perlu ditinjau di Kelola Data → Cek blokir' : '') + ') — tidak dihitung ulang dari FA.' : '') +
           (h.total.selisih ? ' PERHATIAN: jumlah item (Rp ' + rp(h.total.item) + ') tidak sama dengan total Program di file SAKTI (Rp ' + rp(h.total.program) +
             '), selisih Rp ' + rp(h.total.selisih) + '. Periksa "Catatan pembacaan" sebelum data dipakai.' : '') };
     });
@@ -657,6 +658,8 @@ SB.penetapanBlokir = function(){
     .catch(function(){ CACHE_PEN = null; return {}; }));
 };
 SB.lupakanPenetapan = function(){ CACHE_PEN = null; };
+/* detail yang perlu ditinjau setelah blokir dibawa ke revisi baru: { versi_id: [ {jenis, uraian, nilai} ] } */
+SB.tinjauBlokir = function(){ return SBC.from('blokir_tinjau').select('versi_id,jenis,uraian,nilai').order('id').then(function(r){ if (r.error) throw r.error; var m = {}; (r.data || []).forEach(function(x){ (m[x.versi_id] = m[x.versi_id] || []).push(x); }); return m; }).catch(function(){ return {}; }); };
 SB.blokirTetap = function(versiId){
   return sbAll(function(){ return SBC.from('blokir_tetap').select('anggaran_id,nilai').eq('versi_id', versiId).order('anggaran_id'); })
     .then(function(rs){ var m = {}; (rs || []).forEach(function(x){ m[x.anggaran_id] = +x.nilai || 0; }); return m; });

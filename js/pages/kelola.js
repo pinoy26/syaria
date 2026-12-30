@@ -1,13 +1,13 @@
 /* js/pages/kelola.js — Kelola Data & Kelola Pengguna (admin) */
-import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612300857';
-import { S, FAK_ORDER, DB, BOOT, sess, isSuperAdmin, isPengelola, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612300857';
-import { card, openModal, closeModal } from '../ui-components.js?v=202612300857';
-import { SB } from '../api.js?v=202612300857';
-import { refresh } from '../nav.js?v=202612300857';
-import { reboot, loadData } from '../main.js?v=202612300857';
-import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612300857';
-import { periodeSezaman, selisihRkkFa, faPosisi } from '../blokir.js?v=202612300857';
-import { lupakanAnggaran } from './anggaran.js?v=202612300857';
+import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612300930';
+import { S, FAK_ORDER, DB, BOOT, sess, isSuperAdmin, isPengelola, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612300930';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612300930';
+import { SB } from '../api.js?v=202612300930';
+import { refresh } from '../nav.js?v=202612300930';
+import { reboot, loadData } from '../main.js?v=202612300930';
+import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612300930';
+import { periodeSezaman, selisihRkkFa, faPosisi } from '../blokir.js?v=202612300930';
+import { lupakanAnggaran } from './anggaran.js?v=202612300930';
 
 /* ================= data admin bersama (dipakai Kelola Data & Kelola Pengguna) ================= */
 function ensureAdmin(){
@@ -175,7 +175,7 @@ function ikatAturan(){
 /* ---------- Cek blokir per versi RKK: blokir hitungan LANTERA harus = pagu RKK − pagu FA sezaman (selisih itu = blokir SAKTI).
    Mendeteksi FA yang sudah mengikuti revisi berikutnya, versi tanpa FA selama berlaku, atau pasangan item yang meleset. */
 var CB={};
-var CBP=null, CBP_MUAT=false;   /* penetapan blokir per versi */
+var CBP=null, CBP_MUAT=false, CBT={};   /* penetapan blokir per versi; CBT = detail perlu ditinjau */
 function segarkanBlokir(){ CBP=null; CB={}; SB.lupakanPenetapan(); lupakanAnggaran(); S.admin=null; refresh(); }
 /* tombol di kolom Cek blokir (sel dirender ulang secara asinkron → delegasi klik) */
 document.addEventListener('click',function(e){
@@ -203,10 +203,12 @@ document.addEventListener('click',function(e){
   }
 });
 function cekBlokirHtml(A,x){
-  if (CBP===null){ if (!CBP_MUAT){ CBP_MUAT=true; SB.penetapanBlokir().then(function(m){ CBP=m||{}; CBP_MUAT=false; [].forEach.call(document.querySelectorAll('[data-cekbl]'),function(el){ var y=(A.rkk||[]).filter(function(r){ return String(r.id)===el.getAttribute('data-cekbl'); })[0]; if (y) el.innerHTML=cekBlokirHtml(A,y); }); }); } return '<span class="note">memuat…</span>'; }
+  if (CBP===null){ if (!CBP_MUAT){ CBP_MUAT=true; Promise.all([SB.penetapanBlokir(), SB.tinjauBlokir()]).then(function(rr){ var m=rr[0]; CBT=rr[1]||{}; CBP=m||{}; CBP_MUAT=false; [].forEach.call(document.querySelectorAll('[data-cekbl]'),function(el){ var y=(A.rkk||[]).filter(function(r){ return String(r.id)===el.getAttribute('data-cekbl'); })[0]; if (y) el.innerHTML=cekBlokirHtml(A,y); }); }); } return '<span class="note">memuat…</span>'; }
   var pen=CBP[x.id];
-  if (pen) return '<span class="pill st-good"><i></i>🔒 Ditetapkan</span><br><span class="note">Rp '+rp(pen.total)+' · FA '+tgl(pen.fa_posisi)+' · '+esc(pen.oleh)+'</span>'+
-    (isPengelola()?'<br><button class="btn" type="button" data-bl-batal="'+x.id+'" data-rev="'+(x.revisi==null?'?':x.revisi)+'">Batalkan penetapan</button>':'');
+  var tj=CBT[x.id]||[], NJ={ baru:'bertanda * baru, blokir Rp 0', hilang:'tidak ada di revisi ini', turun:'jumlah di bawah blokir lama' };
+  if (pen) return '<span class="pill st-good"><i></i>🔒 '+(pen.sumber==='bawa'?'Permanen (dibawa)':'Ditetapkan')+'</span><br><span class="note">Rp '+rp(pen.total)+' · '+(pen.sumber==='bawa'?esc(pen.catatan):'FA '+tgl(pen.fa_posisi)+' · '+esc(pen.oleh))+'</span>'+
+    (tj.length?'<br><span class="note cb-msl">'+tj.length+' detail perlu ditinjau: '+esc(tj.slice(0,3).map(function(t){ return t.uraian+' ('+NJ[t.jenis]+(t.nilai?' Rp '+rp(t.nilai):'')+')'; }).join('; '))+(tj.length>3?'; …':'')+'</span>':'')+
+    (isPengelola()&&pen.sumber!=='bawa'?'<br><button class="btn" type="button" data-bl-batal="'+x.id+'" data-rev="'+(x.revisi==null?'?':x.revisi)+'">Batalkan penetapan</button>':'');
   var vs=(A.rkk||[]).map(function(v){ return { id:v.id, tahun:v.tahun, posisi:v.posisi }; }), v=vs.filter(function(y){ return y.id===x.id; })[0];
   var p=periodeSezaman(v, vs, A.periods);
   if (!p) return '<span class="note">belum ada FA TA '+x.tahun+'</span>';

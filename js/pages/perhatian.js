@@ -1,7 +1,7 @@
 /* js/pages/perhatian.js — Perlu Perhatian */
-import { esc, rp, pc, group, sum } from '../utils.js?v=202612300857';
-import { rows, subName, pill } from '../state.js?v=202612300857';
-import { card, printHead } from '../ui-components.js?v=202612300857';
+import { esc, rp, pc, group, sum } from '../utils.js?v=202612300930';
+import { rows, subName, pill } from '../state.js?v=202612300930';
+import { card, printHead } from '../ui-components.js?v=202612300930';
 
 /* ================= perlu perhatian ================= */
 export function renderPerhatian(){
