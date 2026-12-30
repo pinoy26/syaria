@@ -1,13 +1,13 @@
 /* js/pages/kelola.js — Kelola Data & Kelola Pengguna (admin) */
-import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612300942';
-import { S, FAK_ORDER, DB, BOOT, sess, isSuperAdmin, isPengelola, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612300942';
-import { card, openModal, closeModal } from '../ui-components.js?v=202612300942';
-import { SB } from '../api.js?v=202612300942';
-import { refresh } from '../nav.js?v=202612300942';
-import { reboot, loadData } from '../main.js?v=202612300942';
-import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612300942';
-import { periodeSezaman, selisihRkkFa, faPosisi } from '../blokir.js?v=202612300942';
-import { lupakanAnggaran } from './anggaran.js?v=202612300942';
+import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612301000';
+import { S, FAK_ORDER, DB, BOOT, sess, isSuperAdmin, isPengelola, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612301000';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612301000';
+import { SB } from '../api.js?v=202612301000';
+import { refresh } from '../nav.js?v=202612301000';
+import { reboot, loadData } from '../main.js?v=202612301000';
+import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612301000';
+import { periodeSezaman, selisihRkkFa, faPosisi } from '../blokir.js?v=202612301000';
+import { lupakanAnggaran } from './anggaran.js?v=202612301000';
 
 /* ================= data admin bersama (dipakai Kelola Data & Kelola Pengguna) ================= */
 function ensureAdmin(){
@@ -26,7 +26,6 @@ export function renderKelola(){
   var up='<div class="form"><label class="f" for="upJenis">Jenis file<select id="upJenis"><option value="REALISASI">Laporan Ketersediaan Dana Detail</option><option value="RKK">Rincian Kertas Kerja Satker (anggaran lengkap &amp; sumber dana)</option></select></label>'+
     '<label class="f" for="upTgl" id="upTglWrap">Tanggal posisi (tanggal unduh dari SAKTI)<input type="date" id="upTgl"></label>'+
     '<label class="f" for="upTahun" id="upTahunWrap" hidden>Tahun anggaran RKK<input type="number" id="upTahun" min="2000" max="2100" step="1" inputmode="numeric"></label>'+
-    '<label class="f" for="upTotal" id="upTotalWrap" hidden>Total pagu di SAKTI (Rp)<input type="text" id="upTotal" inputmode="numeric" placeholder="mis. 49.385.981.000" autocomplete="off"></label>'+
     '<label class="f" for="upRevisi" id="upRevisiWrap" hidden>DIPA – Revisi ke (kosongkan = otomatis)<input type="number" id="upRevisi" min="0" max="999" step="1" inputmode="numeric" placeholder="otomatis"></label>'+
     '<label class="f" for="upFile">File Excel (.xlsx / .xls)<input type="file" id="upFile" accept=".xlsx,.xls"></label>'+
     '<div><button class="btn primary" type="button" id="btnUp">Unggah &amp; proses</button></div></div><div id="upMsg" class="status-box" role="status" aria-live="polite" hidden></div>'+
@@ -339,8 +338,7 @@ function bindKelolaData(){
   var today=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
   $('upTgl').value=today;
   $('upTahun').value=BOOT.ta||new Date().getFullYear();
-  $('upJenis').onchange=function(){ var rkk=this.value==='RKK'; $('upTahunWrap').hidden=!rkk; $('upRevisiWrap').hidden=!rkk; $('upTotalWrap').hidden=!rkk; };
-  $('upTotal').oninput=function(){ var d=this.value.replace(/\D/g,''); this.value=d?new Intl.NumberFormat('id-ID').format(+d):''; };
+  $('upJenis').onchange=function(){ var rkk=this.value==='RKK'; $('upTahunWrap').hidden=!rkk; $('upRevisiWrap').hidden=!rkk; };
 
   $('btnUp').onclick=doUpload;
   [].forEach.call(document.querySelectorAll('[data-delp]'),function(b){ b.onclick=function(){
@@ -383,14 +381,12 @@ function doUpload(){
   var thData=jenis==='RKK'?tahun:parseInt(String(tg).slice(0,4),10);
   if (BOOT.ta && thData!==BOOT.ta){ upStatus('err','Sesi ini dibuka untuk TA '+BOOT.ta+', sedangkan data yang diunggah TA '+thData+'. Keluar lalu pilih TA '+thData+' di halaman Masuk, kemudian unggah lagi.'); return; }
   if (BOOT.taTutup && !isPengelola()){ upStatus('err','TA '+BOOT.ta+' sudah ditutup (tutup buku 31 Desember '+BOOT.ta+'). Hanya Admin Utama yang dapat mengunggah data TA yang sudah ditutup.'); return; }
-  var totalSakti=jenis==='RKK'?$('upTotal').value.replace(/\D/g,''):'';
-  if (jenis==='RKK' && !totalSakti){ upStatus('err','Isi total pagu RKK sesuai layar SAKTI (mis. 49.385.981.000). Unggahan hanya diterima bila total file sama persis.'); return; }
   if (jenis==='RKK' && revisi!=='' && !(/^\d{1,3}$/.test(revisi))){ upStatus('err','Nomor revisi DIPA harus angka 0–999, atau kosongkan agar dihitung otomatis.'); return; }
   if (typeof XLSX==='undefined'){ upGagal('Pembaca Excel gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.'); return; }
   upButton(true); upStatus('busy','Memeriksa usulan revisi yang sedang berjalan…');
   cekUsulanBerjalan(jenis, jenis==='RKK'?tahun:parseInt(String(tg).slice(0,4),10)).then(function(lanjut){
     if (!lanjut){ upButton(false); var m=$('upMsg'); if(m) m.hidden=true; return; }
-    bacaDanUnggah(f, jenis, tg, tahun, revisi, totalSakti?+totalSakti:null);
+    bacaDanUnggah(f, jenis, tg, tahun, revisi, null);
   });
 }
 /* Peringatan sebelum unggah: RKK baru membuat usulan draf/diajukan/dikembalikan tidak dapat dikirim
