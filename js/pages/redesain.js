@@ -7,13 +7,13 @@
    → Akun → Header 1 (">") → Header 2 (">>") → Detail. Pilih baris, lalu pakai tombol di bilah alat:
    Rekam Header 1 / Rekam Header 2 / Rekam Detail / Ubah / Hapus. Perubahan disimpan ke database lewat
    simpan_salinan (struktur & item terblokir dijaga di server; aturan revisi diperiksa saat diajukan). */
-import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612300930';
-import { S, sess, isSuperAdmin, isPengelola, punya, KODE_KL, KODE_IND, labelStatus, taTutup } from '../state.js?v=202612300930';
-import { card, openModal, closeModal } from '../ui-components.js?v=202612300930';
-import { SB } from '../api.js?v=202612300930';
-import { refresh, daftarSub } from '../nav.js?v=202612300930';
-import { bandingRKK } from './anggaran.js?v=202612300930';
-import { lupakanUsulan } from './usulan.js?v=202612300930';
+import { $, esc, rp, tgl, labelVersi, toast, tanya, errMsg } from '../utils.js?v=202612300942';
+import { S, sess, isSuperAdmin, isPengelola, punya, KODE_KL, KODE_IND, labelStatus, taTutup } from '../state.js?v=202612300942';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612300942';
+import { SB } from '../api.js?v=202612300942';
+import { refresh, daftarSub } from '../nav.js?v=202612300942';
+import { bandingRKK } from './anggaran.js?v=202612300942';
+import { lupakanUsulan } from './usulan.js?v=202612300942';
 
 var BISA_EDIT = ['draf', 'dikembalikan'], AKTIF = ['draf', 'diajukan', 'dikembalikan', 'disetujui'];
 var R = { lihat: null, cekKey: {}, daftar: null, mode: null, u: null, rows: null, basis: null, bl: {}, rk: {}, bas: [], vs: null, dv: null, sel: null, kotor: false, memuat: false, err: null, simpan: false };
@@ -196,7 +196,8 @@ function muatDipa(){
     var v = vs.filter(function(x){ return x.id === R.dv; })[0];
     if (!v){ var th = Math.max.apply(null, vs.map(function(x){ return x.tahun; })), sm = vs.filter(function(x){ return x.tahun === th; }); v = sm[sm.length - 1]; }
     return Promise.all([SB.anggaranItem(v.id), SB.blokirItem(v.id), SB.penetapanBlokir()]).then(function(r){
-      R.dv = v.id; R.u = { dipa: true, id: 'dipa-' + v.id, versi: v, kunci: v.id }; R.pen = (r[2] || {})[v.id] || null;
+      R.dv = v.id; R.u = { dipa: true, id: 'dipa-' + v.id, versi: v, kunci: v.id }; R.pen = (r[2] || {})[v.id] || null; R.jenisBl = {};
+      if (R.pen) SB.blokirTetap(v.id).then(function(m){ R.jenisBl = m._jenis || {}; }).catch(function(){});
       R.basis = {}; R.rows = r[0].map(function(b){ R.basis[b.id] = b; var x = {}; Object.keys(b).forEach(function(k){ x[k] = b[k]; }); x.anggaran_id = b.id; return x; });
       R.bl = r[1]; R.sel = null; R.kotor = false;
     });
@@ -507,7 +508,7 @@ function pilihan(baris){
   }
   if (dipa){
     if (b.jenis !== 'item') o.ket = 'Blokir diatur per detail: pilih baris detail.';
-    else if (R.pen){ o.blokir = isPengelola(); o.ket = '🔒 Blokir versi ini DITETAPKAN (Rp ' + rp(blk(b.r).blokir) + ')' + (isPengelola() ? ' — koreksi hanya oleh Admin Utama dengan alasan.' : '.'); }
+    else if (R.pen){ var jb = blk(b.r).blokir; o.blokir = isPengelola(); o.ket = '🔒 Blokir terkunci' + (jb ? ': Rp ' + rp(jb) + ' · ' + ((R.jenisBl || {})[b.r.anggaran_id] === 'TERPUSAT' ? 'Terpusat' : 'Mandiri') : ' (tidak diblokir)') + (isPengelola() ? ' — pasang/buka blokir lewat tombol Blokir (Admin Utama, dengan dasar surat).' : '.'); }
     else if (b.r.blokir) o.ket = 'Blokir "' + b.r.uraian + '" berasal dari RKK SAKTI (Rp ' + rp(blk(b.r).blokir) + ') dan dikunci.';
     else { o.blokir = true; o.ket = 'Detail: ' + b.r.uraian + (blk(b.r).blokir ? ' · blokir manual Rp ' + rp(blk(b.r).blokir) : ''); }
     return o;
@@ -726,13 +727,15 @@ function gantiAkun(ang, a){
 /* Admin perencanaan: blokir manual pada detail yang tidak bertanda * di RKK */
 function formBlokir(r){
   var i = blk(r), tetap = !!R.pen;
-  openModal('<div class="modal-hd"><div><span class="note">' + esc(r.akun + ' ' + (r.akun_n || '')) + '</span><h3>Ubah Blokir</h3></div><button type="button" class="icon" data-modal-close aria-label="Tutup">' + IC_X + '</button></div>' +
+  openModal('<div class="modal-hd"><div><span class="note">' + esc(r.akun + ' ' + (r.akun_n || '')) + '</span><h3>' + (tetap ? 'Pasang / Buka Blokir' : 'Ubah Blokir') + '</h3></div><button type="button" class="icon" data-modal-close aria-label="Tutup">' + IC_X + '</button></div>' +
     '<form id="rdForm" class="rd-form" novalidate><p style="margin:0"><b>' + esc(r.uraian) + '</b><br><span class="note">' + vol(r.volume) + ' ' + esc(r.satuan) + ' × Rp ' + rp(r.harga) + ' = Rp ' + rp(r.jumlah) + '</span></p>' +
     '<div class="rd-blokir"><label class="chk"><input type="checkbox" id="rdBlOn"' + (i.blokir ? ' checked' : '') + '><span>Blokir</span></label>' +
     '<input type="text" id="rdBlNilai" class="rd-blnilai" inputmode="decimal" value="' + (i.blokir ? rp(i.blokir) : '') + '" placeholder="nilai blokir"' + (i.blokir ? '' : ' disabled') + ' aria-label="Nilai blokir">' +
     '<button type="button" class="btn" id="rdBlPenuh">Blokir penuh</button></div>' +
-    (tetap ? '<p class="note" style="margin:0">Blokir versi ini sudah <b>ditetapkan</b>. Koreksi dipakai bila di SAKTI ada buka blokir / blokir tambahan tanpa revisi DIPA. Tercatat di riwayat blokir.</p>' +
-      '<label class="f" for="rdBlAlasan">Alasan koreksi (wajib)<input type="text" id="rdBlAlasan" maxlength="300" placeholder="mis. buka blokir SAKTI 5 Jan 2027"></label>'
+    (tetap ? '<p class="note" style="margin:0">Blokir terkunci. Isi nilai blokir yang berlaku sekarang di SAKTI (0 = dibuka seluruhnya). Perubahan ikut dibawa ke revisi berikutnya dan tercatat di riwayat blokir.</p>' +
+      '<label class="f" for="rdBlJenis">Jenis blokir<select id="rdBlJenis"><option value="MANDIRI"' + ((R.jenisBl || {})[r.anggaran_id] === 'TERPUSAT' ? '' : ' selected') + '>Mandiri — dipasang/dibuka satker lewat SAKTI web</option><option value="TERPUSAT"' + ((R.jenisBl || {})[r.anggaran_id] === 'TERPUSAT' ? ' selected' : '') + '>Terpusat — dipasang/dibuka langsung oleh pusat</option></select></label>' +
+      '<label class="f" for="rdBlDasar">Dasar surat (wajib)<input type="text" id="rdBlDasar" maxlength="200" placeholder="nomor ND/surat pusat atau surat satker"></label>' +
+      '<label class="f" for="rdBlAlasan">Keterangan (wajib)<input type="text" id="rdBlAlasan" maxlength="300" placeholder="mis. buka blokir untuk kegiatan wisuda"></label>'
     : '<p class="note" style="margin:0">Blokir manual berlaku di LANTERA untuk TA ini: fakultas/unit melihat nilainya terkunci dan tidak dapat menggeser bagian yang diblokir. Hilangkan centang untuk melepas blokir manual.</p>') +
     '<div id="rdMsg" class="status-box s-err" role="alert" hidden></div><div class="tools"><button type="submit" class="btn primary">Simpan blokir</button><button type="button" class="btn" data-modal-close>Batal</button></div></form>');
   [].forEach.call(document.querySelectorAll('#modal [data-modal-close]'), function(x){ x.onclick = closeModal; });
@@ -745,11 +748,12 @@ function formBlokir(r){
     if (n == null || isNaN(n) || n < 0) return salah('Isi nilai blokir dengan angka.');
     n = Math.round(n);
     if (n > r.jumlah) return salah('Nilai blokir tidak boleh melebihi jumlah item (Rp ' + rp(r.jumlah) + ').');
-    var alasan = tetap ? $('rdBlAlasan').value.trim() : '';
-    if (tetap && !alasan) return salah('Isi alasan koreksi blokir.');
+    var alasan = tetap ? $('rdBlAlasan').value.trim() : '', dasar = tetap ? $('rdBlDasar').value.trim() : '', jenis = tetap ? $('rdBlJenis').value : '';
+    if (tetap && !dasar) return salah('Isi dasar surat (nomor ND/surat pusat atau surat satker).');
+    if (tetap && !alasan) return salah('Isi keterangan perubahan blokir.');
     var tombol = this.querySelector('[type=submit]'); tombol.disabled = true;
-    (tetap ? SB.ubahBlokirTetap(R.u.versi.id, r.anggaran_id, n, alasan) : SB.aturBlokirManual(r.anggaran_id, n)).then(function(){ return SB.blokirItem(R.u.versi.id); }).then(function(m){
-      R.bl = m; closeModal(); toast(n ? 'Blokir manual Rp ' + rp(n) + ' dipasang pada "' + r.uraian + '".' : 'Blokir manual "' + r.uraian + '" dilepas.', 'ok', 'Blokir disimpan'); gambarUlang();
+    (tetap ? SB.ubahBlokirTetap(R.u.versi.id, r.anggaran_id, n, alasan, jenis, dasar).then(function(){ if (n){ R.jenisBl[r.anggaran_id] = jenis; } else delete R.jenisBl[r.anggaran_id]; }) : SB.aturBlokirManual(r.anggaran_id, n)).then(function(){ return SB.blokirItem(R.u.versi.id); }).then(function(m){
+      R.bl = m; closeModal(); toast(tetap ? 'Blokir "' + r.uraian + '" menjadi Rp ' + rp(n) + ' (' + (jenis === 'TERPUSAT' ? 'terpusat' : 'mandiri') + '), dibawa ke revisi berikutnya.' : n ? 'Blokir manual Rp ' + rp(n) + ' dipasang pada "' + r.uraian + '".' : 'Blokir manual "' + r.uraian + '" dilepas.', 'ok', 'Blokir disimpan'); gambarUlang();
     }).catch(function(x){ tombol.disabled = false; salah(errMsg(x)); });
   };
 }

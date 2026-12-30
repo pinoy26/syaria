@@ -1,6 +1,6 @@
 /* js/api.js — Lapisan Supabase: autentikasi, baca data, unggah, kelola pengguna */
-import { BOOT, taTersimpan } from './state.js?v=202612300930';
-import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612300930';
+import { BOOT, taTersimpan } from './state.js?v=202612300942';
+import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612300942';
 
 export var SBC = null; // klien supabase
 export var SB = {};
@@ -661,9 +661,13 @@ SB.lupakanPenetapan = function(){ CACHE_PEN = null; };
 /* detail yang perlu ditinjau setelah blokir dibawa ke revisi baru: { versi_id: [ {jenis, uraian, nilai} ] } */
 SB.tinjauBlokir = function(){ return SBC.from('blokir_tinjau').select('versi_id,jenis,uraian,nilai').order('id').then(function(r){ if (r.error) throw r.error; var m = {}; (r.data || []).forEach(function(x){ (m[x.versi_id] = m[x.versi_id] || []).push(x); }); return m; }).catch(function(){ return {}; }); };
 SB.blokirTetap = function(versiId){
-  return sbAll(function(){ return SBC.from('blokir_tetap').select('anggaran_id,nilai').eq('versi_id', versiId).order('anggaran_id'); })
-    .then(function(rs){ var m = {}; (rs || []).forEach(function(x){ m[x.anggaran_id] = +x.nilai || 0; }); return m; });
+  /* peta { anggaran_id: nilai }; jenis per detail di properti tak-terhitung _jenis { anggaran_id: 'MANDIRI'|'TERPUSAT' } */
+  return sbAll(function(){ return SBC.from('blokir_tetap').select('anggaran_id,nilai,jenis').eq('versi_id', versiId).order('anggaran_id'); })
+    .then(function(rs){ var m = {}, j = {}; (rs || []).forEach(function(x){ m[x.anggaran_id] = +x.nilai || 0; j[x.anggaran_id] = x.jenis || 'MANDIRI'; });
+      Object.defineProperty(m, '_jenis', { value: j, enumerable: false }); return m; });
 };
 SB.tetapkanBlokir = function(versiId, catatan){ CACHE_PEN = null; return rpc('tetapkan_blokir', { p_versi_id: versiId, p_catatan: catatan || '' }); };
-SB.ubahBlokirTetap = function(versiId, anggaranId, nilai, alasan){ CACHE_PEN = null; return rpc('ubah_blokir_tetap', { p_versi_id: versiId, p_anggaran_id: anggaranId, p_nilai: nilai, p_alasan: alasan || '' }); };
+SB.ubahBlokirTetap = function(versiId, anggaranId, nilai, alasan, jenis, dasar){ CACHE_PEN = null; return rpc('ubah_blokir_tetap', { p_versi_id: versiId, p_anggaran_id: anggaranId, p_nilai: nilai, p_alasan: alasan || '', p_jenis: jenis || 'MANDIRI', p_dasar: dasar || '' }); };
+/* jumlah blokir per jenis per versi: { versi_id: { MANDIRI: n, TERPUSAT: n } } */
+SB.blokirPerJenis = function(){ return sbAll(function(){ return SBC.from('blokir_tetap').select('versi_id,jenis,nilai').order('versi_id'); }).then(function(rs){ var m = {}; (rs || []).forEach(function(x){ var v = m[x.versi_id] = m[x.versi_id] || { MANDIRI: 0, TERPUSAT: 0 }; v[x.jenis || 'MANDIRI'] += +x.nilai || 0; }); return m; }).catch(function(){ return {}; }); };
 SB.batalPenetapanBlokir = function(versiId, alasan){ CACHE_PEN = null; return rpc('batal_penetapan_blokir', { p_versi_id: versiId, p_alasan: alasan || '' }); };

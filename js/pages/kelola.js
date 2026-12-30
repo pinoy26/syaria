@@ -1,13 +1,13 @@
 /* js/pages/kelola.js — Kelola Data & Kelola Pengguna (admin) */
-import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612300930';
-import { S, FAK_ORDER, DB, BOOT, sess, isSuperAdmin, isPengelola, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612300930';
-import { card, openModal, closeModal } from '../ui-components.js?v=202612300930';
-import { SB } from '../api.js?v=202612300930';
-import { refresh } from '../nav.js?v=202612300930';
-import { reboot, loadData } from '../main.js?v=202612300930';
-import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612300930';
-import { periodeSezaman, selisihRkkFa, faPosisi } from '../blokir.js?v=202612300930';
-import { lupakanAnggaran } from './anggaran.js?v=202612300930';
+import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612300942';
+import { S, FAK_ORDER, DB, BOOT, sess, isSuperAdmin, isPengelola, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612300942';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612300942';
+import { SB } from '../api.js?v=202612300942';
+import { refresh } from '../nav.js?v=202612300942';
+import { reboot, loadData } from '../main.js?v=202612300942';
+import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612300942';
+import { periodeSezaman, selisihRkkFa, faPosisi } from '../blokir.js?v=202612300942';
+import { lupakanAnggaran } from './anggaran.js?v=202612300942';
 
 /* ================= data admin bersama (dipakai Kelola Data & Kelola Pengguna) ================= */
 function ensureAdmin(){
@@ -175,18 +175,18 @@ function ikatAturan(){
 /* ---------- Cek blokir per versi RKK: blokir hitungan LANTERA harus = pagu RKK − pagu FA sezaman (selisih itu = blokir SAKTI).
    Mendeteksi FA yang sudah mengikuti revisi berikutnya, versi tanpa FA selama berlaku, atau pasangan item yang meleset. */
 var CB={};
-var CBP=null, CBP_MUAT=false, CBT={};   /* penetapan blokir per versi; CBT = detail perlu ditinjau */
+var CBP=null, CBP_MUAT=false, CBT={}, CBJ={};   /* penetapan blokir per versi; CBT = detail perlu ditinjau */
 function segarkanBlokir(){ CBP=null; CB={}; SB.lupakanPenetapan(); lupakanAnggaran(); S.admin=null; refresh(); }
 /* tombol di kolom Cek blokir (sel dirender ulang secara asinkron → delegasi klik) */
 document.addEventListener('click',function(e){
   var t=e.target.closest('[data-bl-tetap]');
   if (t){
     var id=+t.getAttribute('data-bl-tetap'), rev=t.getAttribute('data-rev'), tot=+t.getAttribute('data-total'), fa=t.getAttribute('data-fa'), sel=+t.getAttribute('data-selaras');
-    tanya({ judul:'Tetapkan blokir DIPA – Revisi ke '+rev+'?', bahaya:false, ya:'Tetapkan',
+    tanya({ judul:'Kunci blokir TA (mulai DIPA – Revisi ke '+rev+')?', bahaya:false, ya:'Kunci blokir',
       pesan:(sel?'⚠ '+sel+' detail tanpa blokir berbeda pagu dengan FA '+tgl(fa)+' — pastikan FA ini memang dari versi DIPA yang sama. ':'')+
-        'Total blokir Rp '+rp(tot)+' (hasil RKK − FA '+tgl(fa)+') disimpan sebagai angka TETAP per detail. Unggahan FA berikutnya tidak mengubahnya; perubahan hanya lewat koreksi Admin Utama dengan alasan.' })
+        'Blokir Rp '+rp(tot)+' (hasil RKK − FA '+tgl(fa)+') dikunci per detail sebagai blokir mandiri dan dibawa ke semua revisi berikutnya. Unggahan FA tidak mengubahnya; pasang/buka blokir hanya lewat Admin Utama (Belanja Redesain → Blokir, dengan dasar surat).' })
     .then(function(ya){ if (!ya) return; t.disabled=true;
-      SB.tetapkanBlokir(id,'').then(function(r){ toast('Blokir Revisi ke '+rev+' ditetapkan: Rp '+rp(r.total)+' pada '+r.detail+' detail.','ok','Blokir ditetapkan'); segarkanBlokir(); })
+      SB.tetapkanBlokir(id,'').then(function(r){ toast('Blokir dikunci: Rp '+rp(r.total)+' pada '+r.detail+' detail (ikut '+(r.dibawa_ke||0)+' revisi berikutnya).','ok','Blokir dikunci'); segarkanBlokir(); })
         .catch(function(x){ t.disabled=false; toast(errMsg(x),'err','Belum ditetapkan'); }); });
     return;
   }
@@ -203,12 +203,14 @@ document.addEventListener('click',function(e){
   }
 });
 function cekBlokirHtml(A,x){
-  if (CBP===null){ if (!CBP_MUAT){ CBP_MUAT=true; Promise.all([SB.penetapanBlokir(), SB.tinjauBlokir()]).then(function(rr){ var m=rr[0]; CBT=rr[1]||{}; CBP=m||{}; CBP_MUAT=false; [].forEach.call(document.querySelectorAll('[data-cekbl]'),function(el){ var y=(A.rkk||[]).filter(function(r){ return String(r.id)===el.getAttribute('data-cekbl'); })[0]; if (y) el.innerHTML=cekBlokirHtml(A,y); }); }); } return '<span class="note">memuat…</span>'; }
+  if (CBP===null){ if (!CBP_MUAT){ CBP_MUAT=true; Promise.all([SB.penetapanBlokir(), SB.tinjauBlokir(), SB.blokirPerJenis()]).then(function(rr){ var m=rr[0]; CBT=rr[1]||{}; CBJ=rr[2]||{}; CBP=m||{}; CBP_MUAT=false; [].forEach.call(document.querySelectorAll('[data-cekbl]'),function(el){ var y=(A.rkk||[]).filter(function(r){ return String(r.id)===el.getAttribute('data-cekbl'); })[0]; if (y) el.innerHTML=cekBlokirHtml(A,y); }); }); } return '<span class="note">memuat…</span>'; }
   var pen=CBP[x.id];
   var tj=CBT[x.id]||[], NJ={ baru:'bertanda * baru, blokir Rp 0', hilang:'tidak ada di revisi ini', turun:'jumlah di bawah blokir lama' };
-  if (pen) return '<span class="pill st-good"><i></i>🔒 '+(pen.sumber==='bawa'?'Permanen (dibawa)':'Ditetapkan')+'</span><br><span class="note">Rp '+rp(pen.total)+' · '+(pen.sumber==='bawa'?esc(pen.catatan):'FA '+tgl(pen.fa_posisi)+' · '+esc(pen.oleh))+'</span>'+
-    (tj.length?'<br><span class="note cb-msl">'+tj.length+' detail perlu ditinjau: '+esc(tj.slice(0,3).map(function(t){ return t.uraian+' ('+NJ[t.jenis]+(t.nilai?' Rp '+rp(t.nilai):'')+')'; }).join('; '))+(tj.length>3?'; …':'')+'</span>':'')+
-    (isPengelola()&&pen.sumber!=='bawa'?'<br><button class="btn" type="button" data-bl-batal="'+x.id+'" data-rev="'+(x.revisi==null?'?':x.revisi)+'">Batalkan penetapan</button>':'');
+  var jj=CBJ[x.id]||{ MANDIRI:0, TERPUSAT:0 };
+  if (pen) return '<span class="pill st-good"><i></i>🔒 Blokir terkunci</span><br><span class="note">Rp '+rp(pen.total)+' · mandiri Rp '+rp(jj.MANDIRI)+(jj.TERPUSAT?' · terpusat Rp '+rp(jj.TERPUSAT):'')+'</span>'+
+    (tj.length?'<br><span class="note cb-msl">'+tj.length+' detail perlu ditinjau: '+esc(tj.slice(0,3).map(function(t){ return t.uraian+' ('+NJ[t.jenis]+(t.nilai?' Rp '+rp(t.nilai):'')+')'; }).join('; '))+(tj.length>3?'; …':'')+'</span>':'');
+  /* TA ini sudah punya blokir terkunci di versi lain: versi ini akan ikut terkunci saat RKK-nya disimpan ulang */
+  var taKunci=(A.rkk||[]).some(function(r){ return r.tahun===x.tahun && CBP[r.id]; });
   var vs=(A.rkk||[]).map(function(v){ return { id:v.id, tahun:v.tahun, posisi:v.posisi }; }), v=vs.filter(function(y){ return y.id===x.id; })[0];
   var p=periodeSezaman(v, vs, A.periods);
   if (!p) return '<span class="note">belum ada FA TA '+x.tahun+'</span>';
@@ -221,9 +223,9 @@ function cekBlokirHtml(A,x){
   if (ks===undefined){ CB['s|'+kc]=null; Promise.all([SB.anggaranItem(x.id), faPosisi(p)]).then(function(r){ CB['s|'+kc]=selisihRkkFa(r[0], r[1]).jumlah; var el=document.querySelector('[data-cekbl="'+x.id+'"]'); if (el) el.innerHTML=cekBlokirHtml(A,x); }).catch(function(){ CB['s|'+kc]=-1; }); }
   var masalah=p<x.posisi?'tidak ada FA selama versi ini berlaku (memakai FA '+tgl(p)+')':harap<0?'pagu FA '+tgl(p)+' lebih besar dari pagu RKK — FA sudah mengikuti revisi berikutnya':Math.abs(c-harap)>=1?'blokir Rp '+rp(c)+' ≠ RKK − FA Rp '+rp(harap):
     ks>0?ks+' detail tanpa blokir berbeda pagu dengan FA '+tgl(p)+' — FA kemungkinan dari revisi DIPA lain (unggah RKK revisinya)':'';
-  var tombolTetap=isPengelola() && c!=null && c>=0 && !(p<x.posisi) && !(harap<0) && Math.abs(c-harap)<1
-    ? '<br><button class="btn primary" type="button" data-bl-tetap="'+x.id+'" data-rev="'+(x.revisi==null?'?':x.revisi)+'" data-total="'+c+'" data-fa="'+p+'" data-selaras="'+(ks>0?ks:0)+'">Tetapkan blokir</button>' : '';
-  return '<span class="pill '+(masalah?'st-warn':'st-good')+'"><i></i>'+(masalah?'Periksa':'Cocok')+' · belum ditetapkan</span>'+tombolTetap+'<br><span class="note">Rp '+rp(c)+' · FA '+tgl(p)+'</span>'+(masalah?'<br><span class="note cb-msl">'+esc(masalah)+'</span>':'');
+  var tombolTetap=isPengelola() && !taKunci && c!=null && c>=0 && !(p<x.posisi) && !(harap<0) && Math.abs(c-harap)<1
+    ? '<br><button class="btn primary" type="button" data-bl-tetap="'+x.id+'" data-rev="'+(x.revisi==null?'?':x.revisi)+'" data-total="'+c+'" data-fa="'+p+'" data-selaras="'+(ks>0?ks:0)+'">Kunci blokir</button>' : '';
+  return '<span class="pill '+(masalah?'st-warn':'st-good')+'"><i></i>'+(masalah?'Periksa':'Cocok')+' · belum dikunci</span>'+tombolTetap+'<br><span class="note">Rp '+rp(c)+' · FA '+tgl(p)+'</span>'+(masalah?'<br><span class="note cb-msl">'+esc(masalah)+'</span>':'');
 }
 /* sebelum menyimpan FA: pagu berubah dibanding FA sebelumnya tanpa RKK revisi baru di antaranya → tanya dulu */
 function periksaUrutanFA(tg){
@@ -289,7 +291,7 @@ function awasiBlokirTetap(rkk, rows, fa){
 function rkkHtml(A){
   var v=(A.rkk||[]).slice().reverse();
   if (!v.length) return '<div class="empty">Belum ada RKK lengkap yang tersimpan. Unggah file "Rincian Kertas Kerja Satker" dari SAKTI lewat formulir di atas.</div>';
-  return '<div class="tbl"><table><thead><tr><th>Revisi DIPA</th><th>Posisi</th><th>TA</th><th>Diunggah</th><th>File</th><th class="n">Item</th><th class="n">Pagu (termasuk blokir)</th><th class="n">Item blokir</th><th>Cek blokir</th><th></th></tr></thead><tbody>'+
+  return '<div class="tbl"><table><thead><tr><th>Revisi DIPA</th><th>Posisi</th><th>TA</th><th>Diunggah</th><th>File</th><th class="n">Item</th><th class="n">Pagu (termasuk blokir)</th><th class="n">Item blokir</th><th>Blokir</th><th></th></tr></thead><tbody>'+
     v.map(function(x){ return '<tr><td class="nowrap">Revisi ke <input type="number" class="us-in" style="width:64px" min="0" max="999" step="1" inputmode="numeric" value="'+(x.revisi==null?'':x.revisi)+'" data-revrkk="'+x.id+'" aria-label="Nomor revisi DIPA posisi '+tgl(x.posisi)+'"></td><td><b>'+tgl(x.posisi)+'</b></td><td>'+x.tahun+'</td><td>'+esc(x.diunggah)+'<br><span class="note">'+esc(x.pengunggah)+'</span></td><td>'+esc(x.file)+'</td><td class="n">'+rp(x.item)+'</td><td class="n">'+rp(x.pagu)+'</td><td class="n">'+rp(x.blokir)+'</td><td class="cb-cell" data-cekbl="'+x.id+'">'+cekBlokirHtml(A,x)+'</td><td><button class="btn" type="button" data-delrkk="'+x.posisi+'" data-th="'+x.tahun+'">Hapus</button></td></tr>'; }).join('')+
     '</tbody></table></div>';
 }
