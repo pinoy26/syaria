@@ -1,10 +1,10 @@
 /* js/pages/riwayat.js — Riwayat & Revisi */
-import { $, esc, rp, pc, poin, tgl, group, sum, errMsg } from '../utils.js?v=202612112201';
-import { S, BOOT, DB, rows } from '../state.js?v=202612112201';
-import { card, printHead } from '../ui-components.js?v=202612112201';
-import { unitSort } from './analisis.js?v=202612112201';
-import { trendKey } from './ringkasan.js?v=202612112201';
-import { SB } from '../api.js?v=202612112201';
+import { $, esc, rp, pc, poin, tgl, group, sum, errMsg } from '../utils.js?v=202612300857';
+import { S, BOOT, DB, rows } from '../state.js?v=202612300857';
+import { card, printHead } from '../ui-components.js?v=202612300857';
+import { unitSort } from './analisis.js?v=202612300857';
+import { trendKey } from './ringkasan.js?v=202612300857';
+import { SB } from '../api.js?v=202612300857';
 
 /* ================= riwayat & revisi ================= */
 export function renderRiwayat(){

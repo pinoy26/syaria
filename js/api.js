@@ -1,6 +1,6 @@
 /* js/api.js — Lapisan Supabase: autentikasi, baca data, unggah, kelola pengguna */
-import { BOOT, taTersimpan } from './state.js?v=202612112201';
-import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612112201';
+import { BOOT, taTersimpan } from './state.js?v=202612300857';
+import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612300857';
 
 export var SBC = null; // klien supabase
 export var SB = {};
@@ -220,7 +220,8 @@ SB.unggah = function(jenis, tanggal, namaFile, rowsX, tahun, revisi, totalSakti,
   var res = parseRealisasi(rowsX);
   /* pengaman urutan unggah: pagu FA berubah tanpa RKK revisi baru = tanda DIPA sudah direvisi → konfirmasi dulu */
   var paguFA = res.items.reduce(function(a, it){ return a + (+it.pagu || 0); }, 0);
-  return (periksaFA ? periksaFA(paguFA) : Promise.resolve(true)).then(function(lanjut){
+  var faDetail = res.items.map(function(it){ return { prog: it.program, kro: it.kro, ro: it.ro, sub: it.sub, akun: it.akun, item: it.item, pagu: +it.pagu || 0, no: it.no }; });
+  return (periksaFA ? periksaFA(paguFA, faDetail) : Promise.resolve(true)).then(function(lanjut){
     if (!lanjut) return { batal: true };
     return simpanFA(res, tanggal, namaFile);
   });
@@ -649,3 +650,17 @@ SB.dataKonsol = function(){
 SB.auditPengaturan = function(n){ return SBC.from('audit_pengaturan').select('*').order('id', { ascending: false }).limit(n || 200).then(function(r){ if (r.error) throw r.error; return r.data || []; }); };
 /* pengaturan fitur & akses milik TA tertentu (TA yang masih mewarisi: disalin dari tahun warisan) */
 SB.buatModulAksesTahun = function(tahun){ return rpc('simpan_modul_akses', { p_rows: [], p_tahun: +tahun }); };
+/* ---------- penetapan blokir: angka tetap per versi RKK (Admin Utama) ---------- */
+var CACHE_PEN = null;
+SB.penetapanBlokir = function(){
+  return CACHE_PEN || (CACHE_PEN = SBC.from('blokir_penetapan').select('*').then(function(r){ if (r.error) throw r.error; var m = {}; (r.data || []).forEach(function(x){ m[x.versi_id] = x; }); return m; })
+    .catch(function(){ CACHE_PEN = null; return {}; }));
+};
+SB.lupakanPenetapan = function(){ CACHE_PEN = null; };
+SB.blokirTetap = function(versiId){
+  return sbAll(function(){ return SBC.from('blokir_tetap').select('anggaran_id,nilai').eq('versi_id', versiId).order('anggaran_id'); })
+    .then(function(rs){ var m = {}; (rs || []).forEach(function(x){ m[x.anggaran_id] = +x.nilai || 0; }); return m; });
+};
+SB.tetapkanBlokir = function(versiId, catatan){ CACHE_PEN = null; return rpc('tetapkan_blokir', { p_versi_id: versiId, p_catatan: catatan || '' }); };
+SB.ubahBlokirTetap = function(versiId, anggaranId, nilai, alasan){ CACHE_PEN = null; return rpc('ubah_blokir_tetap', { p_versi_id: versiId, p_anggaran_id: anggaranId, p_nilai: nilai, p_alasan: alasan || '' }); };
+SB.batalPenetapanBlokir = function(versiId, alasan){ CACHE_PEN = null; return rpc('batal_penetapan_blokir', { p_versi_id: versiId, p_alasan: alasan || '' }); };

@@ -1917,3 +1917,6 @@ body.konsol #pageTools, body.konsol #btnFilterToggle, body.konsol #btnBerita, bo
 .kn-cek li{padding:8px 10px;border:1px solid var(--line, #e4e7ee);border-radius:10px}
 tr.kn-aktif td{background:rgba(37,99,235,.05)}
 .kn-rinci{font-size:12.5px;max-width:520px}
+/* Belanja Redesain: detail di bawah batas minimal (blokir + realisasi terbaru) */
+tr.rd-bawah td{ box-shadow:inset 3px 0 0 #d92d20; background:rgba(217,45,32,.06); }
+.rd-bawah-box ul{ margin:6px 0; padding-left:18px; }

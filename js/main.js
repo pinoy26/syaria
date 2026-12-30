@@ -1,14 +1,14 @@
 /* js/main.js — titik masuk: memuat data, mengikat event top-level, boot aplikasi */
-import { $, tgl, blnTahun, esc, errMsg, toast, yearFrac } from './utils.js?v=202612112201';
-import { S, setDB, setD, setWAKTU, setALL, setBoot, setAK, BOOT, ALL, EMPTY_F, KONSOL, simpanTA, urutTahun, tahunKini } from './state.js?v=202612112201';
-import { SB, SBC, sbInit, pasangTASesi } from './api.js?v=202612112201';
-import { closeModal } from './ui-components.js?v=202612112201';
-import { refresh, pulihkanDariAlamat, openSheet, closeSheet, sheetOpen, openFilterDrawer, closeFilterDrawer, filterDrawerOpen } from './nav.js?v=202612112201';
-import { tampilMasuk } from './auth.js?v=202612112201';
-import { bukaUbahSandi } from './akun.js?v=202612112201';
-import { rkkUntuk, hitungBlokir, barisBlokir } from './blokir.js?v=202612112201';
-import { muatBeritaDasbor, bukaBeritaDasbor, bukaDariUrl } from './berita.js?v=202612112201';
-import { periksaAwal, pantauAktivitas, pesanKeluar } from './sesi.js?v=202612112201';
+import { $, tgl, blnTahun, esc, errMsg, toast, yearFrac } from './utils.js?v=202612300857';
+import { S, setDB, setD, setWAKTU, setALL, setBoot, setAK, BOOT, ALL, EMPTY_F, KONSOL, simpanTA, urutTahun, tahunKini } from './state.js?v=202612300857';
+import { SB, SBC, sbInit, pasangTASesi } from './api.js?v=202612300857';
+import { closeModal } from './ui-components.js?v=202612300857';
+import { refresh, pulihkanDariAlamat, openSheet, closeSheet, sheetOpen, openFilterDrawer, closeFilterDrawer, filterDrawerOpen } from './nav.js?v=202612300857';
+import { tampilMasuk } from './auth.js?v=202612300857';
+import { bukaUbahSandi } from './akun.js?v=202612300857';
+import { rkkUntuk, blokirVersi, barisBlokir } from './blokir.js?v=202612300857';
+import { muatBeritaDasbor, bukaBeritaDasbor, bukaDariUrl } from './berita.js?v=202612300857';
+import { periksaAwal, pantauAktivitas, pesanKeluar } from './sesi.js?v=202612300857';
 
 export function setData(d){
   setDB(d); setD(d.dims); setWAKTU(yearFrac(d.periode));
@@ -25,12 +25,14 @@ export function loadData(periode){
     setData(d);
     /* pagu blokir: RKK (pagu penuh) − FA Detail (pagu setelah blokir), sebagai baris "Pagu diblokir" */
     d.blokir=null;
-    if (rkk && rkk.rows.length){
-      var h=hitungBlokir(rkk.rows, ALL);
-      d.blokir={ total:h.total, versi:rkk.versi, kelompok:Object.keys(h.kelompok).length };
-      if (h.total>0) setALL(ALL.concat(barisBlokir(h)));
-    }
-    S.open={}; refresh();
+    /* angka blokir TETAP bila versi RKK sudah ditetapkan Admin Utama; selain itu RKK − FA */
+    return (rkk && rkk.rows.length ? blokirVersi(rkk.versi.id, rkk.rows, ALL) : Promise.resolve(null)).then(function(h){
+      if (h){
+        d.blokir={ total:h.total, versi:rkk.versi, kelompok:Object.keys(h.kelompok).length, tetap:!!h.tetap };
+        if (h.total>0) setALL(ALL.concat(barisBlokir(h)));
+      }
+      S.open={}; refresh();
+    });
   }).catch(function(e){ $('page').innerHTML='<div class="glass card">'+esc(errMsg(e))+'</div>'; });
 }
 /* pemilih Tahun Anggaran + Posisi data: daftar posisi hanya berisi tanggal di tahun anggaran terpilih,

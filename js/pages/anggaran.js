@@ -1,13 +1,13 @@
 /* js/pages/anggaran.js — Monev Anggaran: Ringkasan Anggaran, Anggaran per Unit, Rincian Anggaran (RKK)
    Sumber data: versi RKK yang diunggah di Kelola Data (tabel anggaran_versi & anggaran).
    Fakultas/unit otomatis hanya menerima item di cakupannya (RLS di database). */
-import { $, esc, rp, pc, tgl, labelVersi, errMsg } from '../utils.js?v=202612112201';
-import { S, DB, ALL, BOOT, SRC, A2, FAK_ORDER, FAK_FULL, isUnitUser, unitCaption, KODE_KL, KODE_IND } from '../state.js?v=202612112201';
-import { card, IC, daftarPohon } from '../ui-components.js?v=202612112201';
-import { SB } from '../api.js?v=202612112201';
-import { refresh } from '../nav.js?v=202612112201';
-import { hitungBlokir, periodeSezaman, faPosisi } from '../blokir.js?v=202612112201';
-import { renderRedesain } from './redesain.js?v=202612112201';
+import { $, esc, rp, pc, tgl, labelVersi, errMsg } from '../utils.js?v=202612300857';
+import { S, DB, ALL, BOOT, SRC, A2, FAK_ORDER, FAK_FULL, isUnitUser, unitCaption, KODE_KL, KODE_IND } from '../state.js?v=202612300857';
+import { card, IC, daftarPohon } from '../ui-components.js?v=202612300857';
+import { SB } from '../api.js?v=202612300857';
+import { refresh } from '../nav.js?v=202612300857';
+import { hitungBlokir, periodeSezaman, faPosisi, blokirDariTetap } from '../blokir.js?v=202612300857';
+import { renderRedesain } from './redesain.js?v=202612300857';
 
 export var HAL_ANGGARAN = ['anggaran', 'anggaran-unit', 'anggaran-rkk', 'anggaran-revisi', 'anggaran-usulan', 'anggaran-monitor', 'anggaran-cocok', 'kelola-usulan'];
 var AG = { versi: null, id: null, rows: null, rowsId: null, memuat: false, err: null };
@@ -38,7 +38,7 @@ function muat(){
   });
 }
 /* dipanggil setelah unggah/hapus RKK agar data dimuat ulang */
-export function lupakanAnggaran(){ AG.versi = null; AG.rows = null; AG.rowsId = null; AG.id = null; SB.lupakanCacheAnggaran(); }
+export function lupakanAnggaran(){ PEN.data = null; PEN.tetap = {}; PEN.muatT = {}; SB.lupakanPenetapan && SB.lupakanPenetapan(); AG.versi = null; AG.rows = null; AG.rowsId = null; AG.id = null; SB.lupakanCacheAnggaran(); }
 function siap(){
   if (AG.err) return '<div class="glass card"><h2>Data anggaran gagal dimuat</h2><p class="note">' + esc(AG.err) + '</p></div>';
   if (AG.versi && !AG.versi.length) return '<div class="glass card"><h2>Belum ada RKK</h2><p class="note">Admin perencanaan belum mengunggah Rincian Kertas Kerja Satker (RKK). Setelah diunggah di Kelola Data, rincian anggaran tampil di sini.</p></div>';
@@ -60,9 +60,18 @@ export function bindAnggaran(){
 var HB = null, FA_BL = { periode: null, rows: null, muat: null };
 /* blokir versi terpilih dibandingkan FA SEZAMAN (posisi terakhir selama versi itu berlaku), bukan FA yang sedang dibuka:
    versi lama vs FA terbaru menghasilkan blokir terlalu besar (FA terbaru mengikuti DIPA revisi berikutnya) */
+var PEN = { data: null, muat: false, tetap: {}, muatT: {} };
 function nilaiBlokir(){
   var v = versiAktif();
-  if (!v || !DB || !DB.periode || +DB.periode.slice(0, 4) !== v.tahun || !ALL.length) return null;
+  if (!v) return null;
+  /* versi sudah DITETAPKAN: angka tetap (tidak bergantung FA yang sedang dibuka) */
+  if (PEN.data === null){ if (!PEN.muat){ PEN.muat = true; SB.penetapanBlokir().then(function(m){ PEN.data = m || {}; PEN.muat = false; refresh(); }); } return null; }
+  if (PEN.data[v.id]){
+    if (PEN.tetap[v.id]){ FA_BL.pakai = null; var ht = blokirDariTetap(AG.rows, PEN.tetap[v.id]); ht.penetapan = PEN.data[v.id]; return ht; }
+    if (!PEN.muatT[v.id]){ PEN.muatT[v.id] = true; SB.blokirTetap(v.id).then(function(t){ PEN.tetap[v.id] = t; refresh(); }).catch(function(){ PEN.muatT[v.id] = false; }); }
+    return null;
+  }
+  if (!DB || !DB.periode || +DB.periode.slice(0, 4) !== v.tahun || !ALL.length) return null;
   var p = periodeSezaman(v, AG.versi, BOOT.periods);
   if (!p || p === DB.periode){ FA_BL.pakai = DB.periode; return hitungBlokir(AG.rows, ALL); }
   if (FA_BL.periode === p && FA_BL.rows){ FA_BL.pakai = p; return hitungBlokir(AG.rows, FA_BL.rows); }
@@ -135,7 +144,7 @@ function pohon(id, R, levels){
   return '<div class="tools noprint" style="margin-bottom:10px"><button class="btn" type="button" data-openall="' + id + '">Buka satu tingkat</button><button class="btn" type="button" data-expandall="' + id + '">Buka semua</button><button class="btn" type="button" data-closeall="' + id + '">Tutup semua</button>' + search + '</div>' +
     '<div class="tbl tbl-grid"><table><thead><tr><th class="tg-k">Kode</th><th class="tg-u">Uraian</th><th class="n">Volume</th><th>Satuan</th><th class="n">Harga satuan</th><th class="n">Jumlah</th><th class="n">Blokir</th></tr></thead><tbody>' + out.join('') +
     '<tr class="tot"><td class="tg-k"></td><td class="tg-u">Jumlah</td><td></td><td></td><td></td><td class="n">' + rp(jml(R)) + '</td><td class="n">' + (HB ? rp(R.reduce(function(a, r){ return a + (r.blokir ? (HB.item[r.urutan] || 0) : 0); }, 0)) : (R.filter(function(r){ return r.blokir; }).length || '')) + '</td></tr></tbody></table></div>' +
-    '<p class="note">' + (HB ? 'Nilai blokir = jumlah di RKK − pagu di FA Detail posisi ' + tgl(FA_BL.pakai || DB.periode) + ' (data realisasi terakhir selama versi DIPA ini berlaku).' : 'Nilai blokir tampil bila data realisasi tahun anggaran yang sama sudah dimuat; sementara hanya ditandai.') + '</p>';
+    '<p class="note">' + (HB ? (HB.tetap ? 'Nilai blokir <b>ditetapkan</b> Admin Utama ' + esc(HB.penetapan.oleh || '') + ' (' + tgl(String(HB.penetapan.waktu).slice(0, 10)) + ') dari FA ' + tgl(HB.penetapan.fa_posisi) + '; tidak berubah oleh unggahan FA berikutnya.' : 'Nilai blokir = jumlah di RKK − pagu di FA Detail posisi ' + tgl(FA_BL.pakai || DB.periode) + ' (data realisasi terakhir selama versi DIPA ini berlaku) — belum ditetapkan.') : 'Nilai blokir tampil bila data realisasi tahun anggaran yang sama sudah dimuat; sementara hanya ditandai.') + '</p>';
 }
 function keterangan(){
   HB = nilaiBlokir();
@@ -166,7 +175,7 @@ export function renderAnggaran(){
   var ringkas = '<div class="ag-tiles">' +
     tile('Pagu anggaran (RKK)', '<small>Rp</small> ' + rp(total), 'Termasuk pagu yang diblokir') +
     tile('Item detail', rp(R.length), 'Dalam ' + rp(grup(function(r){ return r.ro + '|' + r.sub; }).length) + ' sub komponen') +
-    (HB ? tile('Pagu diblokir', '<small>Rp</small> ' + rp(HB.total), bl.length + ' item bertanda * · dibandingkan FA Detail ' + tgl(FA_BL.pakai || DB.periode)) +
+    (HB ? tile('Pagu diblokir', '<small>Rp</small> ' + rp(HB.total), bl.length + ' item bertanda * · ' + (HB.tetap ? 'ditetapkan (tetap)' : 'dibandingkan FA Detail ' + tgl(FA_BL.pakai || DB.periode))) +
           tile('Pagu efektif', '<small>Rp</small> ' + rp(total - HB.total), 'Pagu yang dapat direalisasikan')
         : tile('Item bertanda blokir (*)', rp(bl.length), bl.length ? 'Nilai blokir tampil setelah data realisasi tahun yang sama dimuat' : 'Tidak ada item yang diblokir')) +
   '</div>';

@@ -7,7 +7,7 @@
      - blokir per ITEM = jumlah item RKK − pagu item FA pasangannya (rincian tampilan).
    Item RKK tidak bernomor dan uraiannya berbeda tipis dari FA ("[7 KALI x 3 HARI]", spasi ganda),
    jadi item dipasangkan per kelompok menurut uraian yang dinormalkan, urut kemunculan. */
-import { SB } from './api.js?v=202612112201';
+import { SB } from './api.js?v=202612300857';
 
 export function kunciKelompok(r){ return [r.prog, r.kro, r.ro, r.sub, r.akun].join('|'); }
 function normal(s){ return String(s || '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
@@ -90,4 +90,60 @@ export function faPosisi(periode){
   return CACHE_FA[periode] = SB.data(periode).then(function(d){
     return d.items.map(function(a){ return { prog: a[0], keg: String(a[1]), kro: a[2], ro: a[3], komp: String(a[4]), sub: a[5], akun: String(a[6]), sumber: a[7], no: a[8], item: a[9], pagu: a[10], kat: a[16], unit: a[17] }; });
   }).catch(function(e){ delete CACHE_FA[periode]; throw e; });
+}
+
+/* KESELARASAN RKK ↔ FA: detail TANPA tanda blokir (*) harus berpagu sama di FA dan RKK. Bila berbeda (atau detail
+   hanya ada di salah satu), FA berasal dari versi DIPA lain — mis. revisi sudah disahkan di SAKTI tetapi RKK
+   revisinya belum diunggah. Perubahan blokir tidak memengaruhi pemeriksaan ini (hanya mengenai detail bertanda *).
+   rkk: baris anggaran {prog,kro,ro,sub,akun,uraian,jumlah,blokir,urutan}; fa: {prog,kro,ro,sub,akun,item,pagu,no}. */
+export function selisihRkkFa(rkk, fa){
+  var faK = {}, rkK = {}, beda = [];
+  (fa || []).forEach(function(r){ if (r.blokir) return; var k = kunciKelompok(r); (faK[k] = faK[k] || []).push(r); });
+  (rkk || []).forEach(function(r){ var k = kunciKelompok(r); (rkK[k] = rkK[k] || []).push(r); });
+  Object.keys(rkK).concat(Object.keys(faK)).filter(function(k, i, a){ return a.indexOf(k) === i; }).forEach(function(k){
+    var rs = (rkK[k] || []).slice().sort(function(a, b){ return a.urutan - b.urutan; });
+    var fs = (faK[k] || []).slice().sort(function(a, b){ return a.no < b.no ? -1 : a.no > b.no ? 1 : 0; });
+    var pakai = {}, pas = {}, adaBintang = rs.some(function(r){ return r.blokir; });
+    /* uraian FA kadang terpotong ("[40 ORG x" tanpa kurung tutup): buang isi kurung sampai akhir teks */
+    var nm = function(t){ return String(t || '').replace(/\[[^\]]*(\]|$)/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); };
+    var pasang = function(uji){ rs.forEach(function(r, ri){ if (pas[ri] != null) return;
+      for (var j = 0; j < fs.length; j++) if (!pakai[j] && uji(r, fs[j])){ pakai[j] = 1; pas[ri] = j; break; } }); };
+    var sama = function(r, f){ return nm(f.item) === nm(r.uraian); };
+    var awal = function(r, f){ var x = nm(r.uraian), y = nm(f.item); return Math.min(x.length, y.length) >= 10 && (x.indexOf(y) === 0 || y.indexOf(x) === 0); };
+    var nilai = function(r, f){ return Math.abs((+f.pagu || 0) - (+r.jumlah || 0)) < 0.5; };
+    /* urutan: uraian & nilai sama → uraian terpotong & nilai sama → uraian sama → uraian terpotong → sisa bernilai sama
+       (uraian yang hanya beda isi kurung, mis. "Asisten Ahli [8 SKS…]" vs "[3 SKS…]", tidak tertukar) */
+    pasang(function(r, f){ return sama(r, f) && nilai(r, f); });
+    pasang(function(r, f){ return awal(r, f) && nilai(r, f); });
+    pasang(sama); pasang(awal); pasang(nilai);
+    rs.forEach(function(r, ri){
+      if (r.blokir) return;                                   /* detail berblokir: selisih = blokir, wajar */
+      var p = pas[ri] != null ? +fs[pas[ri]].pagu || 0 : null;
+      if (p === null ? (+r.jumlah || 0) > 0.5 : Math.abs(p - (+r.jumlah || 0)) > 0.5)
+        beda.push({ kode: r.sub + ' · ' + r.akun, uraian: r.uraian, rkk: +r.jumlah || 0, fa: p });
+    });
+    /* detail FA tanpa pasangan di RKK (baru di DIPA versi FA); di kelompok berblokir bisa pasangan yang terpotong — lewati */
+    if (!adaBintang) fs.forEach(function(f, j){ if (!pakai[j] && (+f.pagu || 0) > 0.5) beda.push({ kode: f.sub + ' · ' + f.akun, uraian: f.item, rkk: null, fa: +f.pagu || 0 }); });
+  });
+  return { jumlah: beda.length, contoh: beda.slice(0, 8) };
+}
+
+/* blokir dari angka TETAP (versi RKK sudah ditetapkan Admin Utama): bentuk keluaran sama dengan hitungBlokir.
+   tetap: { anggaran_id: nilai }. Tidak lagi bergantung pada FA, sehingga unggahan FA berikutnya tidak mengubahnya. */
+export function blokirDariTetap(rkk, tetap){
+  var kelompok = {}, item = {}, total = 0;
+  (rkk || []).forEach(function(r){
+    var n = tetap[r.id] || 0; if (!n) return;
+    var k = kunciKelompok(r); item[r.urutan] = n; total += n;
+    if (!kelompok[k]) kelompok[k] = { nilai: 0, contoh: r, rkk: 0, fa: 0 };
+    kelompok[k].nilai += n;
+  });
+  return { kelompok: kelompok, item: item, total: total, tetap: true };
+}
+/* hitung blokir untuk satu versi RKK: angka tetap bila ditetapkan, selain itu RKK − FA */
+export function blokirVersi(versiId, rkk, fa){
+  return SB.penetapanBlokir().then(function(pen){
+    if (!pen[versiId]) return hitungBlokir(rkk, fa);
+    return SB.blokirTetap(versiId).then(function(t){ var h = blokirDariTetap(rkk, t); h.penetapan = pen[versiId]; return h; });
+  }).catch(function(){ return hitungBlokir(rkk, fa); });
 }
