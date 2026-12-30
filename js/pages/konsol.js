@@ -1,12 +1,12 @@
 /* js/pages/konsol.js — halaman Konsol Super admin:
    Beranda (ringkasan & daftar periksa), Tahun Anggaran (persiapan per TA + tutup buku),
    Pengaturan Umum (identitas satker, durasi berita), Catatan Audit (perubahan pengaturan). */
-import { $, esc, toast, errMsg } from '../utils.js?v=202612301029';
-import { S, BOOT, NAMA_PERAN, simpanTA, tahunKini, urutTahun } from '../state.js?v=202612301029';
-import { card } from '../ui-components.js?v=202612301029';
-import { SB } from '../api.js?v=202612301029';
-import { refresh } from '../nav.js?v=202612301029';
-import { tutupBukuTA, ikatTA } from './fitur.js?v=202612301029';
+import { $, esc, toast, errMsg } from '../utils.js?v=202612301039';
+import { S, BOOT, NAMA_PERAN, simpanTA, tahunKini, urutTahun } from '../state.js?v=202612301039';
+import { card } from '../ui-components.js?v=202612301039';
+import { SB } from '../api.js?v=202612301039';
+import { refresh } from '../nav.js?v=202612301039';
+import { tutupBukuTA, ikatTA } from './fitur.js?v=202612301039';
 
 var K = { data: null, muat: false, err: '', audit: null, auditMuat: false, filter: '' };
 var HAL_KONSOL = ['konsol-beranda', 'konsol-ta', 'konsol-umum', 'konsol-audit'];

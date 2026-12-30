@@ -3,12 +3,12 @@
    realisasi FA terakhir, blokir, seri bulanan, pos berdeviasi besar, pos tidak terealisasi, temuan otomatis,
    rekomendasi perencanaan tahun berikutnya; unduh Word & cetak/PDF.
    Data: fungsi database laporan_kinerja(tahun). Pagu awal otomatis mundur bila RKK revisi lama diunggah. */
-import { $, esc, rp, tgl, toast, errMsg } from '../utils.js?v=202612301029';
-import { S, BOOT, FAK_ORDER } from '../state.js?v=202612301029';
-import { card } from '../ui-components.js?v=202612301029';
-import { SB } from '../api.js?v=202612301029';
-import { refresh } from '../nav.js?v=202612301029';
-import { printCard } from '../export.js?v=202612301029';
+import { $, esc, rp, tgl, toast, errMsg } from '../utils.js?v=202612301039';
+import { S, BOOT, FAK_ORDER } from '../state.js?v=202612301039';
+import { card } from '../ui-components.js?v=202612301039';
+import { SB } from '../api.js?v=202612301039';
+import { refresh } from '../nav.js?v=202612301039';
+import { printCard } from '../export.js?v=202612301039';
 
 var K = { data: null, muat: false, err: '', ta: null, unit: '', ambRev: 50, ambSerap: 50 };
 function muat(){
@@ -20,6 +20,38 @@ function pc(n, d){ return d ? Math.round(1000 * n / d) / 10 : null; }
 function fpc(v){ return v == null ? '–' : (v > 0 ? '+' : '') + String(v).replace('.', ',') + '%'; }
 function fpc0(v){ return v == null ? '–' : String(v).replace('.', ',') + '%'; }
 function urutUnit(a, b){ var ia = FAK_ORDER.indexOf(a), ib = FAK_ORDER.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || String(a).localeCompare(b); }
+
+/* ---------- volume di uraian: "Penguji Proposal Skripsi PAI [2 ORG x 111 JDL]" ---------- */
+function faktor(u){
+  var m = String(u || '').match(/\[([^\]]*)\]?\s*$/); if (!m) return [];
+  return m[1].split(/\s+x\s+/i).map(function(p){ var q = p.trim().match(/^([\d.,]+)\s*(.*)$/); return q ? { n: +q[1].replace(/\.(?=\d{3})/g, '').replace(',', '.'), sat: (q[2] || '').trim().toUpperCase() } : null; }).filter(Boolean);
+}
+function dasarUraian(u){ return String(u || '').replace(/\s*\[[^\]]*\]?\s*$/, '').trim(); }
+function angka(n){ return Number(n).toLocaleString('id-ID', { maximumFractionDigits: 2 }); }
+/* faktor volume yang berubah: [{sat, a, b}] */
+function bedaFaktor(x){
+  var m = {}, ur = [];
+  faktor(x.u0).forEach(function(f){ if (!m[f.sat]){ m[f.sat] = {}; ur.push(f.sat); } m[f.sat].a = f.n; });
+  faktor(x.u1).forEach(function(f){ if (!m[f.sat]){ m[f.sat] = {}; ur.push(f.sat); } m[f.sat].b = f.n; });
+  return ur.filter(function(k){ return m[k].a !== m[k].b; }).map(function(k){ return { sat: k, a: m[k].a, b: m[k].b }; });
+}
+/* uraian perubahan satu detail: "JDL 111 → 80 (−28%)", atau volume/harga bila tanpa kurung */
+function teksPerubahan(x){
+  if (!x.u0) return 'detail baru';
+  if (!x.u1) return 'dihapus';
+  var f = bedaFaktor(x), t = f.map(function(z){ return (z.sat || 'vol') + ' ' + (z.a == null ? '–' : angka(z.a)) + ' → ' + (z.b == null ? '–' : angka(z.b)) + (z.a && z.b != null ? ' (' + fpc(pc(z.b - z.a, z.a)) + ')' : ''); });
+  if (!t.length && x.v0 !== x.v1) t.push('volume ' + angka(x.v0) + ' ' + (x.s0 || '') + ' → ' + angka(x.v1) + ' ' + (x.s1 || ''));
+  if (x.h0 != null && x.h1 != null && Math.round(x.h0) !== Math.round(x.h1)) t.push('harga satuan Rp ' + rp(x.h0) + ' → Rp ' + rp(x.h1));
+  return t.join(' · ') || 'nilai berubah';
+}
+/* ringkasan volume satu kegiatan: jumlah per satuan (selain ORG/OJ/DOSEN) awal → akhir */
+function ringkasVolume(dd){
+  var m = {}; dd.forEach(function(x){ var a = faktor(x.u0), b = faktor(x.u1); if (!a.length || !b.length) return;
+    a.forEach(function(f){ var g = b.filter(function(h){ return h.sat === f.sat; })[0]; if (!g || /^(ORG|OJ|OK|DOSEN|ORANG)$/.test(f.sat)) return;
+      var z = m[f.sat] = m[f.sat] || { a: 0, b: 0 }; z.a += f.n; z.b += g.n; }); });
+  return Object.keys(m).filter(function(k){ return m[k].a !== m[k].b; }).sort(function(p, q){ return Math.abs(m[q].b - m[q].a) - Math.abs(m[p].b - m[p].a); }).slice(0, 2)
+    .map(function(k){ return k + ' ' + angka(m[k].a) + ' → ' + angka(m[k].b) + ' (' + fpc(pc(m[k].b - m[k].a, m[k].a)) + ')'; }).join(', ');
+}
 
 /* ---------- olah data ---------- */
 function olah(d){
@@ -79,6 +111,7 @@ function temuan(o){
     t.push('<b>' + esc(s.unit) + ' · ' + esc(s.nama) + '</b>: direncanakan Rp ' + rp(awal) + ' (' + esc(ket) + '), direvisi menjadi Rp ' + rp(s.p1) +
       (s.blokir ? ' (diblokir Rp ' + rp(s.blokir) + ', efektif Rp ' + rp(s.p1 - s.blokir) + ')' : '') + ' — ' + fpc(keFa ? s.dfa : s.dp) + (keFa ? ' pagu efektif' : '') +
       ', terealisasi Rp ' + rp(s.sd) + (s.serap != null ? ' (' + fpc0(s.serap) + ')' : '') + '. ' +
+      (function(){ var rv = ringkasVolume(o.detail.filter(function(x){ return x.unit === s.unit && x.sub === s.sub; })); return rv ? 'Volume yang direvisi: ' + esc(rv) + '. ' : ''; })() +
       (s.serap != null && s.serap >= 85 ? 'Serapan tinggi setelah dipotong: <i>rencana awal jauh di atas kebutuhan riil</i>.' : s.serap != null && s.serap < K.ambSerap ? 'Sudah dipotong, tetapi tetap kurang terserap.' : ''));
   });
   var sr = o.subs.filter(function(s){ return (!K.unit || s.unit === K.unit) && rendah(s) && !s.kali; }).sort(function(a, b){ return (b.p1 - b.blokir - b.sd) - (a.p1 - a.blokir - a.sd); });
@@ -113,7 +146,7 @@ export function renderKinerja(){
     '<div class="tbl"><table><thead><tr><th>Kegiatan</th><th class="n">Pagu awal</th><th class="n">Pagu akhir</th><th class="n">Perubahan</th><th class="n">vs FA ' + tgl(o.fa0) + '</th><th class="n">Realisasi</th><th class="n">Serapan</th><th class="n">Kali direvisi</th></tr></thead><tbody>' +
     dev.slice(0, 30).map(function(s){ var dd = (det[s.unit + '|' + s.sub] || []).sort(function(a, b){ return Math.abs(b.akhir - b.awal) - Math.abs(a.akhir - a.awal); });
       return '<tr class="' + (besar(s) ? 'lk-merah' : '') + '"><td>' + (K.unit ? '' : '<b>' + esc(s.unit) + '</b> · ') + esc(s.sub) + ' ' + esc(s.nama) + (besar(s) ? ' <span class="pill st-crit ag-bl"><i></i>revisi ≥ ' + K.ambRev + '%</span>' : '') +
-        (dd.length ? '<details class="lk-det"><summary>' + dd.length + ' detail berubah</summary><ul>' + dd.slice(0, 12).map(function(x){ return '<li>' + esc(x.akun + ' · ' + x.uraian) + ': ' + rp(x.awal) + ' → ' + rp(x.akhir) + '</li>'; }).join('') + '</ul></details>' : '') + '</td>' +
+        (dd.length ? '<details class="lk-det"><summary>' + dd.length + ' detail berubah</summary><ul>' + dd.slice(0, 15).map(function(x){ return '<li><b>' + esc(dasarUraian(x.u1 || x.u0)) + '</b> <span class="note">(' + esc(x.akun) + ')</span>: ' + esc(teksPerubahan(x)) + ' · Rp ' + rp(x.awal) + ' → Rp ' + rp(x.akhir) + '</li>'; }).join('') + '</ul></details>' : '') + '</td>' +
         '<td class="n">' + rp(s.p0) + '</td><td class="n">' + rp(s.p1) + '</td><td class="n">' + (s.d ? fpc(s.dp) : '–') + '</td><td class="n">' + fpc(s.dfa) + '</td><td class="n">' + rp(s.sd) + '</td><td class="n">' + fpc0(s.serap) + '</td><td class="n">' + s.kali + '</td></tr>'; }).join('') +
     '</tbody></table></div>' + (dev.length > 30 ? '<p class="note">… dan ' + (dev.length - 30) + ' kegiatan lain.</p>' : '');
   var low = pilih(rendah).sort(function(a, b){ return (b.p1 - b.blokir - b.sd) - (a.p1 - a.blokir - a.sd); });
@@ -121,6 +154,15 @@ export function renderKinerja(){
     '<div class="tbl"><table><thead><tr><th>Kegiatan</th><th class="n">Pagu efektif</th><th class="n">Realisasi</th><th class="n">Sisa</th><th class="n">Serapan</th><th>Direvisi?</th></tr></thead><tbody>' +
     low.map(function(s){ return '<tr><td>' + (K.unit ? '' : '<b>' + esc(s.unit) + '</b> · ') + esc(s.sub) + ' ' + esc(s.nama) + '</td><td class="n">' + rp(s.p1 - s.blokir) + '</td><td class="n">' + rp(s.sd) + '</td><td class="n">' + rp(s.p1 - s.blokir - s.sd) + '</td><td class="n">' + fpc0(s.serap) + '</td><td>' + (s.kali ? s.kali + ' kali' : '<b>tidak</b>') + '</td></tr>'; }).join('') +
     '</tbody></table></div>';
+  var dv = o.detail.filter(function(x){ return !K.unit || x.unit === K.unit; }).sort(function(a, b){ return Math.abs(b.akhir - b.awal) - Math.abs(a.akhir - a.awal); });
+  var namaSub = {}; o.subs.forEach(function(s){ namaSub[s.unit + '|' + s.sub] = s.nama; });
+  var tabelVol = !dv.length ? '<div class="empty">Tidak ada detail yang berubah.</div>' :
+    '<div class="tbl"><table><thead><tr><th>Detail</th><th>Volume awal</th><th>Volume akhir</th><th>Yang berubah</th><th class="n">Jumlah awal</th><th class="n">Jumlah akhir</th><th class="n">%</th></tr></thead><tbody>' +
+    dv.slice(0, 40).map(function(x){ var va = faktor(x.u0), vb = faktor(x.u1), tv = function(f, v, sa){ return f.length ? f.map(function(z){ return angka(z.n) + ' ' + z.sat; }).join(' × ') : (v == null ? '–' : angka(v) + ' ' + (sa || '')); };
+      return '<tr><td>' + (K.unit ? '' : '<b>' + esc(x.unit) + '</b> · ') + esc(dasarUraian(x.u1 || x.u0)) + '<br><span class="note">' + esc(x.sub + ' ' + (namaSub[x.unit + '|' + x.sub] || '') + ' · ' + x.akun) + '</span></td>' +
+        '<td>' + esc(x.u0 ? tv(va, x.v0, x.s0) : '–') + '</td><td>' + esc(x.u1 ? tv(vb, x.v1, x.s1) : '–') + '</td><td>' + esc(teksPerubahan(x)) + '</td>' +
+        '<td class="n">' + rp(x.awal) + '</td><td class="n">' + rp(x.akhir) + '</td><td class="n">' + (x.awal ? fpc(pc(x.akhir - x.awal, x.awal)) : '–') + '</td></tr>'; }).join('') +
+    '</tbody></table></div>' + (dv.length > 40 ? '<p class="note">… dan ' + (dv.length - 40) + ' detail lain (lihat rincian per kegiatan di atas).</p>' : '');
   setTimeout(ikat, 0);
   var judul = 'Laporan Kinerja Anggaran ' + (K.unit || 'Fakultas') + ' TA ' + K.ta;
   return '<div class="page-sec grid" id="lkSemua">' +
@@ -129,6 +171,7 @@ export function renderKinerja(){
     card('lk-grafik', 'Cerita anggaran ' + (K.unit || 'seluruh fakultas'), 'Pagu (setelah blokir) dan realisasi per posisi data.', grafik(o), '') +
     card('lk-temuan', 'Temuan', '', '<ol class="lk-list">' + tm.temuan.map(function(x){ return '<li>' + x + '</li>'; }).join('') + '</ol><h3 class="at-h">Rekomendasi perencanaan TA ' + (K.ta + 1) + '</h3><ol class="lk-list">' + tm.rekomendasi.map(function(x){ return '<li>' + x + '</li>'; }).join('') + '</ol>', '') +
     card('lk-dev', 'Kegiatan yang direvisi', 'Diurutkan menurut besar perubahan; merah = perubahan ≥ ' + K.ambRev + '% (terhadap pagu awal atau pagu FA ' + tgl(o.fa0) + ').', tabelDev, '') +
+    card('lk-vol', 'Perubahan volume per detail', 'Dibaca dari uraian RKK, mis. [2 ORG x 111 JDL] → [2 ORG x 80 JDL]; diurutkan menurut besar perubahan nilai.', tabelVol, '') +
     card('lk-low', 'Kegiatan tidak/kurang terealisasi', 'Serapan di bawah ' + K.ambSerap + '% dari pagu efektif.', tabelLow, '') +
   '</div>';
 }
