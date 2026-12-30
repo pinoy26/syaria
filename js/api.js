@@ -1,6 +1,6 @@
 /* js/api.js — Lapisan Supabase: autentikasi, baca data, unggah, kelola pengguna */
-import { BOOT, taTersimpan } from './state.js?v=202612301000';
-import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612301000';
+import { BOOT, taTersimpan } from './state.js?v=202612301029';
+import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612301029';
 
 export var SBC = null; // klien supabase
 export var SB = {};
@@ -671,3 +671,6 @@ SB.ubahBlokirTetap = function(versiId, anggaranId, nilai, alasan, jenis, dasar){
 /* jumlah blokir per jenis per versi: { versi_id: { MANDIRI: n, TERPUSAT: n } } */
 SB.blokirPerJenis = function(){ return sbAll(function(){ return SBC.from('blokir_tetap').select('versi_id,jenis,nilai').order('versi_id'); }).then(function(rs){ var m = {}; (rs || []).forEach(function(x){ var v = m[x.versi_id] = m[x.versi_id] || { MANDIRI: 0, TERPUSAT: 0 }; v[x.jenis || 'MANDIRI'] += +x.nilai || 0; }); return m; }).catch(function(){ return {}; }); };
 SB.batalPenetapanBlokir = function(versiId, alasan){ CACHE_PEN = null; return rpc('batal_penetapan_blokir', { p_versi_id: versiId, p_alasan: alasan || '' }); };
+
+/* ---------- Laporan Kinerja Anggaran per fakultas (pimpinan & perencanaan) ---------- */
+SB.laporanKinerja = function(tahun){ return rpc('laporan_kinerja', { p_tahun: +tahun }); };

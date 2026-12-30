@@ -1,0 +1,156 @@
+/* js/pages/kinerja.js — Laporan Kinerja Anggaran per Fakultas (pimpinan & perencanaan).
+   Pergerakan pagu dari versi RKK paling awal (pagu awal) ke versi terakhir (pagu akhir) dalam TA sesi,
+   realisasi FA terakhir, blokir, seri bulanan, pos berdeviasi besar, pos tidak terealisasi, temuan otomatis,
+   rekomendasi perencanaan tahun berikutnya; unduh Word & cetak/PDF.
+   Data: fungsi database laporan_kinerja(tahun). Pagu awal otomatis mundur bila RKK revisi lama diunggah. */
+import { $, esc, rp, tgl, toast, errMsg } from '../utils.js?v=202612301029';
+import { S, BOOT, FAK_ORDER } from '../state.js?v=202612301029';
+import { card } from '../ui-components.js?v=202612301029';
+import { SB } from '../api.js?v=202612301029';
+import { refresh } from '../nav.js?v=202612301029';
+import { printCard } from '../export.js?v=202612301029';
+
+var K = { data: null, muat: false, err: '', ta: null, unit: '', ambRev: 50, ambSerap: 50 };
+function muat(){
+  if (K.muat) return; K.muat = true; K.err = '';
+  SB.laporanKinerja(BOOT.ta).then(function(d){ K.data = d; K.ta = BOOT.ta; K.muat = false; if (S.page === 'kinerja') refresh(); })
+    .catch(function(e){ K.muat = false; K.err = errMsg(e); if (S.page === 'kinerja') refresh(); });
+}
+function pc(n, d){ return d ? Math.round(1000 * n / d) / 10 : null; }
+function fpc(v){ return v == null ? '–' : (v > 0 ? '+' : '') + String(v).replace('.', ',') + '%'; }
+function fpc0(v){ return v == null ? '–' : String(v).replace('.', ',') + '%'; }
+function urutUnit(a, b){ var ia = FAK_ORDER.indexOf(a), ib = FAK_ORDER.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || String(a).localeCompare(b); }
+
+/* ---------- olah data ---------- */
+function olah(d){
+  var vs = d.versi || [], ids = vs.map(function(v){ return String(v.id); });
+  var awal = String(d.awal), akhir = String(d.akhir);
+  var rl = {}, bl = {};
+  (d.real || []).forEach(function(x){ rl[x.unit + '|' + x.sub] = x; });
+  (d.blokir || []).forEach(function(x){ bl[x.unit + '|' + x.sub] = +x.blokir || 0; });
+  var subs = (d.sub || []).map(function(s){
+    var p0 = +(s.pagu[awal] || 0), p1 = +(s.pagu[akhir] || 0), r = rl[s.unit + '|' + s.sub] || {}, b = bl[s.unit + '|' + s.sub] || 0;
+    var kali = 0; for (var i = 1; i < ids.length; i++) if (Math.round(+(s.pagu[ids[i]] || 0)) !== Math.round(+(s.pagu[ids[i - 1]] || 0))) kali++;
+    var sd = +r.sd || 0, ef = p1 - b, fa0 = +r.pagu0 || 0;
+    return { unit: s.unit, sub: s.sub, nama: s.nama || s.sub, p0: p0, p1: p1, d: p1 - p0, dp: pc(p1 - p0, p0), kali: kali, blokir: b, sd: sd,
+             serap: ef > 0 ? pc(sd, ef) : null, fa0: fa0, dfa: null };
+  });
+  /* perubahan terhadap pagu FA paling awal (pagu FA = setelah blokir; dibandingkan dengan pagu akhir − blokir) */
+  subs.forEach(function(s){ s.dfa = s.fa0 ? pc((s.p1 - s.blokir) - s.fa0, s.fa0) : null; });
+  var units = {}; subs.forEach(function(s){
+    var u = units[s.unit] = units[s.unit] || { unit: s.unit, p0: 0, p1: 0, blokir: 0, sd: 0, fa0: 0, kegiatan: 0, berubah: 0 };
+    u.p0 += s.p0; u.p1 += s.p1; u.blokir += s.blokir; u.sd += s.sd; u.fa0 += s.fa0; u.kegiatan++; if (s.kali) u.berubah++;
+  });
+  var daftar = Object.keys(units).sort(urutUnit).map(function(k){ var u = units[k]; u.d = u.p1 - u.p0; u.dp = pc(u.d, u.p0); u.serap = pc(u.sd, u.p1 - u.blokir); u.dfa = u.fa0 ? pc((u.p1 - u.blokir) - u.fa0, u.fa0) : null; return u; });
+  var vAwal = vs.filter(function(v){ return String(v.id) === awal; })[0], vAkhir = vs.filter(function(v){ return String(v.id) === akhir; })[0];
+  return { subs: subs, units: daftar, vAwal: vAwal, vAkhir: vAkhir, versi: vs, detail: d.detail || [], seri: d.seri || [], fa: d.fa, fa0: d.fa_awal };
+}
+function labelV(v){ return v ? 'DIPA – Revisi ke ' + (v.revisi == null ? '?' : v.revisi) + ' (' + tgl(v.posisi) + ')' : '–'; }
+/* kegiatan yang perlu dicatat: revisi besar (terhadap pagu awal atau FA paling awal) */
+function besar(s){ return (s.dp != null && Math.abs(s.dp) >= K.ambRev && Math.abs(s.d) >= 1000000) || (s.dfa != null && Math.abs(s.dfa) >= K.ambRev && s.fa0 >= 1000000); }
+function rendah(s){ return s.p1 - s.blokir >= 1000000 && s.serap != null && s.serap < K.ambSerap; }
+
+/* ---------- grafik pagu (FA, setelah blokir) & realisasi per posisi ---------- */
+function grafik(o){
+  var per = {}; o.seri.forEach(function(x){ if (K.unit && x.unit !== K.unit) return; var p = per[x.periode] = per[x.periode] || { pagu: 0, sd: 0 }; p.pagu += +x.pagu || 0; p.sd += +x.sd || 0; });
+  var ps = Object.keys(per).sort(); if (ps.length < 2) return '<div class="empty">Data realisasi belum cukup untuk grafik.</div>';
+  var W = 760, H = 220, L = 70, R = 16, T = 14, B = 34, mx = 0; ps.forEach(function(p){ mx = Math.max(mx, per[p].pagu, per[p].sd); }); mx = mx * 1.08 || 1;
+  var t0 = Date.parse(ps[0]), t1 = Date.parse(ps[ps.length - 1]) || t0 + 1;
+  var X = function(p){ return L + (W - L - R) * (Date.parse(p) - t0) / ((t1 - t0) || 1); }, Y = function(v){ return T + (H - T - B) * (1 - v / mx); };
+  var garis = function(k, warna){ return '<polyline fill="none" stroke="' + warna + '" stroke-width="2.4" points="' + ps.map(function(p){ return X(p).toFixed(1) + ',' + Y(per[p][k]).toFixed(1); }).join(' ') + '"/>'; };
+  var sumbu = [0, 0.25, 0.5, 0.75, 1].map(function(f){ var v = mx * f; return '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e4e7ee"/><text x="' + (L - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end" font-size="10" fill="#667085">' + (v >= 1e9 ? (v / 1e9).toFixed(2).replace('.', ',') + ' M' : Math.round(v / 1e6) + ' jt') + '</text>'; }).join('');
+  var rev = o.versi.filter(function(v){ return v.posisi >= ps[0] && v.posisi <= ps[ps.length - 1]; }).map(function(v){ var x = X(v.posisi); return '<line x1="' + x + '" x2="' + x + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#f59e0b" stroke-dasharray="3 3"/><text x="' + (x + 3) + '" y="' + (T + 10) + '" font-size="10" fill="#b45309">Rev ' + (v.revisi == null ? '?' : v.revisi) + '</text>'; }).join('');
+  var lab = [ps[0], ps[Math.floor(ps.length / 2)], ps[ps.length - 1]].map(function(p){ return '<text x="' + X(p) + '" y="' + (H - 12) + '" text-anchor="middle" font-size="10" fill="#667085">' + tgl(p) + '</text>'; }).join('');
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="lk-grafik" role="img" aria-label="Grafik pagu dan realisasi">' + sumbu + rev + garis('pagu', '#2563eb') + garis('sd', '#16a34a') + lab + '</svg>' +
+    '<p class="note" style="margin:4px 0 0"><span style="color:#2563eb">━</span> Pagu FA (setelah blokir) · <span style="color:#16a34a">━</span> Realisasi · <span style="color:#b45309">┆</span> revisi DIPA (RKK di LANTERA)</p>';
+}
+
+/* ---------- temuan & rekomendasi (kalimat) ---------- */
+function temuan(o){
+  var t = [], us = o.units.filter(function(u){ return !K.unit || u.unit === K.unit; });
+  us.forEach(function(u){
+    t.push('<b>' + esc(u.unit) + '</b>: pagu ' + (u.d < 0 ? 'turun' : u.d > 0 ? 'naik' : 'tetap') + ' dari Rp ' + rp(u.p0) + ' (' + labelV(o.vAwal) + ') menjadi Rp ' + rp(u.p1) + ' (' + labelV(o.vAkhir) + ')' + (u.d ? ', ' + fpc(u.dp) : '') +
+      (u.dfa != null && Math.abs(u.dfa) >= 5 ? '; dibanding pagu FA ' + tgl(o.fa0) + ' ' + fpc(u.dfa) : '') + '. Realisasi Rp ' + rp(u.sd) + ' (' + fpc0(u.serap) + ' dari pagu efektif).');
+  });
+  var sb = o.subs.filter(function(s){ return (!K.unit || s.unit === K.unit) && besar(s); }).sort(function(a, b){ return Math.abs(Math.min(a.d, (a.p1 - a.blokir) - a.fa0)) < Math.abs(Math.min(b.d, (b.p1 - b.blokir) - b.fa0)) ? 1 : -1; });
+  sb.slice(0, 8).forEach(function(s){
+    var awal = s.dfa != null && Math.abs(s.dfa) >= Math.abs(s.dp || 0) ? s.fa0 : s.p0, ket = awal === s.fa0 && s.fa0 ? 'pagu FA ' + tgl(o.fa0) : labelV(o.vAwal);
+    var keFa = awal === s.fa0;   /* pembanding pagu FA (setelah blokir) → bandingkan dengan pagu efektif */
+    t.push('<b>' + esc(s.unit) + ' · ' + esc(s.nama) + '</b>: direncanakan Rp ' + rp(awal) + ' (' + esc(ket) + '), direvisi menjadi Rp ' + rp(s.p1) +
+      (s.blokir ? ' (diblokir Rp ' + rp(s.blokir) + ', efektif Rp ' + rp(s.p1 - s.blokir) + ')' : '') + ' — ' + fpc(keFa ? s.dfa : s.dp) + (keFa ? ' pagu efektif' : '') +
+      ', terealisasi Rp ' + rp(s.sd) + (s.serap != null ? ' (' + fpc0(s.serap) + ')' : '') + '. ' +
+      (s.serap != null && s.serap >= 85 ? 'Serapan tinggi setelah dipotong: <i>rencana awal jauh di atas kebutuhan riil</i>.' : s.serap != null && s.serap < K.ambSerap ? 'Sudah dipotong, tetapi tetap kurang terserap.' : ''));
+  });
+  var sr = o.subs.filter(function(s){ return (!K.unit || s.unit === K.unit) && rendah(s) && !s.kali; }).sort(function(a, b){ return (b.p1 - b.blokir - b.sd) - (a.p1 - a.blokir - a.sd); });
+  if (sr.length) t.push('<b>Pos tidak/kurang terealisasi tanpa revisi</b> (' + sr.length + ' kegiatan, sisa Rp ' + rp(sr.reduce(function(a, s){ return a + (s.p1 - s.blokir - s.sd); }, 0)) + '): ' +
+    sr.slice(0, 6).map(function(s){ return esc(s.unit) + ' · ' + esc(s.nama) + ' (' + fpc0(s.serap) + ')'; }).join('; ') + (sr.length > 6 ? '; …' : '') + '. Anggaran mengendap hingga akhir tahun sementara pos lain dipotong.');
+  var rek = [];
+  if (sb.length) rek.push('Pagu ' + sb.slice(0, 5).map(function(s){ return esc(s.nama.toLowerCase()); }).join(', ') + ' TA ' + (K.ta + 1) + ' disusun berbasis realisasi TA ' + K.ta + ' (bukan rencana awal), dengan volume yang dapat dipertanggungjawabkan (jumlah mahasiswa/ujian/SKS riil).');
+  if (sr.length) rek.push('Kegiatan dengan serapan di bawah ' + K.ambSerap + '% pada TA ' + K.ta + ' wajib disertai justifikasi & jadwal pelaksanaan sebelum dianggarkan kembali; bila tidak terlaksana sampai triwulan III, segera direvisi ke kebutuhan prioritas.');
+  rek.push('Fakultas diminta melakukan reviu kebutuhan setiap awal triwulan (periode revisi 1–7), agar penyesuaian tidak menumpuk di akhir tahun.');
+  return { temuan: t, rekomendasi: rek };
+}
+
+/* ---------- tampilan ---------- */
+export function renderKinerja(){
+  if (K.ta !== BOOT.ta){ K.data = null; }
+  if (!K.data){ if (!K.err) muat(); return '<div class="loading">' + (K.err ? esc(K.err) : 'Menyusun laporan kinerja anggaran…') + '</div>'; }
+  if (K.data.kosong) return '<div class="glass card"><h2>Laporan Kinerja Anggaran</h2><p class="note">Belum ada RKK TA ' + BOOT.ta + '.</p></div>';
+  var o = olah(K.data), us = o.units.map(function(u){ return u.unit; }), tm = temuan(o);
+  var pil = '<div class="form noprint lk-pilih"><label class="f" for="lkUnit">Fakultas<select id="lkUnit"><option value="">Semua fakultas</option>' + us.map(function(u){ return '<option value="' + esc(u) + '"' + (u === K.unit ? ' selected' : '') + '>' + esc(u) + '</option>'; }).join('') + '</select></label>' +
+    '<label class="f" for="lkRev">Ambang revisi (%)<input type="number" id="lkRev" min="5" max="100" step="5" value="' + K.ambRev + '"></label>' +
+    '<label class="f" for="lkSerap">Ambang serapan (%)<input type="number" id="lkSerap" min="5" max="100" step="5" value="' + K.ambSerap + '"></label>' +
+    '<div class="tools"><button class="btn primary" type="button" id="lkWord">Unduh Word</button><button class="btn" type="button" id="lkPdf">Cetak / PDF</button></div></div>';
+  var dasar = '<p class="note">Pagu awal: <b>' + esc(labelV(o.vAwal)) + '</b> · pagu akhir: <b>' + esc(labelV(o.vAkhir)) + '</b> · realisasi: FA ' + tgl(o.fa) + (o.fa0 ? ' · pembanding awal: pagu FA ' + tgl(o.fa0) : '') +
+    '. Pagu awal otomatis mundur bila RKK revisi lebih lama (mis. DIPA awal) diunggah di Kelola Data.</p>';
+  var ringkas = '<div class="tbl"><table><thead><tr><th>Fakultas</th><th class="n">Pagu awal</th><th class="n">Pagu akhir</th><th class="n">Perubahan</th><th class="n">% vs FA ' + tgl(o.fa0) + '</th><th class="n">Blokir</th><th class="n">Realisasi</th><th class="n">Serapan</th><th class="n">Kegiatan direvisi</th></tr></thead><tbody>' +
+    o.units.map(function(u){ return '<tr' + (K.unit === u.unit ? ' class="kn-aktif"' : '') + '><td><b>' + esc(u.unit) + '</b></td><td class="n">' + rp(u.p0) + '</td><td class="n">' + rp(u.p1) + '</td><td class="n">' + (u.d ? rp(u.d) + '<br><span class="note">' + fpc(u.dp) + '</span>' : '–') + '</td><td class="n">' + fpc(u.dfa) + '</td><td class="n">' + (u.blokir ? rp(u.blokir) : '–') + '</td><td class="n">' + rp(u.sd) + '</td><td class="n">' + fpc0(u.serap) + '</td><td class="n">' + u.berubah + ' / ' + u.kegiatan + '</td></tr>'; }).join('') +
+    '</tbody></table></div>';
+  var pilih = function(f){ return o.subs.filter(function(s){ return (!K.unit || s.unit === K.unit) && f(s); }); };
+  var dev = pilih(function(s){ return s.d !== 0 || besar(s); }).sort(function(a, b){ return Math.abs(b.d) - Math.abs(a.d); });
+  var det = {}; o.detail.forEach(function(x){ (det[x.unit + '|' + x.sub] = det[x.unit + '|' + x.sub] || []).push(x); });
+  var tabelDev = !dev.length ? '<div class="empty">Tidak ada kegiatan yang berubah antara pagu awal dan pagu akhir.</div>' :
+    '<div class="tbl"><table><thead><tr><th>Kegiatan</th><th class="n">Pagu awal</th><th class="n">Pagu akhir</th><th class="n">Perubahan</th><th class="n">vs FA ' + tgl(o.fa0) + '</th><th class="n">Realisasi</th><th class="n">Serapan</th><th class="n">Kali direvisi</th></tr></thead><tbody>' +
+    dev.slice(0, 30).map(function(s){ var dd = (det[s.unit + '|' + s.sub] || []).sort(function(a, b){ return Math.abs(b.akhir - b.awal) - Math.abs(a.akhir - a.awal); });
+      return '<tr class="' + (besar(s) ? 'lk-merah' : '') + '"><td>' + (K.unit ? '' : '<b>' + esc(s.unit) + '</b> · ') + esc(s.sub) + ' ' + esc(s.nama) + (besar(s) ? ' <span class="pill st-crit ag-bl"><i></i>revisi ≥ ' + K.ambRev + '%</span>' : '') +
+        (dd.length ? '<details class="lk-det"><summary>' + dd.length + ' detail berubah</summary><ul>' + dd.slice(0, 12).map(function(x){ return '<li>' + esc(x.akun + ' · ' + x.uraian) + ': ' + rp(x.awal) + ' → ' + rp(x.akhir) + '</li>'; }).join('') + '</ul></details>' : '') + '</td>' +
+        '<td class="n">' + rp(s.p0) + '</td><td class="n">' + rp(s.p1) + '</td><td class="n">' + (s.d ? fpc(s.dp) : '–') + '</td><td class="n">' + fpc(s.dfa) + '</td><td class="n">' + rp(s.sd) + '</td><td class="n">' + fpc0(s.serap) + '</td><td class="n">' + s.kali + '</td></tr>'; }).join('') +
+    '</tbody></table></div>' + (dev.length > 30 ? '<p class="note">… dan ' + (dev.length - 30) + ' kegiatan lain.</p>' : '');
+  var low = pilih(rendah).sort(function(a, b){ return (b.p1 - b.blokir - b.sd) - (a.p1 - a.blokir - a.sd); });
+  var tabelLow = !low.length ? '<div class="empty">Tidak ada kegiatan dengan serapan di bawah ' + K.ambSerap + '%.</div>' :
+    '<div class="tbl"><table><thead><tr><th>Kegiatan</th><th class="n">Pagu efektif</th><th class="n">Realisasi</th><th class="n">Sisa</th><th class="n">Serapan</th><th>Direvisi?</th></tr></thead><tbody>' +
+    low.map(function(s){ return '<tr><td>' + (K.unit ? '' : '<b>' + esc(s.unit) + '</b> · ') + esc(s.sub) + ' ' + esc(s.nama) + '</td><td class="n">' + rp(s.p1 - s.blokir) + '</td><td class="n">' + rp(s.sd) + '</td><td class="n">' + rp(s.p1 - s.blokir - s.sd) + '</td><td class="n">' + fpc0(s.serap) + '</td><td>' + (s.kali ? s.kali + ' kali' : '<b>tidak</b>') + '</td></tr>'; }).join('') +
+    '</tbody></table></div>';
+  setTimeout(ikat, 0);
+  var judul = 'Laporan Kinerja Anggaran ' + (K.unit || 'Fakultas') + ' TA ' + K.ta;
+  return '<div class="page-sec grid" id="lkSemua">' +
+    card('lk-atas', judul, 'Pergerakan pagu, revisi, dan realisasi untuk bahan laporan ke pimpinan.', pil + dasar, '') +
+    card('lk-ringkas', 'Ringkasan per fakultas', 'Pagu akhir − blokir = pagu efektif; serapan terhadap pagu efektif.', ringkas, '') +
+    card('lk-grafik', 'Cerita anggaran ' + (K.unit || 'seluruh fakultas'), 'Pagu (setelah blokir) dan realisasi per posisi data.', grafik(o), '') +
+    card('lk-temuan', 'Temuan', '', '<ol class="lk-list">' + tm.temuan.map(function(x){ return '<li>' + x + '</li>'; }).join('') + '</ol><h3 class="at-h">Rekomendasi perencanaan TA ' + (K.ta + 1) + '</h3><ol class="lk-list">' + tm.rekomendasi.map(function(x){ return '<li>' + x + '</li>'; }).join('') + '</ol>', '') +
+    card('lk-dev', 'Kegiatan yang direvisi', 'Diurutkan menurut besar perubahan; merah = perubahan ≥ ' + K.ambRev + '% (terhadap pagu awal atau pagu FA ' + tgl(o.fa0) + ').', tabelDev, '') +
+    card('lk-low', 'Kegiatan tidak/kurang terealisasi', 'Serapan di bawah ' + K.ambSerap + '% dari pagu efektif.', tabelLow, '') +
+  '</div>';
+}
+function ikat(){
+  var u = $('lkUnit'); if (!u) return;
+  u.onchange = function(){ K.unit = this.value; refresh(); };
+  var a = $('lkRev'), b = $('lkSerap');
+  a.onchange = function(){ var v = +this.value; if (v >= 5 && v <= 100){ K.ambRev = v; refresh(); } };
+  b.onchange = function(){ var v = +this.value; if (v >= 5 && v <= 100){ K.ambSerap = v; refresh(); } };
+  $('lkPdf').onclick = function(){ toast('Pada jendela cetak, pilih tujuan "Simpan sebagai PDF".', 'info', 'Cetak / PDF', function(){ setTimeout(function(){ printCard('lkSemua'); }, 250); }); };
+  $('lkWord').onclick = unduhWord;
+}
+/* dokumen Word (HTML yang dibuka Word) berisi seluruh isi laporan tanpa tombol */
+function unduhWord(){
+  var el = $('lkSemua'); if (!el) return;
+  var c = el.cloneNode(true);
+  [].forEach.call(c.querySelectorAll('.noprint,button,select,input,svg'), function(x){ x.remove(); });
+  [].forEach.call(c.querySelectorAll('details'), function(x){ x.setAttribute('open', ''); });
+  var html = '<html><head><meta charset="utf-8"><title>Laporan Kinerja Anggaran</title><style>body{font-family:Arial,sans-serif;font-size:10.5pt} table{border-collapse:collapse;width:100%;margin:6pt 0} th,td{border:1px solid #999;padding:3pt 5pt;vertical-align:top} th{background:#eef2f7} td.n,th.n{text-align:right} h2{font-size:13pt;margin:12pt 0 4pt} h3{font-size:11pt} .note{color:#555;font-size:9pt}</style></head><body>' +
+    '<h1 style="font-size:15pt">Laporan Kinerja Anggaran ' + esc(K.unit || 'Fakultas') + ' TA ' + K.ta + '</h1><p class="note">Disusun dari LANTERA · ' + esc(new Date().toLocaleDateString('id-ID', { dateStyle: 'long' })) + '</p>' + c.innerHTML + '</body></html>';
+  var blob = new Blob(['\ufeff', html], { type: 'application/msword' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'Laporan_Kinerja_Anggaran_TA' + K.ta + (K.unit ? '_' + K.unit.replace(/\W+/g, '') : '') + '.doc';
+  document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  toast('Laporan Word diunduh. Grafik tidak ikut — tempel dari halaman bila perlu.', 'ok', 'Unduh Word');
+}

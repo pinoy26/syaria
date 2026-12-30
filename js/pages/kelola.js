@@ -1,13 +1,13 @@
 /* js/pages/kelola.js — Kelola Data & Kelola Pengguna (admin) */
-import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612301000';
-import { S, FAK_ORDER, DB, BOOT, sess, isSuperAdmin, isPengelola, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612301000';
-import { card, openModal, closeModal } from '../ui-components.js?v=202612301000';
-import { SB } from '../api.js?v=202612301000';
-import { refresh } from '../nav.js?v=202612301000';
-import { reboot, loadData } from '../main.js?v=202612301000';
-import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612301000';
-import { periodeSezaman, selisihRkkFa, faPosisi } from '../blokir.js?v=202612301000';
-import { lupakanAnggaran } from './anggaran.js?v=202612301000';
+import { $, esc, rp, pc, tgl, toast, tanya, notifHtml, errMsg } from '../utils.js?v=202612301029';
+import { S, FAK_ORDER, DB, BOOT, sess, isSuperAdmin, isPengelola, HAK, HAK_AWAL, NAMA_PERAN, JABATAN, namaTahap } from '../state.js?v=202612301029';
+import { card, openModal, closeModal } from '../ui-components.js?v=202612301029';
+import { SB } from '../api.js?v=202612301029';
+import { refresh } from '../nav.js?v=202612301029';
+import { reboot, loadData } from '../main.js?v=202612301029';
+import { IC_EYE, IC_EYE_OFF } from '../akun.js?v=202612301029';
+import { periodeSezaman, selisihRkkFa, faPosisi } from '../blokir.js?v=202612301029';
+import { lupakanAnggaran } from './anggaran.js?v=202612301029';
 
 /* ================= data admin bersama (dipakai Kelola Data & Kelola Pengguna) ================= */
 function ensureAdmin(){

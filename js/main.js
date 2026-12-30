@@ -1,14 +1,14 @@
 /* js/main.js — titik masuk: memuat data, mengikat event top-level, boot aplikasi */
-import { $, tgl, blnTahun, esc, errMsg, toast, yearFrac } from './utils.js?v=202612301000';
-import { S, setDB, setD, setWAKTU, setALL, setBoot, setAK, BOOT, ALL, EMPTY_F, KONSOL, simpanTA, urutTahun, tahunKini } from './state.js?v=202612301000';
-import { SB, SBC, sbInit, pasangTASesi } from './api.js?v=202612301000';
-import { closeModal } from './ui-components.js?v=202612301000';
-import { refresh, pulihkanDariAlamat, openSheet, closeSheet, sheetOpen, openFilterDrawer, closeFilterDrawer, filterDrawerOpen } from './nav.js?v=202612301000';
-import { tampilMasuk } from './auth.js?v=202612301000';
-import { bukaUbahSandi } from './akun.js?v=202612301000';
-import { rkkUntuk, blokirVersi, barisBlokir } from './blokir.js?v=202612301000';
-import { muatBeritaDasbor, bukaBeritaDasbor, bukaDariUrl } from './berita.js?v=202612301000';
-import { periksaAwal, pantauAktivitas, pesanKeluar } from './sesi.js?v=202612301000';
+import { $, tgl, blnTahun, esc, errMsg, toast, yearFrac } from './utils.js?v=202612301029';
+import { S, setDB, setD, setWAKTU, setALL, setBoot, setAK, BOOT, ALL, EMPTY_F, KONSOL, simpanTA, urutTahun, tahunKini } from './state.js?v=202612301029';
+import { SB, SBC, sbInit, pasangTASesi } from './api.js?v=202612301029';
+import { closeModal } from './ui-components.js?v=202612301029';
+import { refresh, pulihkanDariAlamat, openSheet, closeSheet, sheetOpen, openFilterDrawer, closeFilterDrawer, filterDrawerOpen } from './nav.js?v=202612301029';
+import { tampilMasuk } from './auth.js?v=202612301029';
+import { bukaUbahSandi } from './akun.js?v=202612301029';
+import { rkkUntuk, blokirVersi, barisBlokir } from './blokir.js?v=202612301029';
+import { muatBeritaDasbor, bukaBeritaDasbor, bukaDariUrl } from './berita.js?v=202612301029';
+import { periksaAwal, pantauAktivitas, pesanKeluar } from './sesi.js?v=202612301029';
 
 export function setData(d){
   setDB(d); setD(d.dims); setWAKTU(yearFrac(d.periode));
