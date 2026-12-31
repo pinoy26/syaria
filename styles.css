@@ -1977,3 +1977,4 @@ tr.lk-merah td{ background:rgba(217,45,32,.05); }
   .lk-ctab{ width:100%; border-collapse:collapse; margin:6pt 0; } .lk-ctab th,.lk-ctab td{ border:1px solid #bbb; padding:3pt 6pt; font-size:9.5pt; }
 }
 #lkSemua{ grid-template-columns:minmax(0,1fr); } #lkSemua > *{ min-width:0; }
+tr.lk-jumlah td{ font-weight:700; border-top:2px solid var(--line-strong); background:var(--accent-soft); }
