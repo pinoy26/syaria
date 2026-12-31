@@ -3,12 +3,12 @@
    realisasi FA terakhir, blokir, seri bulanan, pos berdeviasi besar, pos tidak terealisasi, temuan otomatis,
    rekomendasi perencanaan tahun berikutnya; unduh Word & cetak/PDF.
    Data: fungsi database laporan_kinerja(tahun). Pagu awal otomatis mundur bila RKK revisi lama diunggah. */
-import { $, esc, rp, tgl, toast, errMsg } from '../utils.js?v=202612310049';
-import { S, BOOT, FAK_ORDER } from '../state.js?v=202612310049';
-import { card } from '../ui-components.js?v=202612310049';
-import { SB } from '../api.js?v=202612310049';
-import { refresh } from '../nav.js?v=202612310049';
-import { printCard } from '../export.js?v=202612310049';
+import { $, esc, rp, tgl, toast, errMsg } from '../utils.js?v=202612310145';
+import { S, BOOT, FAK_ORDER } from '../state.js?v=202612310145';
+import { card } from '../ui-components.js?v=202612310145';
+import { SB } from '../api.js?v=202612310145';
+import { refresh } from '../nav.js?v=202612310145';
+import { printCard } from '../export.js?v=202612310145';
 
 var K = { data: null, muat: false, err: '', ta: null, unit: '', ambRev: 50, ambSerap: 50 };
 function muat(){
@@ -84,17 +84,40 @@ function rendah(s){ return s.p1 - s.blokir >= 1000000 && s.serap != null && s.se
 
 /* ---------- grafik pagu (FA, setelah blokir) & realisasi per posisi ---------- */
 function grafik(o){
-  var per = {}; o.seri.forEach(function(x){ if (K.unit && x.unit !== K.unit) return; var p = per[x.periode] = per[x.periode] || { pagu: 0, sd: 0 }; p.pagu += +x.pagu || 0; p.sd += +x.sd || 0; });
+  var per = perPosisi(o);
   var ps = Object.keys(per).sort(); if (ps.length < 2) return '<div class="empty">Data realisasi belum cukup untuk grafik.</div>';
-  var W = 760, H = 220, L = 70, R = 16, T = 14, B = 34, mx = 0; ps.forEach(function(p){ mx = Math.max(mx, per[p].pagu, per[p].sd); }); mx = mx * 1.08 || 1;
+  var W = 760, H = 250, L = 70, R = 16, T = 40, B = 34, mx = 0; ps.forEach(function(p){ mx = Math.max(mx, per[p].pagu, per[p].sd); }); mx = mx * 1.08 || 1;
   var t0 = Date.parse(ps[0]), t1 = Date.parse(ps[ps.length - 1]) || t0 + 1;
   var X = function(p){ return L + (W - L - R) * (Date.parse(p) - t0) / ((t1 - t0) || 1); }, Y = function(v){ return T + (H - T - B) * (1 - v / mx); };
   var garis = function(k, warna){ return '<polyline fill="none" stroke="' + warna + '" stroke-width="2.4" points="' + ps.map(function(p){ return X(p).toFixed(1) + ',' + Y(per[p][k]).toFixed(1); }).join(' ') + '"/>'; };
   var sumbu = [0, 0.25, 0.5, 0.75, 1].map(function(f){ var v = mx * f; return '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e4e7ee"/><text x="' + (L - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end" font-size="10" fill="#667085">' + (v >= 1e9 ? (v / 1e9).toFixed(2).replace('.', ',') + ' M' : Math.round(v / 1e6) + ' jt') + '</text>'; }).join('');
-  var rev = o.versi.filter(function(v){ return v.posisi >= ps[0] && v.posisi <= ps[ps.length - 1]; }).map(function(v){ var x = X(v.posisi); return '<line x1="' + x + '" x2="' + x + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#f59e0b" stroke-dasharray="3 3"/><text x="' + (x + 3) + '" y="' + (T + 10) + '" font-size="10" fill="#b45309">Rev ' + (v.revisi == null ? '?' : v.revisi) + '</text>'; }).join('');
-  var lab = [ps[0], ps[Math.floor(ps.length / 2)], ps[ps.length - 1]].map(function(p){ return '<text x="' + X(p) + '" y="' + (H - 12) + '" text-anchor="middle" font-size="10" fill="#667085">' + tgl(p) + '</text>'; }).join('');
+  var rev = o.versi.filter(function(v){ return v.posisi >= ps[0] && v.posisi <= ps[ps.length - 1]; }).map(function(v, i){ var x = X(v.posisi); return '<line x1="' + x + '" x2="' + x + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#f59e0b" stroke-dasharray="3 3"/><text x="' + (x + 3) + '" y="' + (10 + 11 * (i % 3)) + '" font-size="10" fill="#b45309">Rev ' + (v.revisi == null ? '?' : v.revisi) + '</text>'; }).join('');
+  /* label sumbu: awal tiap bulan dalam rentang (Jan, Feb, …) */
+  var lab = '', d0 = new Date(ps[0]), d1 = new Date(ps[ps.length - 1]);
+  for (var y = d0.getFullYear(), m = d0.getMonth() + 1; new Date(y, m, 1) <= d1; m++){ if (m > 11){ m = 0; y++; }
+    var pm = y + '-' + String(m + 1).padStart(2, '0') + '-01'; if (pm <= ps[0]) continue;
+    lab += '<line x1="' + X(pm) + '" x2="' + X(pm) + '" y1="' + (H - B) + '" y2="' + (H - B + 4) + '" stroke="#98a2b3"/><text x="' + X(pm) + '" y="' + (H - 12) + '" text-anchor="middle" font-size="10" fill="#667085">' + BLN[m].slice(0, 3) + '</text>'; }
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="lk-grafik" role="img" aria-label="Grafik pagu dan realisasi">' + sumbu + rev + garis('pagu', '#2563eb') + garis('sd', '#16a34a') + lab + '</svg>' +
-    '<p class="note" style="margin:4px 0 0"><span style="color:#2563eb">━</span> Pagu FA (setelah blokir) · <span style="color:#16a34a">━</span> Realisasi · <span style="color:#b45309">┆</span> revisi DIPA (RKK di LANTERA)</p>';
+    '<p class="note" style="margin:4px 0 0"><span style="color:#2563eb">━</span> Pagu' + (ada(o, 'rkk') ? ' (s.d. ' + tgl(akhirRkk(o)) + ': pagu RKK yang berlaku, termasuk blokir; sesudahnya pagu FA setelah blokir)' : ' FA (setelah blokir)') +
+    ' · <span style="color:#16a34a">━</span> Realisasi · <span style="color:#b45309">┆</span> revisi DIPA (RKK di LANTERA)</p>' + tabelBulan(per);
+}
+/* pagu & realisasi per posisi (fakultas terpilih); asal 'rkk' = realisasi bulanan sebelum FA pertama */
+function perPosisi(o){
+  var per = {}; o.seri.forEach(function(x){ if (K.unit && x.unit !== K.unit) return; var p = per[x.periode] = per[x.periode] || { pagu: 0, sd: 0, asal: x.asal || 'fa' }; p.pagu += +x.pagu || 0; p.sd += +x.sd || 0; });
+  return per;
+}
+function ada(o, asal){ return o.seri.some(function(x){ return x.asal === asal; }); }
+function akhirRkk(o){ return o.seri.filter(function(x){ return x.asal === 'rkk'; }).map(function(x){ return x.periode; }).sort().pop(); }
+/* posisi terakhir tiap bulan: pagu, realisasi s.d., serapan, realisasi bulan itu */
+var BLN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+function tabelBulan(per){
+  var akhir = {}; Object.keys(per).sort().forEach(function(p){ akhir[p.slice(0, 7)] = p; });
+  var bl = Object.keys(akhir).sort(); if (bl.length < 2) return '';
+  var lalu = 0;
+  return '<h3 class="at-h">Realisasi per bulan</h3><div class="tbl"><table><thead><tr><th>Bulan</th><th>Posisi</th><th class="n">Pagu</th><th class="n">Realisasi s.d.</th><th class="n">Serapan</th><th class="n">Realisasi bulan ini</th></tr></thead><tbody>' +
+    bl.map(function(b){ var p = akhir[b], x = per[p], ini = x.sd - lalu; lalu = x.sd;
+      return '<tr><td>' + BLN[+b.slice(5, 7) - 1] + '</td><td>' + tgl(p) + (x.asal === 'rkk' ? ' <span class="note">(pagu RKK)</span>' : '') + '</td><td class="n">' + rp(x.pagu) + '</td><td class="n">' + rp(x.sd) + '</td><td class="n">' + fpc0(pc(x.sd, x.pagu)) + '</td><td class="n">' + rp(ini) + '</td></tr>'; }).join('') +
+    '</tbody></table></div>';
 }
 
 /* ---------- temuan & rekomendasi (kalimat) ---------- */
@@ -176,7 +199,7 @@ export function renderKinerja(){
         '<div class="tbl"><table><thead><tr><th>Mulai</th><th>Dibuka</th><th class="n">Nilai</th><th>Jenis</th><th>Keterangan</th></tr></thead><tbody>' +
         bp.map(function(b){ return '<tr><td>' + tgl(b.mulai) + '</td><td>' + (b.selesai ? tgl(b.selesai) : '<b>masih berlaku</b>') + '</td><td class="n">' + rp(b.nilai) + '</td><td>' + (b.jenis === 'TERPUSAT' ? 'Terpusat' : 'Mandiri') + '</td><td>' + esc(b.keterangan) + '</td></tr>'; }).join('') +
         '</tbody></table></div>', ''); })() +
-    card('lk-grafik', 'Cerita anggaran ' + (K.unit || 'seluruh fakultas'), 'Pagu (setelah blokir) dan realisasi per posisi data.', grafik(o), '') +
+    card('lk-grafik', 'Cerita anggaran ' + (K.unit || 'seluruh fakultas'), 'Pagu dan realisasi per posisi data, serta realisasi per bulan.', grafik(o), '') +
     card('lk-temuan', 'Temuan', '', '<ol class="lk-list">' + tm.temuan.map(function(x){ return '<li>' + x + '</li>'; }).join('') + '</ol><h3 class="at-h">Rekomendasi perencanaan TA ' + (K.ta + 1) + '</h3><ol class="lk-list">' + tm.rekomendasi.map(function(x){ return '<li>' + x + '</li>'; }).join('') + '</ol>', '') +
     card('lk-dev', 'Kegiatan yang direvisi', 'Diurutkan menurut besar perubahan; merah = perubahan ≥ ' + K.ambRev + '% (terhadap pagu awal atau pagu FA ' + tgl(o.fa0) + ').', tabelDev, '') +
     card('lk-vol', 'Perubahan volume per detail', 'Dibaca dari uraian RKK, mis. [2 ORG x 111 JDL] → [2 ORG x 80 JDL]; diurutkan menurut besar perubahan nilai.', tabelVol, '') +
