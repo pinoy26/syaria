@@ -3,12 +3,12 @@
    realisasi FA terakhir, blokir, seri bulanan, pos berdeviasi besar, pos tidak terealisasi, temuan otomatis,
    rekomendasi perencanaan tahun berikutnya; unduh Word & cetak/PDF.
    Data: fungsi database laporan_kinerja(tahun). Pagu awal otomatis mundur bila RKK revisi lama diunggah. */
-import { $, esc, rp, tgl, toast, errMsg } from '../utils.js?v=202612301039';
-import { S, BOOT, FAK_ORDER } from '../state.js?v=202612301039';
-import { card } from '../ui-components.js?v=202612301039';
-import { SB } from '../api.js?v=202612301039';
-import { refresh } from '../nav.js?v=202612301039';
-import { printCard } from '../export.js?v=202612301039';
+import { $, esc, rp, tgl, toast, errMsg } from '../utils.js?v=202612310049';
+import { S, BOOT, FAK_ORDER } from '../state.js?v=202612310049';
+import { card } from '../ui-components.js?v=202612310049';
+import { SB } from '../api.js?v=202612310049';
+import { refresh } from '../nav.js?v=202612310049';
+import { printCard } from '../export.js?v=202612310049';
 
 var K = { data: null, muat: false, err: '', ta: null, unit: '', ambRev: 50, ambSerap: 50 };
 function muat(){
@@ -100,6 +100,9 @@ function grafik(o){
 /* ---------- temuan & rekomendasi (kalimat) ---------- */
 function temuan(o){
   var t = [], us = o.units.filter(function(u){ return !K.unit || u.unit === K.unit; });
+  var bp = (K.data && K.data.blokir_periode) || [];
+  if (bp.length) t.push('<b>Blokir anggaran TA ' + K.ta + '</b> (seluruh satker): ' + bp.map(function(b){ return 'Rp ' + rp(b.nilai) + ' (' + (b.jenis === 'TERPUSAT' ? 'terpusat' : 'mandiri') + ', ' + tgl(b.mulai) + (b.selesai ? ' – dibuka ' + tgl(b.selesai) : ' – masih berlaku') + ')'; }).join('; ') +
+    '. Selama diblokir, anggaran tersebut tidak dapat direalisasikan sehingga memengaruhi serapan & jadwal kegiatan fakultas.');
   us.forEach(function(u){
     t.push('<b>' + esc(u.unit) + '</b>: pagu ' + (u.d < 0 ? 'turun' : u.d > 0 ? 'naik' : 'tetap') + ' dari Rp ' + rp(u.p0) + ' (' + labelV(o.vAwal) + ') menjadi Rp ' + rp(u.p1) + ' (' + labelV(o.vAkhir) + ')' + (u.d ? ', ' + fpc(u.dp) : '') +
       (u.dfa != null && Math.abs(u.dfa) >= 5 ? '; dibanding pagu FA ' + tgl(o.fa0) + ' ' + fpc(u.dfa) : '') + '. Realisasi Rp ' + rp(u.sd) + ' (' + fpc0(u.serap) + ' dari pagu efektif).');
@@ -168,6 +171,11 @@ export function renderKinerja(){
   return '<div class="page-sec grid" id="lkSemua">' +
     card('lk-atas', judul, 'Pergerakan pagu, revisi, dan realisasi untuk bahan laporan ke pimpinan.', pil + dasar, '') +
     card('lk-ringkas', 'Ringkasan per fakultas', 'Pagu akhir − blokir = pagu efektif; serapan terhadap pagu efektif.', ringkas, '') +
+    (function(){ var bp = K.data.blokir_periode || []; if (!bp.length) return '';
+      return card('lk-blokir', 'Riwayat blokir TA ' + K.ta, 'Blokir seluruh satker (nilai dicatat Admin Utama; tanda * di RKK tidak memuat nilai).',
+        '<div class="tbl"><table><thead><tr><th>Mulai</th><th>Dibuka</th><th class="n">Nilai</th><th>Jenis</th><th>Keterangan</th></tr></thead><tbody>' +
+        bp.map(function(b){ return '<tr><td>' + tgl(b.mulai) + '</td><td>' + (b.selesai ? tgl(b.selesai) : '<b>masih berlaku</b>') + '</td><td class="n">' + rp(b.nilai) + '</td><td>' + (b.jenis === 'TERPUSAT' ? 'Terpusat' : 'Mandiri') + '</td><td>' + esc(b.keterangan) + '</td></tr>'; }).join('') +
+        '</tbody></table></div>', ''); })() +
     card('lk-grafik', 'Cerita anggaran ' + (K.unit || 'seluruh fakultas'), 'Pagu (setelah blokir) dan realisasi per posisi data.', grafik(o), '') +
     card('lk-temuan', 'Temuan', '', '<ol class="lk-list">' + tm.temuan.map(function(x){ return '<li>' + x + '</li>'; }).join('') + '</ol><h3 class="at-h">Rekomendasi perencanaan TA ' + (K.ta + 1) + '</h3><ol class="lk-list">' + tm.rekomendasi.map(function(x){ return '<li>' + x + '</li>'; }).join('') + '</ol>', '') +
     card('lk-dev', 'Kegiatan yang direvisi', 'Diurutkan menurut besar perubahan; merah = perubahan ≥ ' + K.ambRev + '% (terhadap pagu awal atau pagu FA ' + tgl(o.fa0) + ').', tabelDev, '') +

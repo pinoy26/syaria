@@ -205,7 +205,15 @@ export function parseRKKLengkap(rows) {
       continue;
     }
     if (/^>>+$/.test(penanda)) { judul2 = _txt(row[4]); kelompok(9, '"' + judul2.substring(0, 50) + '" (' + (cur.sub || '') + ' akun ' + (cur.akun || '') + ')', angkaTerakhir(row, 5), r + 1); continue; }
-    if (penanda === '>') { judul = _txt(row[4]); judul2 = ''; kelompok(8, '"' + judul.substring(0, 50) + '" (' + (cur.sub || '') + ' akun ' + (cur.akun || '') + ')', angkaTerakhir(row, 5), r + 1); continue; }
+    if (penanda === '>') {
+      /* keanehan SAKTI: header ">" langsung diikuti header ">" lain bernilai sama tanpa item di antaranya
+         (mis. "TRANSPORTASI MAHASISWA WILAYAH KAYOA" lalu "INDUK") → header kedua sebenarnya sub-header (">>") */
+      var hNilai = angkaTerakhir(row, 5), hLalu = bukaKel[8];
+      if (hLalu && !hLalu.it.length && !bukaKel[9] && hNilai != null && hLalu.h != null && Math.abs(hNilai - hLalu.h) < 0.5){
+        judul2 = _txt(row[4]); kelompok(9, '"' + judul2.substring(0, 50) + '" (' + (cur.sub || '') + ' akun ' + (cur.akun || '') + ')', hNilai, r + 1); continue;
+      }
+      judul = _txt(row[4]); judul2 = ''; kelompok(8, '"' + judul.substring(0, 50) + '" (' + (cur.sub || '') + ' akun ' + (cur.akun || '') + ')', hNilai, r + 1); continue;
+    }
     if (penanda !== '-') continue; // baris KPPN, kosong, dll.
     var nums = [];
     for (var c = 5; c < row.length; c++) if (_isNum(row[c])) nums.push(row[c]);
