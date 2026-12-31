@@ -2027,3 +2027,27 @@ table.lk-tb tr.lk-redup > td{ color:var(--muted); }
 .lk-simpul.crit{ background:color-mix(in srgb, var(--crit) 12%, transparent); color:var(--crit-ink); }
 .lk-simpul.warn{ background:color-mix(in srgb, var(--warn) 18%, transparent); color:var(--warn-ink); }
 @media print{ .lk-sg{ grid-template-columns:repeat(2,1fr); } .lk-sk{ break-inside:avoid; } }
+
+/* Laporan Kinerja: evaluasi kegiatan (jejak revisi) */
+.lk-evtm{ border:1px solid var(--line-strong); border-left:4px solid var(--accent); border-radius:10px; padding:10px 14px; margin-bottom:12px; background:var(--glass-strong); }
+td.lk-jalur{ min-width:220px; line-height:1.9; }
+.lk-jl{ display:inline-flex; align-items:baseline; gap:3px; font-size:12px; font-weight:600; padding:1px 7px; border-radius:6px; background:var(--line); color:var(--ink); white-space:nowrap; font-variant-numeric:tabular-nums; }
+.lk-jl small{ font-size:10px; font-weight:700; color:var(--muted); }
+.lk-jl.naik{ background:color-mix(in srgb, var(--good) 14%, transparent); color:var(--good-ink); }
+.lk-jl.turun{ background:color-mix(in srgb, var(--crit) 12%, transparent); color:var(--crit-ink); }
+.lk-jl.puncak{ outline:2px solid var(--warn); outline-offset:-1px; }
+.lk-jp{ font-style:normal; color:var(--muted); margin:0 3px; }
+.lk-tahap{ margin:10px 0 4px; font-size:13px; display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+table.lk-tb-ev{ font-size:12.5px; }
+table.lk-tb-ev td.lk-keg{ min-width:190px; }
+table.lk-tb-ev td.lk-jalur{ min-width:200px; max-width:280px; }
+table.lk-tb-ev th, table.lk-tb-ev td{ padding:6px 7px; }
+.lk-unit{ color:var(--accent); }
+/* tabel temuan ringkas & tabel kunci–nilai evaluasi */
+.lk-evtm{ border:0; padding:0; background:none; margin-bottom:12px; }
+table.lk-tb-kv th{ width:230px; text-align:left; background:color-mix(in srgb, var(--accent) 10%, transparent); color:var(--ink); font-size:12px; font-weight:700; text-transform:none; letter-spacing:0; position:static; }
+table.lk-tb-tm td{ vertical-align:top; }
+table.lk-tb-tm td.lk-dasar{ width:190px; color:var(--muted); font-size:12px; }
+table.lk-tb .lk-chip{ font-size:11px; }
+.lk-chip.warn{ background:color-mix(in srgb, var(--warn) 20%, transparent); color:var(--warn-ink); }
+@media print{ table.lk-tb-kv th{ background:#e8eef7!important; color:#000!important; } }
