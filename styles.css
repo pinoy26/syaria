@@ -2008,3 +2008,22 @@ table.lk-tb tr.lk-redup > td{ color:var(--muted); }
   table.lk-tb th, table.lk-tb td{ border:1px solid #999!important; }
   table.lk-tb .noprint{ display:none!important; }
 }
+
+/* Laporan Kinerja: sorotan berbentuk kartu */
+.lk-sh{ font-size:14px; margin:14px 0 8px; color:var(--ink); }
+.lk-sg{ display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:12px; }
+.lk-sk{ border:1px solid var(--line-strong); border-radius:12px; background:var(--glass-strong); padding:12px 14px; display:flex; flex-direction:column; gap:6px; border-top:3px solid var(--accent); }
+.lk-sk-u{ border-top-color:var(--good); }
+.lk-sk-h{ display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:13px; }
+.lk-sk-t{ font-weight:700; font-size:13.5px; line-height:1.35; color:var(--ink); }
+.lk-chip{ font-size:12px; font-weight:700; padding:2px 8px; border-radius:99px; background:var(--line); color:var(--ink2); white-space:nowrap; }
+.lk-chip.turun{ background:color-mix(in srgb, var(--crit) 14%, transparent); color:var(--crit-ink); }
+.lk-chip.naik{ background:color-mix(in srgb, var(--good) 14%, transparent); color:var(--good-ink); }
+.lk-dl{ display:grid; grid-template-columns:auto 1fr; gap:3px 12px; margin:2px 0 0; font-size:12.5px; }
+.lk-dl dt{ color:var(--muted); } .lk-dl dd{ margin:0; text-align:right; font-variant-numeric:tabular-nums; color:var(--ink); }
+.lk-sk-bar{ display:flex; flex-direction:column; gap:3px; font-size:12px; color:var(--muted); margin-top:2px; }
+.lk-simpul{ font-size:12px; font-weight:600; padding:6px 8px; border-radius:8px; margin-top:auto; }
+.lk-simpul.ok{ background:color-mix(in srgb, var(--good) 12%, transparent); color:var(--good-ink); }
+.lk-simpul.crit{ background:color-mix(in srgb, var(--crit) 12%, transparent); color:var(--crit-ink); }
+.lk-simpul.warn{ background:color-mix(in srgb, var(--warn) 18%, transparent); color:var(--warn-ink); }
+@media print{ .lk-sg{ grid-template-columns:repeat(2,1fr); } .lk-sk{ break-inside:avoid; } }

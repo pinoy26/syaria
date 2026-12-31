@@ -5,7 +5,7 @@
       dipakai bersama semua tab dan hilang saat browser ditutup. Sesi tersimpan tanpa cookie ini = browser
       sudah ditutup → sesi diakhiri. Tab baru tidak lagi bergantung pada jawaban tab lain (yang bisa sedang
       ditidurkan browser), sehingga membuka tab baru tidak meminta login ulang. */
-import { SBC } from './api.js?v=202612310218';
+import { SBC } from './api.js?v=202612310225';
 
 /* Konsol Super admin: sesi lebih pendek (30 menit) & penanda aktivitas terpisah dari aplikasi utama */
 var DI_KONSOL = typeof window !== 'undefined' && !!window.LANTERA_KONSOL;
