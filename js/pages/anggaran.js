@@ -1,13 +1,13 @@
 /* js/pages/anggaran.js — Monev Anggaran: Ringkasan Anggaran, Anggaran per Unit, Rincian Anggaran (RKK)
    Sumber data: versi RKK yang diunggah di Kelola Data (tabel anggaran_versi & anggaran).
    Fakultas/unit otomatis hanya menerima item di cakupannya (RLS di database). */
-import { $, esc, rp, pc, tgl, labelVersi, errMsg } from '../utils.js?v=202612310205';
-import { S, DB, ALL, BOOT, SRC, A2, FAK_ORDER, FAK_FULL, isUnitUser, unitCaption, KODE_KL, KODE_IND } from '../state.js?v=202612310205';
-import { card, IC, daftarPohon } from '../ui-components.js?v=202612310205';
-import { SB } from '../api.js?v=202612310205';
-import { refresh } from '../nav.js?v=202612310205';
-import { hitungBlokir, periodeSezaman, faPosisi, blokirDariTetap } from '../blokir.js?v=202612310205';
-import { renderRedesain } from './redesain.js?v=202612310205';
+import { $, esc, rp, pc, tgl, labelVersi, errMsg } from '../utils.js?v=202612310218';
+import { S, DB, ALL, BOOT, SRC, A2, FAK_ORDER, FAK_FULL, isUnitUser, unitCaption, KODE_KL, KODE_IND } from '../state.js?v=202612310218';
+import { card, IC, daftarPohon } from '../ui-components.js?v=202612310218';
+import { SB } from '../api.js?v=202612310218';
+import { refresh } from '../nav.js?v=202612310218';
+import { hitungBlokir, periodeSezaman, faPosisi, blokirDariTetap } from '../blokir.js?v=202612310218';
+import { renderRedesain } from './redesain.js?v=202612310218';
 
 export var HAL_ANGGARAN = ['anggaran', 'anggaran-unit', 'anggaran-rkk', 'anggaran-revisi', 'anggaran-usulan', 'anggaran-monitor', 'anggaran-cocok', 'kelola-usulan'];
 var AG = { versi: null, id: null, rows: null, rowsId: null, memuat: false, err: null };

@@ -1,6 +1,6 @@
 /* js/api.js — Lapisan Supabase: autentikasi, baca data, unggah, kelola pengguna */
-import { BOOT, taTersimpan } from './state.js?v=202612310205';
-import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612310205';
+import { BOOT, taTersimpan } from './state.js?v=202612310218';
+import { parseRealisasi, parseRKK, parseRKKLengkap } from './parser.js?v=202612310218';
 
 export var SBC = null; // klien supabase
 export var SB = {};
@@ -674,3 +674,6 @@ SB.batalPenetapanBlokir = function(versiId, alasan){ CACHE_PEN = null; return rp
 
 /* ---------- Laporan Kinerja Anggaran per fakultas (pimpinan & perencanaan) ---------- */
 SB.laporanKinerja = function(tahun){ return rpc('laporan_kinerja', { p_tahun: +tahun }); };
+/* rincian Laporan Kinerja (dimuat saat ikon mata ditekan) */
+SB.laporanRevisiDetail = function(versi, unit){ return rpc('laporan_revisi_detail', { p_versi: +versi, p_unit: unit || null }); };
+SB.laporanRealisasiBulan = function(tahun, periode, sebelum, unit){ return rpc('laporan_realisasi_bulan', { p_tahun: +tahun, p_periode: periode, p_sebelum: sebelum || null, p_unit: unit || null }); };

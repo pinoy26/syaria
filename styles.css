@@ -1978,3 +1978,33 @@ tr.lk-merah td{ background:rgba(217,45,32,.05); }
 }
 #lkSemua{ grid-template-columns:minmax(0,1fr); } #lkSemua > *{ min-width:0; }
 tr.lk-jumlah td{ font-weight:700; border-top:2px solid var(--line-strong); background:var(--accent-soft); }
+
+/* Laporan Kinerja: tabel bergaris lengkap, header berwarna, rincian di bawah baris (ikon mata) */
+table.lk-tb{ width:100%; border-collapse:collapse; border:1px solid var(--line-strong); font-size:13px; }
+table.lk-tb th, table.lk-tb td{ border:1px solid var(--line-strong); padding:7px 9px; vertical-align:middle; }
+table.lk-tb thead th{ background:var(--accent); color:var(--accent-ink); font-weight:700; font-size:11.5px; letter-spacing:.03em; text-transform:uppercase; position:sticky; top:0; z-index:1; }
+table.lk-tb tbody tr:nth-child(even) > td{ background:color-mix(in srgb, var(--accent) 3%, transparent); }
+table.lk-tb tbody tr:hover > td{ background:var(--accent-soft); }
+table.lk-tb .n{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+table.lk-tb .c{ text-align:center; }
+table.lk-tb tr.lk-merah > td{ background:color-mix(in srgb, var(--crit) 6%, transparent); }
+table.lk-tb tr.lk-jumlah > td, table.lk-tb tr.lk-total > td{ font-weight:700; background:color-mix(in srgb, var(--accent) 12%, transparent)!important; border-top:2px solid var(--accent); }
+table.lk-tb tr.lk-terbuka > td{ background:var(--accent-soft)!important; font-weight:600; }
+table.lk-tb tr.lk-rinci > td{ background:var(--glass-strong)!important; padding:10px 12px 14px; border-left:3px solid var(--accent); }
+table.lk-tb-s{ font-size:12.5px; }
+table.lk-tb-s thead th{ background:color-mix(in srgb, var(--accent) 72%, #0b1a33); }
+table.lk-tb tr.lk-grup > td{ background:color-mix(in srgb, var(--warn) 14%, transparent)!important; font-weight:700; }
+table.lk-tb tr.lk-redup > td{ color:var(--muted); }
+.lk-min{ color:var(--crit-ink); } .lk-plus{ color:var(--good-ink); }
+.lk-rinci-k{ margin:0 0 6px; font-size:13px; color:var(--ink2); }
+.lk-tag{ display:inline-block; font-size:10.5px; font-weight:700; padding:0 6px; border-radius:99px; background:var(--line); color:var(--ink2); }
+.lk-mata{ width:32px; height:28px; display:inline-grid; place-items:center; border:1px solid var(--line-strong); border-radius:8px; background:var(--glass-strong); color:var(--accent); cursor:pointer; }
+.lk-mata svg{ width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.lk-mata:hover{ background:var(--accent-soft); }
+.lk-mata.on{ background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+.lk-isi .tbl{ max-height:none; }
+@media print{
+  table.lk-tb thead th{ background:#285ea6!important; color:#fff!important; -webkit-print-color-adjust:exact; print-color-adjust:exact; position:static; }
+  table.lk-tb th, table.lk-tb td{ border:1px solid #999!important; }
+  table.lk-tb .noprint{ display:none!important; }
+}
