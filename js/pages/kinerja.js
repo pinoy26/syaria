@@ -3,12 +3,12 @@
    realisasi FA terakhir, blokir, seri bulanan, pos berdeviasi besar, pos tidak terealisasi, temuan otomatis,
    rekomendasi perencanaan tahun berikutnya; unduh Word & cetak/PDF.
    Data: fungsi database laporan_kinerja(tahun). Pagu awal otomatis mundur bila RKK revisi lama diunggah. */
-import { $, esc, rp, tgl, toast, errMsg } from '../utils.js?v=202612310425';
-import { S, BOOT, FAK_ORDER } from '../state.js?v=202612310425';
-import { card } from '../ui-components.js?v=202612310425';
-import { SB } from '../api.js?v=202612310425';
-import { refresh, daftarSub } from '../nav.js?v=202612310425';
-import { printCard } from '../export.js?v=202612310425';
+import { $, esc, rp, tgl, toast, errMsg } from '../utils.js?v=202612310717';
+import { S, BOOT, FAK_ORDER } from '../state.js?v=202612310717';
+import { card } from '../ui-components.js?v=202612310717';
+import { SB } from '../api.js?v=202612310717';
+import { refresh, daftarSub } from '../nav.js?v=202612310717';
+import { printCard } from '../export.js?v=202612310717';
 
 var K = { data: null, muat: false, err: '', ta: null, unit: '', ambRev: 50, ambSerap: 50, bag: 'ikhtisar', ikh: 'ringkas', ev: 'kompre', rinci: {}, lihat: null };
 /* bagian yang dipilih ikut riwayat browser (pindah bagian = setara, tidak menambah tingkat Back) */
@@ -367,8 +367,8 @@ export function renderKinerja(){
     '<div class="tools"><button class="btn primary" type="button" id="lkWord">Unduh Word</button><button class="btn" type="button" id="lkPdf">Cetak / PDF</button></div></div>';
   var dasar = '<p class="note">Pagu awal: <b>' + esc(labelV(o.vAwal)) + '</b> · pagu akhir: <b>' + esc(labelV(o.vAkhir)) + '</b> · realisasi: FA ' + tgl(o.fa) + (o.fa0 ? ' · pembanding awal: pagu FA ' + tgl(o.fa0) : '') +
     '. Pagu awal otomatis mundur bila RKK revisi lebih lama (mis. DIPA awal) diunggah di Kelola Data.</p>';
-  var ringkas = '<div class="tbl"><table class="lk-tb"><thead><tr><th>Fakultas</th><th class="n">Pagu awal</th><th class="n">Pagu akhir</th><th class="n">Perubahan</th><th class="n">% vs FA ' + tgl(o.fa0) + '</th><th class="n">Blokir</th><th class="n">Realisasi</th><th class="n">Serapan</th><th class="n">Kegiatan direvisi</th></tr></thead><tbody>' +
-    o.units.filter(function(u){ return !K.unit || u.unit === K.unit; }).concat(K.unit ? [] : [jumlahUnit(o.units)]).map(function(u){ return '<tr' + (u.jumlah ? ' class="lk-jumlah"' : '') + '><td><b>' + esc(u.unit) + '</b></td><td class="n">' + rp(u.p0) + '</td><td class="n">' + rp(u.p1) + '</td><td class="n">' + (u.d ? rp(u.d) + '<br><span class="note">' + fpc(u.dp) + '</span>' : '–') + '</td><td class="n">' + fpc(u.dfa) + '</td><td class="n">' + (u.blokir ? rp(u.blokir) : '–') + '</td><td class="n">' + rp(u.sd) + '</td><td class="n">' + fpc0(u.serap) + '</td><td class="n">' + u.berubah + ' / ' + u.kegiatan + '</td></tr>'; }).join('') +
+  var ringkas = '<div class="tbl"><table class="lk-tb"><thead><tr><th>Fakultas</th><th class="n">Pagu awal</th><th class="n">Pagu akhir</th><th class="n">Perubahan</th><th class="n">% vs FA ' + tgl(o.fa0) + '</th><th class="n">Blokir</th><th class="n">Realisasi</th><th class="n">Serapan</th><th class="n">Sisa anggaran</th></tr></thead><tbody>' +
+    o.units.filter(function(u){ return !K.unit || u.unit === K.unit; }).concat(K.unit ? [] : [jumlahUnit(o.units)]).map(function(u){ return '<tr' + (u.jumlah ? ' class="lk-jumlah"' : '') + '><td><b>' + esc(u.unit) + '</b></td><td class="n">' + rp(u.p0) + '</td><td class="n">' + rp(u.p1) + '</td><td class="n">' + (u.d ? rp(u.d) + '<br><span class="note">' + fpc(u.dp) + '</span>' : '–') + '</td><td class="n">' + fpc(u.dfa) + '</td><td class="n">' + (u.blokir ? rp(u.blokir) : '–') + '</td><td class="n">' + rp(u.sd) + '</td><td class="n">' + fpc0(u.serap) + '</td><td class="n">' + rp(u.p1 - u.blokir - u.sd) + '</td></tr>'; }).join('') +
     '</tbody></table></div>';
   var pilih = function(f){ return o.subs.filter(function(s){ return (!K.unit || s.unit === K.unit) && f(s); }); };
   var dev = pilih(function(s){ return s.d !== 0 || besar(s); }).sort(function(a, b){ return Math.abs(b.d) - Math.abs(a.d); });
@@ -431,7 +431,7 @@ export function renderKinerja(){
     ubin('Blokir berlaku', T.bl ? 'Rp ' + rp(T.bl) : '–', 'pagu efektif Rp ' + rp(ef)) +
     ubin('Realisasi', 'Rp ' + rp(T.sd), 'posisi FA ' + tgl(o.fa)) +
     '<div class="lk-ubin"><span class="lk-ul">Serapan</span><b class="lk-uv">' + fpc0(serap) + '</b><div class="lk-bar"><i style="width:' + Math.max(0, Math.min(100, serap || 0)) + '%"></i></div><span class="lk-uk">dari pagu efektif</span></div>' +
-    ubin('Kegiatan direvisi', T.ber + ' / ' + T.keg, nBesar ? nBesar + ' kegiatan berubah ≥ ' + K.ambRev + '%' : 'tidak ada perubahan besar') +
+    ubin('Sisa anggaran', 'Rp ' + rp(ef - T.sd), fpc0(pc(ef - T.sd, ef)) + ' dari pagu efektif belum terealisasi') +
   '</div>';
   var menu = '<nav class="lk-nav noprint" aria-label="Bagian laporan">' + BAG.map(function(b){
     return '<button type="button" data-lkbag="' + b.id + '"' + (b.id === K.bag ? ' aria-current="page" class="on"' : '') + '><span class="lk-ik" aria-hidden="true">' + b.ik + '</span><span class="lk-nt">' + b.t + '</span>' +
@@ -447,7 +447,7 @@ export function renderKinerja(){
     /* naskah lengkap untuk cetak/PDF & Word (tidak tampil di layar) */
     '<div class="lk-cetak" id="lkCetak"><h1>' + esc(judul) + '</h1><p class="note">' + dasar.replace(/^<p class="note">|<\/p>$/g, '') + '</p>' +
       '<table class="lk-ctab"><tbody><tr><th>Pagu awal</th><td class="n">Rp ' + rp(T.p0) + '</td><th>Blokir berlaku</th><td class="n">' + (T.bl ? 'Rp ' + rp(T.bl) : '–') + '</td><th>Serapan</th><td class="n">' + fpc0(serap) + '</td></tr>' +
-      '<tr><th>Pagu akhir</th><td class="n">Rp ' + rp(T.p1) + ' (' + fpc(pc(T.p1 - T.p0, T.p0)) + ')</td><th>Realisasi</th><td class="n">Rp ' + rp(T.sd) + '</td><th>Kegiatan direvisi</th><td class="n">' + T.ber + ' / ' + T.keg + '</td></tr></tbody></table>' +
+      '<tr><th>Pagu akhir</th><td class="n">Rp ' + rp(T.p1) + ' (' + fpc(pc(T.p1 - T.p0, T.p0)) + ')</td><th>Realisasi</th><td class="n">Rp ' + rp(T.sd) + '</td><th>Sisa anggaran</th><td class="n">Rp ' + rp(ef - T.sd) + '</td></tr></tbody></table>' +
       BAG.map(function(b){ return '<div class="lk-cbag"><h2>' + b.t + '</h2><p class="note">' + b.sub + '</p>' + b.isi + '</div>'; }).join('') + '</div>' +
   '</div>';
 }

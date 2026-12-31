@@ -1,8 +1,8 @@
 /* js/berita.js — Berita & Pengumuman: tampilan bersama (halaman login, lonceng dasbor, halaman baca berita) */
-import { $, esc, tgl, toast, errMsg } from './utils.js?v=202612310425';
-import { SB } from './api.js?v=202612310425';
-import { BOOT, sess, antreanSaya, TAHAP_DISPO, namaTahap } from './state.js?v=202612310425';
-import { openModal, closeModal } from './ui-components.js?v=202612310425';
+import { $, esc, tgl, toast, errMsg } from './utils.js?v=202612310717';
+import { SB } from './api.js?v=202612310717';
+import { BOOT, sess, antreanSaya, TAHAP_DISPO, namaTahap } from './state.js?v=202612310717';
+import { openModal, closeModal } from './ui-components.js?v=202612310717';
 
 export var JENIS = { info: ['st-info', 'Info'], penting: ['st-crit', 'Penting'], tenggat: ['st-warn', 'Tenggat'] };
 export var IC_BERITA = '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>';
