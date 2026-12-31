@@ -2051,3 +2051,11 @@ table.lk-tb-tm td.lk-dasar{ width:190px; color:var(--muted); font-size:12px; }
 table.lk-tb .lk-chip{ font-size:11px; }
 .lk-chip.warn{ background:color-mix(in srgb, var(--warn) 20%, transparent); color:var(--warn-ink); }
 @media print{ table.lk-tb-kv th{ background:#e8eef7!important; color:#000!important; } }
+/* Laporan Kinerja: halaman rincian (ikon mata) */
+.lk-kepala-r{ display:flex; align-items:flex-start; gap:16px; }
+.lk-kepala-r h2{ margin:2px 0 2px; }
+.lk-kembali{ display:inline-flex; align-items:center; gap:4px; flex:none; border-color:var(--accent)!important; color:var(--accent)!important; font-weight:700; }
+.lk-kembali svg{ width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+.lk-kpi4{ grid-template-columns:repeat(4,minmax(0,1fr)); }
+@media (max-width:900px){ .lk-kpi4{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.lk-jalur-b{ display:flex; flex-wrap:wrap; align-items:center; gap:2px; margin-bottom:6px; }

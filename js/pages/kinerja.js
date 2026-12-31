@@ -3,19 +3,21 @@
    realisasi FA terakhir, blokir, seri bulanan, pos berdeviasi besar, pos tidak terealisasi, temuan otomatis,
    rekomendasi perencanaan tahun berikutnya; unduh Word & cetak/PDF.
    Data: fungsi database laporan_kinerja(tahun). Pagu awal otomatis mundur bila RKK revisi lama diunggah. */
-import { $, esc, rp, tgl, toast, errMsg } from '../utils.js?v=202612310236';
-import { S, BOOT, FAK_ORDER } from '../state.js?v=202612310236';
-import { card } from '../ui-components.js?v=202612310236';
-import { SB } from '../api.js?v=202612310236';
-import { refresh, daftarSub } from '../nav.js?v=202612310236';
-import { printCard } from '../export.js?v=202612310236';
+import { $, esc, rp, tgl, toast, errMsg } from '../utils.js?v=202612310425';
+import { S, BOOT, FAK_ORDER } from '../state.js?v=202612310425';
+import { card } from '../ui-components.js?v=202612310425';
+import { SB } from '../api.js?v=202612310425';
+import { refresh, daftarSub } from '../nav.js?v=202612310425';
+import { printCard } from '../export.js?v=202612310425';
 
-var K = { data: null, muat: false, err: '', ta: null, unit: '', ambRev: 50, ambSerap: 50, bag: 'ikhtisar', ikh: 'ringkas', ev: 'kompre', buka: {}, rinci: {} };
+var K = { data: null, muat: false, err: '', ta: null, unit: '', ambRev: 50, ambSerap: 50, bag: 'ikhtisar', ikh: 'ringkas', ev: 'kompre', rinci: {}, lihat: null };
 /* bagian yang dipilih ikut riwayat browser (pindah bagian = setara, tidak menambah tingkat Back) */
-daftarSub(['kinerja'], { ambil: function(){ return { bag: K.bag, ikh: K.ikh, ev: K.ev }; }, pasang: function(x){ if (x && x.bag) K.bag = x.bag; if (x && x.ikh) K.ikh = x.ikh; if (x && x.ev) K.ev = x.ev; }, sejajar: function(){ return true; } });
+daftarSub(['kinerja'], { ambil: function(){ return { bag: K.bag, ikh: K.ikh, ev: K.ev, lihat: K.lihat || null }; }, pasang: function(x){ if (!x) return; if (x.bag) K.bag = x.bag; if (x.ikh) K.ikh = x.ikh; if (x.ev) K.ev = x.ev; K.lihat = x.lihat || null; },
+  /* pindah bagian = setara; membuka halaman rincian (ikon mata) = turun satu tingkat, Back kembali ke laporan */
+  sejajar: function(a, b){ return ((a && a.lihat) || null) === ((b && b.lihat) || null); } });
 function muat(){
   if (K.muat) return; K.muat = true; K.err = '';
-  SB.laporanKinerja(BOOT.ta).then(function(d){ K.data = d; K.rinci = {}; K.buka = {}; K.ta = BOOT.ta; K.muat = false; if (S.page === 'kinerja') refresh(); })
+  SB.laporanKinerja(BOOT.ta).then(function(d){ K.data = d; K.rinci = {}; K.lihat = null; K.ta = BOOT.ta; K.muat = false; if (S.page === 'kinerja') refresh(); })
     .catch(function(e){ K.muat = false; K.err = errMsg(e); if (S.page === 'kinerja') refresh(); });
 }
 function pc(n, d){ return d ? Math.round(1000 * n / d) / 10 : null; }
@@ -123,7 +125,7 @@ function akhirRkk(o){ return o.seri.filter(function(x){ return x.asal === 'rkk';
 /* posisi terakhir tiap bulan: pagu, realisasi s.d., serapan, realisasi bulan itu */
 var BLN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 var IK_MATA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
-function mata(kunci, buka, label){ return '<button type="button" class="lk-mata' + (buka ? ' on' : '') + '" data-lkbuka="' + esc(kunci) + '" aria-expanded="' + (buka ? 'true' : 'false') + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + IK_MATA + '</button>'; }
+function mata(kunci, buka, label){ return '<button type="button" class="lk-mata" data-lklihat="' + esc(kunci) + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + IK_MATA + '</button>'; }
 /* rincian dimuat sekali per kunci + fakultas */
 function rinci(kunci, ambil, unit){
   var k = kunci + '|' + (unit !== undefined ? unit : (K.unit || '')), r = K.rinci[k];
@@ -136,11 +138,10 @@ function selisihSel(a, b){ var d = b - a; return '<td class="n ' + (d < 0 ? 'lk-
 function riwayatPagu(o){
   var per = paguPerVersi(o), ps = Object.keys(per).sort(), kol = 8;
   var baris = ps.map(function(p, i){
-    var x = per[p], v = x.v, prev = i ? per[ps[i - 1]].pagu : null, kunci = 'v' + v.id, buka = !!K.buka[kunci];
+    var x = per[p], v = x.v, prev = i ? per[ps[i - 1]].pagu : null, kunci = 'v' + v.id, buka = false;
     var tr = '<tr class="' + (buka ? 'lk-terbuka' : '') + '"><td class="c">' + (v.revisi == null ? '?' : v.revisi) + '</td><td>' + (i ? 'DIPA – Revisi ke ' + v.revisi : 'DIPA awal (Revisi 0)') + '</td><td>' + tgl(v.posisi) + '</td>' +
       '<td class="n">' + rp(x.pagu) + '</td>' + (prev == null ? '<td class="n">–</td><td class="n">–</td>' : selisihSel(prev, x.pagu) + '<td class="n">' + (prev ? fpc(pc(x.pagu - prev, prev)) : '–') + '</td>') +
       '<td class="c">' + (i ? (x.berubah ? x.berubah : '–') : '–') + '</td><td class="c noprint">' + (i && x.berubah ? mata(kunci, buka, 'Lihat anggaran yang direvisi pada Revisi ' + v.revisi) : '') + '</td></tr>';
-    if (buka) tr += '<tr class="lk-rinci"><td colspan="' + kol + '">' + rinciRevisi(v) + '</td></tr>';
     return tr; }).join('');
   return grafik(o, 'pagu') + '<div class="tbl"><table class="lk-tb"><thead><tr><th class="c">Rev</th><th>Revisi DIPA</th><th>Tanggal</th><th class="n">Pagu</th><th class="n">Perubahan (Rp)</th><th class="n">%</th><th class="c">Kegiatan berubah</th><th class="c noprint">Lihat</th></tr></thead><tbody>' + baris + '</tbody></table></div>' +
     '<p class="note">Pagu ' + (K.unit ? esc(K.unit) : 'seluruh fakultas') + ' menurut RKK setiap revisi (termasuk anggaran yang diblokir). Tekan ikon mata untuk melihat detail anggaran yang direvisi.</p>';
@@ -169,10 +170,9 @@ function riwayatRealisasi(o){
   var per = perPosisi(o), akhir = {}; Object.keys(per).sort().forEach(function(p){ akhir[p.slice(0, 7)] = p; });
   var bl = Object.keys(akhir).sort(); if (!bl.length) return '<div class="empty">Belum ada data realisasi.</div>';
   var lalu = 0, lp = null, kol = 7;
-  var baris = bl.map(function(b){ var p = akhir[b], x = per[p], ini = x.sd - lalu, sebelum = lp, kunci = 'b' + p, buka = !!K.buka[kunci]; lalu = x.sd; lp = p;
+  var baris = bl.map(function(b){ var p = akhir[b], x = per[p], ini = x.sd - lalu, sebelum = lp, kunci = 'b' + p, buka = false; lalu = x.sd; lp = p;
     var tr = '<tr class="' + (buka ? 'lk-terbuka' : '') + '"><td>' + BLN[+b.slice(5, 7) - 1] + '</td><td>' + tgl(p) + (x.asal === 'rkk' ? ' <span class="lk-tag">pagu RKK</span>' : '') + '</td><td class="n">' + rp(x.pagu) + '</td>' +
       '<td class="n">' + rp(ini) + '</td><td class="n">' + rp(x.sd) + '</td><td class="n">' + fpc0(pc(x.sd, x.pagu)) + '</td><td class="c noprint">' + mata(kunci, buka, 'Lihat realisasi ' + BLN[+b.slice(5, 7) - 1]) + '</td></tr>';
-    if (buka) tr += '<tr class="lk-rinci"><td colspan="' + kol + '">' + rinciBulan(p, sebelum, BLN[+b.slice(5, 7) - 1]) + '</td></tr>';
     return tr; }).join('');
   return grafik(o, 'sd') + '<div class="tbl"><table class="lk-tb"><thead><tr><th>Bulan</th><th>Posisi data</th><th class="n">Pagu</th><th class="n">Realisasi bulan ini</th><th class="n">Realisasi s.d.</th><th class="n">Serapan</th><th class="c noprint">Lihat</th></tr></thead><tbody>' + baris + '</tbody></table></div>' +
     '<p class="note">Posisi data terakhir setiap bulan. ' + (ada(o, 'rkk') ? 'Sampai ' + tgl(akhirRkk(o)) + ' pagu memakai RKK yang berlaku (termasuk blokir); sesudahnya pagu FA (setelah blokir). ' : '') + 'Tekan ikon mata untuk melihat realisasi per kegiatan.</p>';
@@ -236,13 +236,12 @@ function evaluasi(o, kelId, cetak){
   if (vol) tm.push(['Volume (awal → akhir)', esc(vol)]);
   tm.push(['Rekomendasi', kel.saran]);
   var no = 0;
-  var baris = ag.slice(0, batas).map(function(j){ var kunci = 'e' + j.unit + '|' + j.sub, buka = !cetak && !!K.buka[kunci];
+  var baris = ag.slice(0, batas).map(function(j){ var kunci = 'e' + j.unit + '|' + j.sub, buka = false;
     var jalur = j.jalur.map(function(t, i){ return '<span class="lk-jl' + (t.p === j.puncak && j.puncak > j.awal ? ' puncak' : '') + (i && t.p < t.dari ? ' turun' : i && t.p > t.dari ? ' naik' : '') + '"><small>R' + t.v.revisi + '</small>' + jt(t.p) + '</span>'; }).join('<i class="lk-jp">›</i>');
     var tr = '<tr class="' + (buka ? 'lk-terbuka' : '') + '"><td class="c">' + (++no) + '</td>' + '<td class="lk-keg">' + (K.unit ? '' : '<b class="lk-unit">' + esc(j.unit) + '</b><br>') + esc(j.nama) + '<br><span class="note">' + esc(j.sub) + '</span></td><td class="lk-jalur">' + jalur + '</td>' +
       '<td class="n">' + rp(j.awal) + '</td><td class="n">' + rp(j.puncak) + '<br><span class="note">Rev ' + (j.rP ? j.rP.revisi : '–') + '</span></td><td class="n">' + rp(j.akhir) + '</td>' +
       '<td class="n ' + (j.vA < 0 ? 'lk-min' : j.vA > 0 ? 'lk-plus' : '') + '">' + fpc(j.vA) + '</td><td class="n ' + (j.vP < 0 ? 'lk-min' : '') + '"><b>' + fpc(j.vP) + '</b></td>' +
       '<td class="n">' + rp(j.sd) + '<br><span class="note">' + fpc0(j.serap) + '</span></td><td class="c noprint">' + (j.kali ? mata(kunci, buka, 'Lihat jejak revisi ' + j.nama) : '') + '</td></tr>';
-    if (buka) tr += '<tr class="lk-rinci"><td colspan="' + 10 + '">' + rinciJejak(j) + '</td></tr>';
     return tr; }).join('');
   return '<div class="tbl lk-evtm"><table class="lk-tb lk-tb-kv"><tbody>' + tm.map(function(x){ return '<tr><th>' + x[0] + '</th><td>' + x[1] + '</td></tr>'; }).join('') + '</tbody></table></div>' +
     '<div class="tbl"><table class="lk-tb lk-tb-ev"><thead><tr><th class="c">No</th><th>' + (K.unit ? '' : 'Fakultas · ') + 'Kegiatan</th><th>Jejak revisi (juta Rp)</th><th class="n">Usulan awal<br>(Rev 0)</th><th class="n">Tertinggi</th><th class="n">Akhir</th><th class="n">vs awal</th><th class="n">vs tertinggi</th><th class="n">Realisasi<br>(serapan)</th><th class="c noprint">Lihat</th></tr></thead><tbody>' + baris +
@@ -263,6 +262,39 @@ function rinciJejak(j){
     return kep + '<div class="tbl"><table class="lk-tb lk-tb-s"><thead><tr><th>Uraian detail</th><th class="c">Akun</th><th>Yang berubah</th><th class="n">Sebelum</th><th class="n">Sesudah</th><th class="n">Selisih</th></tr></thead><tbody>' +
       dd.map(function(x){ return '<tr><td>' + esc(dasarUraian(x.u1 || x.u0)) + '</td><td class="c">' + esc(x.akun) + '</td><td>' + esc(teksPerubahan(x)) + '</td><td class="n">' + rp(x.awal) + '</td><td class="n">' + rp(x.akhir) + '</td>' + selisihSel(+x.awal, +x.akhir) + '</tr>'; }).join('') + '</tbody></table></div>';
   }).join('');
+}
+
+/* ---------- halaman rincian (dibuka dari ikon mata; Back kembali ke laporan) ---------- */
+function halamanRinci(o){
+  var k = K.lihat, jenis = k.charAt(0), crumb = '', judul = '', ket = '', ring = '', isi = '';
+  var siapa = K.unit ? esc(K.unit) : 'seluruh fakultas';
+  if (jenis === 'v'){
+    var idx = -1; o.versi.forEach(function(x, i){ if ('v' + x.id === k) idx = i; }); if (idx < 1) return null;
+    var v = o.versi[idx], vp = o.versi[idx - 1], per = paguPerVersi(o), a = per[vp.posisi].pagu, b = per[v.posisi].pagu;
+    crumb = 'Riwayat pagu'; judul = 'Anggaran yang direvisi · Revisi ' + v.revisi; ket = tgl(v.posisi) + ' · ' + siapa;
+    ring = ubin('Pagu sebelum', 'Rp ' + rp(a), 'Revisi ' + vp.revisi + ' (' + tgl(vp.posisi) + ')') + ubin('Pagu sesudah', 'Rp ' + rp(b), 'Revisi ' + v.revisi) +
+      ubin('Selisih', '<span class="' + (b < a ? 'lk-min' : b > a ? 'lk-plus' : '') + '">' + (b > a ? '+' : '') + rp(b - a) + '</span>', fpc(pc(b - a, a)) + ' dari pagu sebelum') + ubin('Kegiatan berubah', String(per[v.posisi].berubah), 'kegiatan dengan pagu berubah');
+    isi = rinciRevisi(v);
+  } else if (jenis === 'b'){
+    var pp = perPosisi(o), akhir = {}; Object.keys(pp).sort().forEach(function(q){ akhir[q.slice(0, 7)] = q; });
+    var bl = Object.keys(akhir).sort().map(function(m){ return akhir[m]; }), p = k.slice(1), ix = bl.indexOf(p); if (ix < 0) return null;
+    var sebelum = ix ? bl[ix - 1] : null, x = pp[p], ini = x.sd - (sebelum ? pp[sebelum].sd : 0), nama = BLN[+p.slice(5, 7) - 1];
+    crumb = 'Riwayat realisasi'; judul = 'Realisasi per kegiatan · ' + nama + ' ' + p.slice(0, 4); ket = 'Posisi ' + tgl(p) + ' · ' + siapa;
+    ring = ubin('Pagu', 'Rp ' + rp(x.pagu), x.asal === 'rkk' ? 'pagu RKK yang berlaku' : 'pagu FA (setelah blokir)') + ubin('Realisasi bulan ini', 'Rp ' + rp(ini), sebelum ? 'dibanding ' + tgl(sebelum) : 'awal tahun') +
+      ubin('Realisasi s.d.', 'Rp ' + rp(x.sd), 'kumulatif') + '<div class="lk-ubin"><span class="lk-ul">Serapan</span><b class="lk-uv">' + fpc0(pc(x.sd, x.pagu)) + '</b><div class="lk-bar"><i style="width:' + Math.max(0, Math.min(100, pc(x.sd, x.pagu) || 0)) + '%"></i></div><span class="lk-uk">dari pagu</span></div>';
+    isi = rinciBulan(p, sebelum, nama);
+  } else if (jenis === 'e'){
+    var j = jejakSub(o).filter(function(z){ return 'e' + z.unit + '|' + z.sub === k; })[0]; if (!j) return null;
+    crumb = 'Evaluasi kegiatan'; judul = j.nama; ket = esc(j.unit) + ' · ' + esc(j.sub) + ' · direvisi ' + j.kali + ' kali';
+    ring = ubin('Usulan awal', 'Rp ' + rp(j.awal), 'DIPA awal (Revisi 0)') + ubin('Tertinggi', 'Rp ' + rp(j.puncak), 'Revisi ' + (j.rP ? j.rP.revisi : '–')) +
+      ubin('Akhir', 'Rp ' + rp(j.akhir), '<span class="lk-min">' + fpc(j.vP) + '</span> dari tertinggi · ' + fpc(j.vA) + ' dari awal') + ubin('Realisasi', 'Rp ' + rp(j.sd), 'serapan ' + fpc0(j.serap));
+    isi = '<div class="lk-jalur-b">' + j.jalur.map(function(t, i){ return '<span class="lk-jl' + (t.p === j.puncak && j.puncak > j.awal ? ' puncak' : '') + (i && t.p < t.dari ? ' turun' : i && t.p > t.dari ? ' naik' : '') + '"><small>R' + t.v.revisi + '</small>' + jt(t.p) + ' jt</span>'; }).join('<i class="lk-jp">›</i>') + '</div>' + rinciJejak(j);
+  } else return null;
+  return '<div class="page-sec grid" id="lkSemua">' +
+    '<section class="glass card lk-kepala lk-kepala-r"><button type="button" class="btn lk-kembali" id="lkKembali" aria-label="Kembali ke laporan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Back</button>' +
+      '<div><span class="lk-crumb">Laporan Kinerja · ' + crumb + '</span><h2>' + esc(judul) + '</h2><p class="note">' + ket + '</p></div></section>' +
+    '<div class="lk-kpi lk-kpi4">' + ring + '</div>' +
+    '<section class="glass card lk-isi">' + isi + '</section></div>';
 }
 
 /* ---------- sorotan: kartu ringkas per fakultas + kegiatan dengan revisi besar ---------- */
@@ -326,7 +358,9 @@ export function renderKinerja(){
   if (K.ta !== BOOT.ta){ K.data = null; }
   if (!K.data){ if (!K.err) muat(); return '<div class="loading">' + (K.err ? esc(K.err) : 'Menyusun laporan kinerja anggaran…') + '</div>'; }
   if (K.data.kosong) return '<div class="glass card"><h2>Laporan Kinerja Anggaran</h2><p class="note">Belum ada RKK TA ' + BOOT.ta + '.</p></div>';
-  var o = olah(K.data), us = o.units.map(function(u){ return u.unit; }), tm = temuan(o);
+  var o0 = olah(K.data);
+  if (K.lihat){ var hr = halamanRinci(o0); if (hr){ setTimeout(ikatRinci, 0); return hr; } K.lihat = null; }
+  var o = o0, us = o.units.map(function(u){ return u.unit; }), tm = temuan(o);
   var pil = '<div class="form noprint lk-pilih"><label class="f" for="lkUnit">Fakultas<select id="lkUnit"><option value="">Semua fakultas</option>' + us.map(function(u){ return '<option value="' + esc(u) + '"' + (u === K.unit ? ' selected' : '') + '>' + esc(u) + '</option>'; }).join('') + '</select></label>' +
     '<label class="f" for="lkRev">Ambang revisi (%)<input type="number" id="lkRev" min="5" max="100" step="5" value="' + K.ambRev + '"></label>' +
     '<label class="f" for="lkSerap">Ambang serapan (%)<input type="number" id="lkSerap" min="5" max="100" step="5" value="' + K.ambSerap + '"></label>' +
@@ -425,7 +459,10 @@ function jumlahUnit(us){
   return j;
 }
 function ubin(l, v, k, lebar){ return '<div class="lk-ubin' + (lebar ? ' lebar' : '') + '"><span class="lk-ul">' + l + '</span><b class="lk-uv">' + v + '</b><span class="lk-uk">' + k + '</span></div>'; }
+function bukaRinci(){ [].forEach.call(document.querySelectorAll('[data-lklihat]'), function(b){ b.onclick = function(){ K.lihat = this.getAttribute('data-lklihat'); refresh(); window.scrollTo(0, 0); }; }); }
+function ikatRinci(){ var b = $('lkKembali'); if (b) b.onclick = function(){ history.back(); }; }
 function ikat(){
+  bukaRinci();
   var u = $('lkUnit'); if (!u) return;
   u.onchange = function(){ K.unit = this.value; refresh(); };
   var a = $('lkRev'), b = $('lkSerap');
@@ -433,7 +470,6 @@ function ikat(){
   b.onchange = function(){ var v = +this.value; if (v >= 5 && v <= 100){ K.ambSerap = v; refresh(); } };
   [].forEach.call(document.querySelectorAll('[data-lkev]'), function(b){ b.onclick = function(){ K.ev = this.getAttribute('data-lkev'); refresh(); }; });
   [].forEach.call(document.querySelectorAll('[data-lkikh]'), function(b){ b.onclick = function(){ K.ikh = this.getAttribute('data-lkikh'); refresh(); }; });
-  [].forEach.call(document.querySelectorAll('[data-lkbuka]'), function(b){ b.onclick = function(){ var k = this.getAttribute('data-lkbuka'); if (K.buka[k]) delete K.buka[k]; else K.buka[k] = true; refresh(); }; });
   [].forEach.call(document.querySelectorAll('[data-lkbag]'), function(b){ b.onclick = function(){ K.bag = this.getAttribute('data-lkbag'); refresh(); var el = $('lkSemua'); if (el && innerWidth < 900) { var n = document.querySelector('.lk-isi'); if (n) n.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }; });
   $('lkPdf').onclick = function(){ toast('Laporan lengkap (semua bagian) akan dicetak. Pada jendela cetak, pilih tujuan "Simpan sebagai PDF".', 'info', 'Cetak / PDF', function(){ setTimeout(function(){ printCard('lkCetak'); }, 250); }); };
   $('lkWord').onclick = unduhWord;
